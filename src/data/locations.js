@@ -1,0 +1,88 @@
+/* 小方趣生活 · 地点档案（坐标以米为单位，x 向东，z 向南，y 向上）
+ * 依据：《小方趣生活》1/2/3、《方之旅途》、《方岛_世界.co》地点档案
+ */
+(function () {
+  'use strict';
+  var XF = (window.XF = window.XF || {});
+  XF.data = XF.data || {};
+
+  // —— 道路（供世界构建、车辆、导航与地图共用）——
+  // dir: 'ew' 东西向（z 固定）/ 'ns' 南北向（x 固定）；hw：半宽；lanes：车道数
+  var roads = [
+    { id: 'fangdao', name: '方岛大道', dir: 'ew', pos: 0, from: -1450, to: 1450, hw: 15, lanes: 8, main: true },
+    { id: 'central', name: '中央大道', dir: 'ns', pos: 0, from: -900, to: 1050, hw: 12, lanes: 6, main: true },
+    { id: 'north_ring', name: '北环路', dir: 'ew', pos: -600, from: -1200, to: 1200, hw: 7, lanes: 4 },
+    { id: 'school_road', name: '学院路', dir: 'ew', pos: -520, from: 300, to: 1050, hw: 3.5, lanes: 2 },
+    { id: 'qixia', name: '栖霞街', dir: 'ew', pos: 380, from: -1050, to: -300, hw: 3.5, lanes: 2 },
+    { id: 'old_street', name: '老街', dir: 'ew', pos: 250, from: -260, to: 320, hw: 3.2, lanes: 2 },
+    { id: 'community_road', name: '社区路', dir: 'ew', pos: 600, from: -1050, to: 1050, hw: 7, lanes: 4 },
+    { id: 'seaside_road', name: '海滨路', dir: 'ew', pos: 1050, from: -1250, to: 1250, hw: 7, lanes: 4 },
+    { id: 'far_west_ave', name: '西环路', dir: 'ns', pos: -960, from: -600, to: 1050, hw: 7, lanes: 4 },
+    { id: 'west_ave', name: '栖霞大道', dir: 'ns', pos: -420, from: -600, to: 1050, hw: 7, lanes: 4 },
+    { id: 'east_ave', name: '学城大道', dir: 'ns', pos: 520, from: -600, to: 1050, hw: 7, lanes: 4 },
+    { id: 'far_east_ave', name: '东环路', dir: 'ns', pos: 900, from: -600, to: 1050, hw: 7, lanes: 4 },
+    { id: 'qixia_lane', name: '栖霞小巷', dir: 'ns', pos: -500, from: 380, to: 600, hw: 2.6, lanes: 2 },
+    { id: 'old_lane', name: '老城巷', dir: 'ns', pos: 150, from: 250, to: 600, hw: 2.8, lanes: 2 }
+  ];
+
+  // —— 地点 ——
+  var pois = [
+    { id: 'home', name: '小方家', sub: '栖霞社区 17 号', area: '栖霞社区', x: -560, z: 1000, r: 44, kind: 'home', desc: '浅米色石材配深棕色木料的双层复式小别墅，前院围着一圈低矮白色栅栏，后院有泳池和大榕树。门牌：栖霞17号。' },
+    { id: 'fangfang', name: '方方家', sub: '栖霞社区 18 号', area: '栖霞社区', x: -492, z: 1000, r: 38, kind: 'home', desc: '紧挨着你家 17 号的隔壁 18 号（同一排联排木墅）。客厅有一整面墙的娱乐大屏，后院泳池和工具房。' },
+    { id: 'community_park', name: '社区公园', sub: '栖霞社区', area: '栖霞社区', x: -830, z: 492, r: 88, kind: 'park', desc: '草坪、秋千、石桌和一条鹅卵石小路。廿七偶尔来这儿遛弯。' },
+    { id: 'convenience', name: '便利店', sub: '24 小时', area: '栖霞社区', x: -945, z: 345, r: 12, kind: 'shop', desc: '24 小时营业。关东煮在保温格里咕嘟咕嘟。' },
+    { id: 'biduofan', name: '比多饭', sub: '社区口 24 小时快餐', area: '栖霞社区', x: -898, z: 345, r: 12, kind: 'shop', desc: '招牌咖喱炸鸡饭。后巷的厨余桶是方岛野猫界的米其林。' },
+    { id: 'qixia_beach', name: '栖霞海岸绿道', sub: '一条窄沙滩 · 赶海 · 钓鱼', area: '栖霞社区', x: -640, z: 1225, r: 55, kind: 'park', desc: '小方家后院外的沿海草坪绿道与一条窄沙滩：木栈道直通岸边，能赶海夹海货、钓鱼、看红幡和日落。' },
+    { id: 'fishing_hut', name: '栖霞渔具屋', sub: '海滩边小木屋', area: '栖霞社区', x: -570, z: 1118, r: 12, kind: 'shop', desc: '绿道上的小木屋，卖渔具、收渔获，水桶和夹子都能在这儿拿。' },
+    { id: 'community_station', name: '珊瑚湾站', sub: '环岛线 · 栖霞社区', area: '栖霞社区', x: -790, z: 250, r: 14, kind: 'station', desc: '环岛线车站。要坐专用电梯上到 L4 观景站台。轨道是倒挂式磁悬浮。' },
+    { id: 'west_shore_station', name: '西岸站', sub: '环岛线 · 栖霞大道', area: '栖霞社区', x: -620, z: 700, r: 14, kind: 'station', desc: '环岛线西段车站，出站就是栖霞大道。' },
+    { id: 'east_beach', name: '东滩', sub: '东海岸 · 平缓沙质赶海沙滩', area: '东岸', x: 1400, z: 150, r: 60, kind: 'park', desc: '方岛东面一片平缓、沙质细腻的海滩：退潮后露出大片滩涂和礁石，是方岛人赶海拾贝的老地方（夹海货、撬牡蛎）。北边跨海大桥从滩头越过。' },
+    { id: 'seaside_park_station', name: '海滨公园站', sub: '环岛线 · 海滨', area: '海滨', x: 20, z: 1100, r: 14, kind: 'station', desc: '环岛线海滨站，下站即海滨公园与大堤。' },
+    { id: 'east_shore_station', name: '东岸站', sub: '环岛线 · 东岸', area: '东岸', x: 930, z: 300, r: 14, kind: 'station', desc: '环岛线东段车站，挨着医疗区。' },
+    { id: 'college_station', name: '学院站', sub: '环岛线 · 学城', area: '学城', x: 620, z: -490, r: 14, kind: 'station', desc: '环岛线学城站，方岛学院就在旁边。' },
+    { id: 'cyberport_station', name: '数码港站', sub: '环岛线 · 市中心', area: '市中心', x: 250, z: -60, r: 14, kind: 'station', desc: '环岛线数码港站，出站就是数码港与中央车站方向。' },
+    { id: 'central_dist_station', name: '中心区站', sub: '环岛线 · 市中心', area: '市中心', x: -60, z: 30, r: 14, kind: 'station', desc: '环岛线市中心西站，靠近方岛大道。' },
+    { id: 'school', name: '方岛学院 · 小学部', sub: '学城', area: '学城', x: 620, z: -640, r: 70, kind: 'school', desc: '校门人脸闸机、教室、操场、食堂、图书馆，还有一面少年英雄荣誉墙。' },
+    { id: 'training', name: '驾考训练场', sub: '学城', area: '学城', x: 825, z: -400, r: 36, kind: 'landmark', desc: '休息棚、护栏、矮堤，远处是海。方佳的噩梦发生地。' },
+    { id: 'central_station', name: '方岛中央车站', sub: '市中心', area: '市中心', x: 0, z: -170, r: 46, kind: 'station', desc: '穹顶像倒扣的巨大水晶碗，全息投影柱滚动着班次信息。1 号线、2 号线、环岛线在此交汇。' },
+    { id: 'plaza', name: '站前广场', sub: '市中心', area: '市中心', x: 0, z: -52, r: 26, kind: 'plaza', desc: '喷泉、鸽子、拉小提琴的街头艺人，步行可达商场、数码港、方岛书城、方岛之眼。' },
+    { id: 'eye', name: '方岛之眼', sub: '318 米观光塔', area: '市中心', x: 150, z: 255, r: 26, kind: 'tower', desc: '318 米高的观光塔，像一根修长优雅的螺旋柱直插天空，中上部有一圈圆环观景舱；观光环以下十几层是行政管理与科研核心。站在观景层能看到整座方岛。' },
+    { id: 'mall', name: '方岛中心商场', sub: '1F 数码 · 2F 服饰 · 3F 美食 · 4F 超市 · 5F 电玩影院', area: '市中心', x: -200, z: 190, r: 34, kind: 'shop', desc: '五层大商场，中庭玻璃天顶，电动扶梯和观光电梯直上。3F 美食广场飘着香气，4F 丰年惠市是猫粮补给站，5F 是电玩城和云端影城。' },
+    { id: 'digital', name: '数码港', sub: '手机店 · 装机店 · 二手摊', area: '市中心', x: 240, z: -150, r: 26, kind: 'shop', desc: '方芯 Z50 摆满展台，装机店挂着 CPU、显卡、散热器，二手摊的霓虹灯牌很亮。' },
+    { id: 'bookstore', name: '方岛书城', sub: '四层 · 挑高极高', area: '市中心', x: -250, z: -180, r: 16, kind: 'shop', desc: '挑高极高的四层书城：一层漫画与畅销榜，二层青少年与科普、编程区，四层专业教材与教辅。' },
+    { id: 'hospital', name: '医疗中心', sub: '医疗区', area: '医疗区', x: 1060, z: 180, r: 28, kind: 'landmark', desc: '消毒水味，导诊台。苏明医生每周三在这里出诊。' },
+    { id: 'energy', name: '能源中心', sub: '能源区', area: '能源区', x: 1060, z: -640, r: 28, kind: 'landmark', desc: '不起眼的白色建筑，地下竖井深达 2300 米，通向地下的地核能源中心。' },
+    { id: 'seaside_park', name: '海滨公园', sub: '海滨', area: '海滨', x: 20, z: 1180, r: 75, kind: 'park', desc: '草坪一直铺到防波堤。风筝、野餐垫、慢跑的人，头顶是倒挂掠过的环岛线。' },
+    { id: 'pier', name: '渔人码头', sub: '海滨', area: '海滨', x: 470, z: 1240, r: 30, kind: 'landmark', desc: '渔船、鱼腥味、钓鱼的老头。海风咸咸的。' },
+    { id: 'seafood', name: '海鲜排档', sub: '海滨', area: '海滨', x: 380, z: 1150, r: 14, kind: 'shop', desc: '塑料桌椅、炭火、蒜蓉粉丝蒸扇贝。王大爷的臭豆腐摊是这条街的灵魂。' },
+    { id: 'tunnel', name: '海底隧道观景段', sub: '海滨', area: '海滨', x: -400, z: 1190, r: 22, kind: 'landmark', desc: '透明拱廊伸进海里，鱼群从头顶游过，偶尔一只海龟慢悠悠划水。' },
+    { id: 'oldtown', name: '老城区', sub: '叠压的招牌与晾衣绳', area: '老城区', x: 30, z: 430, r: 60, kind: 'landmark', desc: '局部小巷窄得两个人要侧身。招牌叠压、晾衣绳横街、巷口有打牌的老人家。' },
+    { id: 'bridge_head', name: '跨海大桥', sub: '通往 3 号附属岛', area: '海滨', x: 1480, z: 250, r: 20, kind: 'landmark', desc: '大桥通往 3 号附属岛——警校和灰白色建筑群在那边。' },
+    { id: 'biwowan', name: '碧波湾站', sub: '环岛线 · 轨道食堂', area: '海滨', x: 600, z: 1000, r: 14, kind: 'station', desc: '海风直接扑过来的观景站台，栈桥通向建在礁石上的轨道食堂。' },
+    { id: 'trackcanteen', name: '轨道食堂 · 碧波湾店', sub: '海藻煎饼窗口', area: '海滨', x: 640, z: 975, r: 12, kind: 'shop', desc: '造型像展开贝壳的多层建筑，窗口卖海藻煎饼，午休的工人大军会淹没这里。' }
+  ];
+
+  var areas = [
+    { id: 'qixia', name: '栖霞社区', x: -640, z: 985, r: 290, intro: '海边的别墅区：一栋栋独立大院落，红瓦暖墙，后院隔一条海滨路就是沙滩和大海。' },
+    { id: 'city', name: '市中心', x: 0, z: 30, r: 360, intro: '方岛最亮的地方——方岛之眼在头顶，空铁在头顶，人流在脚下。' },
+    { id: 'school', name: '学城', x: 640, z: -580, r: 260, intro: '书声、操场和空铁报站声混在一起的地方。' },
+    { id: 'seaside', name: '海滨', x: 20, z: 1150, r: 320, intro: '咸湿的海风、鱼腥味和炭火气，方岛最松弛的一条边。' },
+    { id: 'medical', name: '医疗区', x: 1060, z: 180, r: 140, intro: '风里都飘着消毒水味。' },
+    { id: 'energy', name: '能源区', x: 1060, z: -640, r: 170, intro: '不起眼的白色建筑群，脚底下却藏着一座岛的心脏。' },
+    { id: 'oldtown', name: '老城区', x: 30, z: 430, r: 170, intro: '窄巷、叠压的招牌、横街的晾衣绳，方岛旧日的呼吸。' },
+    { id: 'suburb', name: '东岸', x: 1180, z: 720, r: 280, intro: '连排的居民楼与傍晚的晚霞。' }
+  ];
+
+  XF.data.roads = roads;
+  XF.data.pois = pois;
+  XF.data.areas = areas;
+  XF.data.poi = function (id) { for (var i = 0; i < pois.length; i++) if (pois[i].id === id) return pois[i]; return null; };
+  XF.data.areaAt = function (x, z) {
+    var best = null, bd = 1e12;
+    for (var i = 0; i < areas.length; i++) {
+      var a = areas[i], d = XF.util.dist2(x, z, a.x, a.z);
+      if (d < a.r * a.r && d < bd) { bd = d; best = a; }
+    }
+    return best;
+  };
+})();

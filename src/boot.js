@@ -1,0 +1,1580 @@
+/* 小方趣生活 · 启动与总装：加载世界 → 标题 → 新游戏（开场 8 镜）→ 主线 / 自由探索；交互路由、经济背包、存档、外卖、拍照、NPC 调度、空铁乘坐 */
+(function () {
+  'use strict';
+  var XF = window.XF;
+  var E = XF.engine, U = XF.util, I = XF.input, C = XF.clock, A = XF.audio, S = XF.save, P = XF.player;
+  var UI = XF.ui;
+  var scene = null, mode = 'loading'; // loading | title | opening | play
+  var _autoT = 0, _tipT = 0, _curIt = null, _photoPend = false, _titleT = 0;
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ===================== XF.game 核心 =====================
+  var G = (XF.game = {
+    mode: 'loading', state: null, nav: null, interactables: [], discovered: {}, _chip: {},
+    curNavNode: null
+  });
+
+  function defaultState() {
+    return {
+      money: 200, satiety: 78,
+      bag: [{ id: 'key', count: 1 }, { id: 'trafficcard', count: 1 }, { id: 'fandao_card', count: 1 }],
+      flags: {}, chapterIdx: 0, objIdx: 0, storyBook: 1, storyDone: [],
+      phone: { installed: [], unread: { fangfang: 1 }, theme: 0 },
+      album: [], chatLog: {}, notes: null, ledger: [], delivery: null, fishCaught: {}, skills: { cook: 1, code: 1, body: 1, social: 1 }, playSec: 0, day: 1,
+      beach: { hasTools: false, activeTool: 'none', bucketEquipped: false, catches: [], caught: {}, best: {}, exp: 0, sold: 0 }
+    };
+  }
+  G.state = defaultState();
+
+  G.flag = function (k) { return !!this.state.flags[k]; };
+  G.setFlag = function (k, v) { this.state.flags[k] = v === undefined ? true : v; };
+  G.addMoney = function (n, note) {
+    this.state.money = Math.max(0, Math.round(this.state.money + n));
+    if (!this.state.ledger) this.state.ledger = [];
+    this.state.ledger.push({ note: note || (n >= 0 ? '收入' : '支出'), delta: n, d: C.dateStr() + ' ' + C.timeStr() });
+    if (this.state.ledger.length > 60) this.state.ledger.shift();
+  };
+  G.spend = function (n) { if (this.state.money < n) return false; this.addMoney(-n, '消费'); return true; };
+
+  // ---- 背包 ----
+  G.bagCap = function () { return 24 + (this.hasItem('backpack') ? 3 : 0); };
+  G.bagTotal = function () { var t = 0; this.state.bag.forEach(function (b) { t += b.count; }); return t; };
+  G.addItem = function (id, n) {
+    n = n || 1;
+    if (!XF.data.items[id]) return false;
+    var bag = this.state.bag, e = null;
+    for (var i = 0; i < bag.length; i++) if (bag[i].id === id) { e = bag[i]; break; }
+    var stackable = ['食物', '猫用品', '杂物', '关键', '零件'].indexOf((XF.data.items[id] || {}).kind) >= 0;
+    if (e && stackable) e.count += n;
+    else if (this.bagTotal() + n > this.bagCap() && !e) { if (UI.hud) UI.hud.toast('背包满了（' + this.bagTotal() + '/' + this.bagCap() + '）'); return false; }
+    else if (e) e.count += n;
+    else bag.push({ id: id, count: n });
+    return true;
+  };
+  G.hasItem = function (id) { for (var i = 0; i < this.state.bag.length; i++) if (this.state.bag[i].id === id && this.state.bag[i].count > 0) return true; return false; };
+  G.removeItem = function (id, n) {
+    n = n || 1; var bag = this.state.bag;
+    for (var i = 0; i < bag.length; i++) if (bag[i].id === id) { bag[i].count -= n; if (bag[i].count <= 0) bag.splice(i, 1); return true; }
+    return false;
+  };
+
+  // ---- 交互点 ----
+  G.registerInteractable = function (it) { this.interactables.push(it); return it; };
+  G.removeInteractable = function (id) { this.interactables = this.interactables.filter(function (x) { return x.id !== id; }); };
+  G.getInteractable = function (id) { for (var i = 0; i < this.interactables.length; i++) if (this.interactables[i].id === id) return this.interactables[i]; return null; };
+  G.matchInterior = function (it, cur) {
+    if (it.interior === 'any') return true;
+    if (it.interior === 'home') return !!cur && cur.indexOf('home') === 0;
+    if (it.interior) return cur === it.interior;
+    return !cur;
+  };
+  G.nearestInteractable = function () {
+    if (!P) return null;
+    var cur = XF.world.interiors.current ? XF.world.interiors.current.id : null;
+    var best = null, bd = 1e9, list = this.interactables;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (!this.matchInterior(it, cur)) continue;
+      if (it.enabled === false) continue;
+      var x, z, y;
+      if (it.getPos) { var p = it.getPos(); if (!p) continue; x = p.x; z = p.z; y = p.y; }
+      else { x = it.x; z = it.z; y = it.y; }
+      if (y !== undefined && y !== null && Math.abs((P.y + 0.9) - y) > 2.6) continue;
+      if (it.npcId) { var rec = XF.actors.npc.get(it.npcId); if (!rec || rec.hidden) continue; if (Math.abs(rec.y - P.y) > 2.8) continue; }
+      var dx = P.x - x, dz = P.z - z, d = Math.sqrt(dx * dx + dz * dz), r = it.r || 2.6;
+      if (d < r && d < bd) { bd = d; best = it; }
+    }
+    return best;
+  };
+
+  // ---- 导航 ----
+  G.setNav = function (nav) {
+    this.nav = nav; this._navKey = nav ? (nav.x + ',' + nav.z + ',' + (nav.chapter ? 'c' : 'n')) : '';
+  };
+  G.discover = function (id, name) {
+    if (this.discovered[id]) return;
+    this.discovered[id] = true;
+  };
+
+  // ---- 对话/聊天钩子 ----
+  G.onOpenChat = function (cid) {
+    if (cid === 'fangfang') {
+      var o = ST().currentObjective && ST().currentObjective();
+      if (!this.flag('read_fangfang_msg')) {
+        this.setFlag('read_fangfang_msg', true);
+        // 把方方发来的两条消息写进聊天记录
+        if (!this.state.chatLog.fangfang) this.state.chatLog.fangfang = [];
+        var log = this.state.chatLog.fangfang;
+        if (!log.length) {
+          log.push({ me: false, t: '到方岛了不告诉我？！要不是我妈碰到你妈聊天，我还不知道！', time: C.timeStr() });
+          log.push({ me: false, t: '今天有空没？带你去转转！一小时后你家门口见，带你去坐环岛线！超——酷！', time: C.timeStr() });
+        }
+      }
+    }
+  };
+  G.onChatSend = function (cid, text) {
+    this.state.flags['chat_' + cid] = (this.state.flags['chat_' + cid] || 0) + 1;
+  };
+  G.chatReplyHook = function (cid, text) {
+    if (cid === 'fangfang' && text.indexOf('来了') >= 0) return '快快快！我在你家栅栏外边等你，带你去坐环岛线！';
+    if (cid === 'fangqi' && text.indexOf('椰子') >= 0) return '好耶！哥哥最好了！🥥';
+    if (cid === 'mom' && text.indexOf('回家') >= 0) return '饭快好了，路上慢点。';
+    return null;
+  };
+
+  // ---- 外卖 ----
+  G.orderDelivery = function (shopId, items) {
+    var shop = null;
+    for (var i = 0; i < XF.data.delivery.length; i++) if (XF.data.delivery[i].shop === shopId) shop = XF.data.delivery[i];
+    if (!shop) return false;
+    this.state.delivery = { shopId: shop.shop, shopName: shop.name, items: items.slice(), eta: shop.eta, left: shop.eta, p: 0, done: false, story: false, fee: shop.fee };
+    return true;
+  };
+  // 第 3 章：剧情外卖（方佳点的四份咖喱炸鸡饭），等待时间压缩到 22 游戏分钟，不扣钱
+  G.startStoryDelivery = function () {
+    this.state.delivery = { shopId: 'biduofan', shopName: '比多饭', items: ['curryrice'], eta: 20, left: 20, p: 0, done: false, story: true, fee: 0 };
+    if (UI.hud) UI.hud.tip('方佳点了比多饭咖喱炸鸡饭，约 20 分钟后送到家门口。在门口附近等一等吧。', 5200);
+  };
+  function updateDelivery(dt) {
+    var d = G.state.delivery; if (!d || d.done) return;
+    d.left -= dt * (C.speed * C.timeScale || 0.5);
+    d.p = Math.min(1, 1 - Math.max(0, d.left) / (d.eta || 20));
+    if (d.left <= 0) {
+      d.done = true; d.p = 1;
+      d.items.forEach(function (id) { G.addItem(id, 1); });
+      if (UI.hud) { UI.hud.toast('外卖送到了：<b>' + d.shopName + '</b> · ' + d.items.map(function (id) { return XF.data.items[id] ? XF.data.items[id].name : id; }).join('、'), true); UI.hud.tip('已自动放进背包（按 B 查看）。', 4200); }
+      if (A.ready) A.sfx('door');
+      if (XF.ui.phone && XF.ui.phone.open && XF.ui.phone.curApp === 'delivery' && XF.ui.phone._deliveryRerender) { try { XF.ui.phone._deliveryRerender(); } catch (e) { } }
+      if (!d.story) { setTimeout(function () { if (G.state.delivery === d) G.state.delivery = null; }, 60000); }
+    }
+  }
+
+  // ---- 拍照 ----
+  G.takePhoto = function () {
+    try {
+      E.renderFrame(0.0001);
+      var cv = E.renderer.domElement;
+      var url = cv.toDataURL('image/jpeg', 0.82);
+      if (!this.state.album) this.state.album = [];
+      this.state.album.push({ url: url, title: '方岛留影', date: C.dateStr() + ' ' + C.timeStr() });
+      if (this.state.album.length > 18) this.state.album.shift();
+      if (A.ready) A.sfx('camera');
+      if (UI.hud) UI.hud.toast('📷 已存入手机相册（共 ' + this.state.album.length + ' 张）');
+      return url;
+    } catch (e) { console.error('photo failed', e); return null; }
+  };
+  G.photo = function () { return this.takePhoto(); };
+
+  // ---- 存档 ----
+  G.snapshot = function () {
+    var cur = XF.world.interiors.current;
+    return {
+      v: 1, ts: Date.now(),
+      state: JSON.parse(JSON.stringify(this.state)),
+      pos: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, interior: cur ? cur.id : null },
+      clock: { minutes: C.minutes, year: C.year, month: C.month, day: C.day, weather: C.weather },
+      discovered: Object.keys(this.discovered)
+    };
+  };
+  G.saveTo = function (slot) {
+    try {
+      var snap = this.snapshot();
+      S.write(slot, snap);
+      return true;
+    } catch (e) { console.error('save failed', e); return false; }
+  };
+  G.autoSave = function () { if (UI.story && UI.story.replay) return; if (mode === 'play' || mode === 'opening') { try { this.saveTo('auto'); } catch (e) { } } };
+  G.applySnapshot = function (snap) {
+    if (!snap || !snap.state) return false;
+    var ds = defaultState();
+    // 合并默认字段
+    this.state = Object.assign(ds, snap.state);
+    this.state.phone = Object.assign(ds.phone, snap.state.phone || {});
+    if (!this.state.bag) this.state.bag = ds.bag;
+    if (!this.state.chatLog) this.state.chatLog = {};
+    // R11：旧版（13章压缩剧情）存档清空主线进度，按《小方趣生活1》50章重新开始；金钱/背包/设置保留
+    if (!snap.state || snap.state.storyBook !== 1) {
+      this.state.storyBook = 1; this.state.storyDone = []; this.state.chapterIdx = 0; this.state.objIdx = 0;
+      this.state.flags = {};
+      if (UI.hud) UI.hud.toast('主线已按《小方趣生活1》全 50 章重制，旧主线进度已清空');
+    }
+    if (!Array.isArray(this.state.storyDone)) this.state.storyDone = [];
+    if (snap.discovered) { var self = this; snap.discovered.forEach(function (k) { self.discovered[k] = true; }); }
+    var c = snap.clock || {};
+    C.year = c.year || 2026; C.month = c.month || 7; C.day = c.day || 18; C.minutes = c.minutes !== undefined ? c.minutes : 480;
+    C.setWeather(c.weather || 'sunny', false);
+    // 退出室内 → 世界位置
+    XF.world.interiors.current = null;
+    if (snap.pos) {
+      if (snap.pos.interior) { XF.world.interiors.enter(snap.pos.interior); P.teleport(snap.pos.x, snap.pos.y, snap.pos.z, snap.pos.yaw, true); }
+      else P.teleport(snap.pos.x, snap.pos.y, snap.pos.z, snap.pos.yaw, true);
+    }
+    return true;
+  };
+  G.loadFrom = function (slot) {
+    var w = S.read(slot); if (!w || !w.data) { if (UI.hud) UI.hud.toast('这个存档是空的'); return false; }
+    if (mode === 'title') enterGameFromTitle();
+    if (!this.applySnapshot(w.data)) return false;
+    G.setNav(null);
+    if (XF.world.transit.riding) XF.world.transit.alight();
+    P.hidden = false; P.inputLocked = false; P.cameraLocked = false;
+    if (UI.hud) { UI.hud.setVisible(true); UI.hud.toast('已读取存档：' + (w.data.state && w.data.state.chapterIdx !== undefined ? ('第 ' + (XF.data.story.chapters[w.data.state.chapterIdx] ? XF.data.story.chapters[w.data.state.chapterIdx].num : '') + ' · ' + XF.data.story.chapters[w.data.state.chapterIdx].title) : '方岛')); }
+    // 恢复主线进度
+    var st = ST();
+    st.resume(this.state.chapterIdx || 0, this.state.objIdx || 0, this.flag('freeRoam'));
+    if (A.ready) { A.setMood('explore'); }
+    return true;
+  };
+
+  // ---- 设置 ----
+  G.saveSettings = function () {
+    var es = E.settings;
+    S.writeSettings({ quality: E.quality, fov: es.fov, bloom: es.bloom, post: es.post, resScale: es.resScale, sens: es.sens, audio: A.vol, timeScale: C.timeScale, lock: !!(XF.input && XF.input.lockEnabled), lockV2: true });
+  };
+  G.applySettings = function () {
+    var s = S.readSettings() || {};
+    if (s.quality) { E.setQuality(s.quality); }
+    if (s.fov) { E.settings.fov = s.fov; P.fovBase = s.fov; }
+    if (s.bloom !== undefined) E.settings.bloom = s.bloom;
+    if (s.post !== undefined) E.settings.post = s.post;
+    if (s.resScale) { E.settings.resScale = s.resScale; E.resize(); }
+    if (s.sens) E.settings.sens = s.sens;
+    if (s.audio && A.setVolumes) A.setVolumes(s.audio);
+    if (s.timeScale) C.timeScale = s.timeScale;
+    if (XF.input) {
+      // 旧版设置默认是"不锁定鼠标"（按住拖拽转视角很难受）：没有 lockV2 标记的旧存档一律升级为默认开启指针锁定
+      var lockOn = s.lockV2 ? !!s.lock : true;
+      XF.input.lockEnabled = lockOn; if (!lockOn) XF.input.releaseLock();
+    }
+  };
+
+  // ---- 标题 / 新游戏 / 继续 ----
+  G.toTitle = function () {
+    mode = 'title'; G.mode = 'title';
+    if (UI.phone && UI.phone.open) UI.phone.close();
+    if (UI.map && UI.map.vis) UI.map.close();
+    if (mode === 'title') { /* noop */ }
+    if (XF.ui.settings && XF.ui.settings.vis) XF.ui.settings.close();
+    if (XF.ui.bag && XF.ui.bag.open) XF.ui.bag.closeModal();
+    if (XF.ui.shop) XF.ui.shop.close && XF.ui.shop.close();
+    if (XF.world.transit.riding) XF.world.transit.alight();
+    P.hidden = true; P.inputLocked = true; P.cameraLocked = true; P.actor.group.visible = false;
+    if (XF.world.interiors.current) XF.world.interiors.current = null;
+    if (UI.hud) UI.hud.setVisible(false);
+    if (XF.ui.cutscene && XF.ui.cutscene.active) { try { XF.ui.cutscene.skip(); } catch (e) { } }
+    if (XF.ui.dialogue && XF.ui.dialogue.isOpen()) XF.ui.dialogue.close();
+    if (XF.ui.minigames && XF.ui.minigames.open) XF.ui.minigames.close(false, 0);
+    showTitle(true);
+    if (A.ready) A.setMood('title');
+  };
+  G.continueGame = function () {
+    // 找最近的一个存档（优先 auto）
+    var slots = ['auto', 1, 2, 3, 4, 5], best = null, bestT = 0;
+    slots.forEach(function (sl) { var w = S.read(sl); if (w && w.data && (w.t || 0) >= bestT) { bestT = w.t || 0; best = sl; } });
+    if (best === null) { if (UI.hud) UI.hud.toast('还没有存档'); return; }
+    G.loadFrom(best);
+  };
+
+  function showTitle(on) {
+    var t = $('title');
+    if (on) { t.classList.remove('hidden'); $('btnContinue').classList.toggle('disabled', !S.hasAny()); }
+    else t.classList.add('hidden');
+  }
+
+  function enterGameFromTitle() {
+    showTitle(false);
+    mode = 'play'; G.mode = 'play';
+    P.inputLocked = false; P.cameraLocked = false;
+    if (UI.hud) UI.hud.setVisible(true);
+    if (A.ready) { A.setMood('explore'); }
+  }
+
+  // ===================== 第四轮 · 开场：小说第一章前半（云上中转站 · 售票大厅 → 候车口 → 信风号 → 方岛）=====================
+  var TUT = null;
+  G.showTut = function (step, title, desc, keys, autoHide) {
+    var b = document.getElementById('tutBanner');
+    if (!b) {
+      b = document.createElement('div'); b.id = 'tutBanner';
+      var ui = document.getElementById('ui'); if (ui) ui.appendChild(b);
+    }
+    var m = /(\d+)\s*\/\s*(\d+)/.exec(step || '');
+    var dots = '';
+    if (m) {
+      var cur = parseInt(m[1], 10), tot = parseInt(m[2], 10);
+      for (var di = 1; di <= tot; di++) dots += '<i class="' + (di < cur ? 'done' : di === cur ? 'now' : '') + '"></i>';
+      dots = '<div class="tdots">' + dots + '</div>';
+    }
+    b.innerHTML = '<div class="tstep">' + step + dots + '</div><div class="ttitle">' + title + '</div><div class="tdesc">' + desc + '</div>' + (keys && keys.length ? '<div class="tkeys">' + keys.map(function (k) { return '<b>' + k + '</b>'; }).join('') + '</div>' : '');
+    b.classList.add('on');
+    clearTimeout(b._t);
+    if (autoHide) b._t = setTimeout(function () { b.classList.remove('on'); }, autoHide);
+  };
+  G.hideTut = function () { var b = document.getElementById('tutBanner'); if (b) { b.classList.remove('on'); clearTimeout(b._t); } };
+
+  function prologueTargets(lx, lz) { var S = XF.world.transit.SKY; return { x: S.x + lx, z: S.z + lz }; }
+  // 小说第一章：天空王国云上车站 · 站外广场自助售票机前，姐姐方佳买三张票 → 跟着进站 → 过闸机 → 候车口看真空管道 → 信风号进站 → 上车去方岛
+  var PRO_STEPS = [
+    { id: 'move', title: '先熟悉一下走路', desc: '用 <b>W A S D</b> 走动，<b>直接移动鼠标</b>转动视角（点一下画面可重新锁定光标，按 Esc 恢复鼠标），滚轮可以拉近拉远。', keys: ['W', 'A', 'S', 'D', '鼠标'], r: 0 },
+    { id: 'ticket', title: '到售票机前 · 看姐姐买票', desc: '买票在<b>车站外面</b>。走到广场上的自助售票机旁，按 <b>E</b>，看方佳姐姐把三张票买好。', keys: ['E'], lx: -32, lz: -107.4, r: 3.9, label: '走到姐姐身边' },
+    { id: 'gate', title: '跟着姐姐进站检票', desc: '拿好票，从进站口进站，往东走到检票口，站到闸机通道前，按 <b>E</b> 刷票通过。', keys: ['E'], lx: 38, lz: -1.9, r: 6.2, label: '刷票过闸机' },
+    { id: 'wait', title: '去候车口等「信风号」', desc: '检票后往东南走到候车区，站到弧形玻璃墙前——墙那边就是真空管道。走进光圈里等车。', keys: ['W'], lx: 62, lz: 24, r: 6.5, auto: true },
+    { id: 'board', title: '登上「信风号」', desc: '信风号进站了。走到登车口的扶梯前，按 <b>E</b> 登车，去方岛。', keys: ['E'], lx: 74, lz: 26.6, r: 5.8, label: '登上「信风号」· 前往方岛' }
+  ];
+
+  // 云上站和方岛相隔 3000 米：在站里时把整座岛（含 600 万三角面的地形和两万多个装饰）收起来，
+  // 在岛上时把云海和站台收起来。否则每帧都在给看不见的东西排序、画阴影——这就是最卡的根源。
+  G.setSkyZone = function (on) {
+    if (G._skyZone === on) return;
+    G._skyZone = on;
+    var tr2 = XF.world.transit;
+    var keep = new Set();
+    [tr2.skySet, tr2.skyTrain, tr2.carriage, G._proRing, G._proBeam, G._proArrow].forEach(function (o) { if (o) keep.add(o); });
+    if (P.actor) keep.add(P.actor.group);
+    if (XF.actors.npc) XF.actors.npc.all.forEach(function (r) { if (r.group) keep.add(r.group); });
+    E.scene.children.forEach(function (o) {
+      if (o.isLight || o.isCamera || o === E.scene) return;
+      if (XF.sky && (o === XF.sky.dome || o === XF.sky.cloudSea)) return;
+      if (keep.has(o)) return;
+      if (o.userData._zoneVis === undefined) o.userData._zoneVis = o.visible;
+      o.visible = on ? false : o.userData._zoneVis;
+    });
+    if (tr2.skySet) tr2.skySet.visible = on;
+    if (XF.sky && XF.sky.cloudSea) XF.sky.cloudSea.visible = on;
+    if (tr2.skyTrain) tr2.skyTrain.visible = on;
+    XF.player.rebuildGrid();
+  };
+
+  // 云上站的三条线路：只有共用「云上中转站」的线路才能在本站换乘
+  var SKY_LINES = [
+    { name: '云上快线', color: '#2ec6e8', stations: ['云上中转站', '方岛'], note: 'G-7 / G-8 次 · 三号站台' },
+    { name: '旧址线', color: '#c9a45c', stations: ['云上中转站', '天空王国旧址', '旧都'], note: '每小时一班 · 三号站台' },
+    { name: '环岛线', color: '#7fb2d8', stations: ['珊瑚湾', '西岸', '海滨公园', '碧波湾', '东岸', '学院', '数码港', '中心区'], note: '方岛市内线路 · 本站不停靠' }
+  ];
+  G.installSkyInteractables = function () {
+    var S = XF.world.transit.SKY, MZ = 6.6, T = XF.world.transit, H = XF.ui.hud;
+    if (G.getInteractable('sky_elevator')) return;
+    function dialog(nodes) { XF.ui.dialogue.start(nodes, null, null); }
+    function panel(kind) {
+      if (!H.stationPanel) return;
+      if (kind === 'elevator') {
+        var e = T.skyElevator; if (!e) return;
+        var P0 = XF.player;
+        if (!P0 || Math.abs(P0.x - (S.x + e.x)) > 2.75 || Math.abs(P0.z - (S.z + e.z)) > 2.85) { H.toast('请先走进电梯轿厢，再按面板'); return; }
+        var at = Math.abs(e.y - 6.6) < 0.3 ? 2 : 1;
+        H.stationPanel({
+          title: '电梯 · 选择楼层', sub: '云上中转站 · 站内垂直交通　<span style="color:#0f8fb4">当前：' + (at === 2 ? '2F 换乘夹层' : '1F 站厅层') + '</span>',
+          rows: [
+            { label: '1F　站厅层', desc: '售票处 · 自助购票终端 · 检票口 · 候车区', value: at === 1 ? '当前楼层' : '下行', active: at === 1, disabled: at === 1, onClick: function () { H.closeStationPanel(); T.callElevator(1); } },
+            { label: '2F　换乘夹层', desc: '服务中心 · 换乘口 · 站次表 · 商业', value: at === 2 ? '当前楼层' : '上行', active: at === 2, disabled: at === 2, onClick: function () { H.closeStationPanel(); T.callElevator(2); } }
+          ]
+        });
+      } else if (kind === 'service') {
+        H.stationPanel({
+          title: '服务中心', sub: '工作人员：您好，这里是云上中转站服务中心，问询、改签、失物招领都可以办理。',
+          rows: [
+            { label: '问询 · 换乘怎么走', desc: '2F 换乘夹层，只有在本站停靠的线路才能换乘', value: '2F', onClick: function () {
+              H.closeStationPanel();
+              dialog([{ name: '服务中心', role: '工作人员', text: '换乘口在 2F。云上快线和旧址线都在本站停靠，刷票就能进换乘通道。' },
+                { name: '服务中心', role: '工作人员', text: '环岛线是方岛市内线路，本站不停靠——站次表上没写本站的，都换不了。' },
+                { name: '小方', role: '心想', text: '原来要看清线路是不是经过这里。' }]);
+            } },
+            { label: '改签 · G-7 次', desc: '把三张票改到下一班往方岛的列车', value: '免费', onClick: function () {
+              H.closeStationPanel();
+              dialog([{ name: '服务中心', role: '工作人员', text: 'G-7 次 08:40 开，往方岛，三号站台。要改签的话下一班是 09:30 的 G-9。' },
+                { name: '方佳', role: '姐姐', text: '不用改了，我们赶这班。' }]);
+            } },
+            { label: '失物招领', desc: '今天捡到：一把透明伞、一只方形手套', value: '3 件', onClick: function () {
+              H.closeStationPanel();
+              dialog([{ name: '服务中心', role: '工作人员', text: '今天捡到一把透明伞和一只方形手套，失主可以凭票来认领。' }]);
+            } },
+            { label: '无障碍服务', desc: '轮椅坡道 · 电梯优先 · 人工引导', value: '可预约', onClick: function () {
+              H.closeStationPanel();
+              dialog([{ name: '服务中心', role: '工作人员', text: '西侧电梯直达 2F，扶梯和楼梯也都可以走，需要人工引导随时说。' }]);
+            } }
+          ]
+        });
+      } else if (kind === 'transfer') {
+        var rows = SKY_LINES.map(function (L) {
+          var ok = L.stations.indexOf('云上中转站') >= 0;
+          return {
+            label: '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + L.color + ';margin-right:8px"></span>' + L.name,
+            desc: ok ? '本站停靠 · 共用「云上中转站」，可站内换乘' : '线路不经过本站，无法换乘',
+            value: ok ? '可换乘' : '不经过本站', disabled: !ok,
+            onClick: function () {
+              H.closeStationPanel();
+              dialog([{ name: '换乘口', role: '广播', text: '换乘' + L.name + '的旅客，请沿换乘通道前往对应站台。' },
+                { name: '小方', role: '心想', text: L.name + '和云上中转站是同一个站，刷票就能过去。' }]);
+            }
+          };
+        });
+        H.stationPanel({ title: '换乘口 · 线路查询', sub: '规则：只有在本站停靠（线路站表包含「云上中转站」）的线路才可以站内换乘。', rows: rows });
+      } else if (kind === 'board') {
+        var dep = [['08:40', 'G-7', '方岛', '三号站台', '检票中'], ['08:52', 'G-8', '天空王国旧址', '三号站台', '正点'], ['09:06', 'C-2', '珊瑚湾', '四号站台', '正点'], ['09:18', 'C-5', '学院区', '四号站台', '正点'], ['09:30', 'G-9', '方岛', '三号站台', '正点']];
+        H.stationPanel({
+          title: '站次表 · 云上中转站', sub: '看清终到站和站台再上车：同一条站台会发不同方向的列车。',
+          rows: dep.map(function (d, i) {
+            return {
+              label: d[0] + '　' + d[1] + '　→　' + d[2], desc: d[3] + ' · ' + d[4], value: i === 0 ? '下一班' : '', active: i === 0,
+              onClick: function () {
+                H.closeStationPanel();
+                if (i === 0) XF.ui.hud.toast('G-7 次 08:40 开往<b>方岛</b>，三号站台正在检票', 3600);
+                else XF.ui.hud.toast(d[1] + ' 次开往<b>' + d[2] + '</b>，' + d[3] + ' ' + d[4], 3000);
+              }
+            };
+          })
+        });
+      } else if (kind === 'ticket') {
+        H.stationPanel({
+          title: '售票窗口', sub: '窗口只办理当日票；自助终端可以买 G-7 次。',
+          rows: [
+            { label: '买票 · 三张到方岛', desc: 'G-7 次 08:40，三号站台', value: '¥ 36', onClick: function () { H.closeStationPanel(); dialog([{ name: '售票员', text: '往方岛的三张票，08:40 的 G-7 次，三号站台，靠窗。' }]); } },
+            { label: '退票 / 改签', desc: '开车前 15 分钟可办理', value: '窗口', onClick: function () { H.closeStationPanel(); dialog([{ name: '售票员', text: '改签请到 2F 服务中心，或者在自助终端上操作。' }]); } }
+          ]
+        });
+      }
+    }
+    // 电梯（轿厢内的面板）
+    G.registerInteractable({
+      id: 'sky_elevator', getPos: function () { var e = T.skyElevator; return e ? { x: S.x + e.x, z: S.z + e.z, y: S.y + e.y + 0.9 } : null; },
+      r: 3.6, label: '按下电梯面板', action: function () { panel('elevator'); }
+    });
+    // 2F 服务中心
+    G.registerInteractable({ id: 'sky_service', x: S.x - 24, z: S.z - 34.4, y: S.y + MZ + 0.9, r: 3.4, label: '服务中心 · 问询', action: function () { panel('service'); } });
+    // 2F 换乘口
+    G.registerInteractable({ id: 'sky_transfer', x: S.x - 5.25, z: S.z - 25.0, y: S.y + MZ + 0.9, r: 4.4, label: '换乘口 · 查询换乘', action: function () { panel('transfer'); } });
+    // 2F 站次表
+    G.registerInteractable({ id: 'sky_board', x: S.x - 46, z: S.z - 37.6, y: S.y + MZ + 0.9, r: 4.8, label: '查看站次表', action: function () { panel('board'); } });
+    // 1F 售票窗口
+    G.registerInteractable({ id: 'sky_ticket', x: S.x - 48, z: S.z - 34.0, y: S.y + 0.9, r: 3.0, label: '售票窗口', action: function () { panel('ticket'); } });
+    // 检票员
+    G.registerInteractable({
+      id: 'sky_inspector', npcId: 'open_inspector', r: 3.6, label: '和检票员说话',
+      action: function () {
+        dialog([{ name: '检票员', role: '车站', text: '票拿好，站进黄线里刷一下就行。看清楚是 G-7 次——同一条站台还会发反方向的 G-8。' },
+          { name: '小方', role: '心想', text: '同一个站台，方向不一样……得看站次表。' }]);
+      }
+    });
+  };
+
+  G.startPrologue = function () {
+    var tr = XF.world.transit, N = XF.actors.npc, S = tr.SKY, sky = XF.sky;
+    G.setSkyZone(true);
+    mode = 'opening'; G.mode = 'opening';
+    document.body.classList.add('prologue');
+    G.state = defaultState(); G.state.flags = G.state.flags || {};
+    G.discovered = {}; G.setNav(null);
+    C.setDate(2026, 7, 18, 8, 20); C.setWeather('sunny', false);
+    if (sky && sky.cloudSea) sky.cloudSea.visible = true;
+    if (XF.world.interiors.current) XF.world.interiors.current = null;
+    if (XF.ui.hud) { XF.ui.hud.setVisible(true); XF.ui.hud.hideInteract(); }
+    G._proActors = G._proActors || [];
+    // 站外自助售票机前：只有方佳（姐姐）和小方、方琪三兄妹——按小说原文，爸妈是在方岛出站口接站的
+    var cast = [
+      ['fangjia', -30.4, -105.3, 0.32],
+      ['fangqi', -30.3, -112.3, 3.35]
+    ];
+    cast.forEach(function (c) {
+      var id = 'open_' + c[0];
+      if (!N.get(id)) N.spawn(E.scene, id, S.x + c[1], S.z + c[2], { ry: c[3], y: S.y + 0.02, actor: XF.actors.createFromProfile(c[0]), noLabel: true });
+      else { N.place(id, S.x + c[1], S.z + c[2], c[3], S.y + 0.02); N.setVisible(id, true); }
+      var rc = N.get(id); if (rc && rc.sprite) rc.sprite.visible = false;
+      if (G._proActors.indexOf(id) < 0) G._proActors.push(id);
+    });
+    // 爸妈（刘方伟 / 周方零）不在云上站——按小说原文他们在方岛中央车站出站口接站：先建好、藏到方岛出站口，到站时再亮相
+    [['mom', 10.2, -99.6, 0.08], ['dad', 13.4, -100.0, -0.1]].forEach(function (c) {
+      var id = 'open_' + c[0];
+      if (!N.get(id)) N.spawn(E.scene, id, c[1], c[2], { ry: c[3], y: 0.2, actor: XF.actors.createFromProfile(c[0]), noLabel: true, hidden: true });
+      var rcq = N.get(id); if (rcq) { rcq.hidden = true; rcq.group.visible = false; if (rcq.sprite) rcq.sprite.visible = false; }
+      if (G._proActors.indexOf(id) < 0) G._proActors.push(id);
+    });
+    // 站外广场 + 站内 + 候车口等车的商务方：全部是随机生成的「方族方块」路人（蓝白色系），
+    // 不拿小说里有名有姓的角色去套路，头顶一律不挂名牌
+    var DN = XF.data.npc;
+    var extras = [
+      ['open_biz', 58, 19.5, 0.35],
+      ['open_pass0', 12, 6, 1.9], ['open_pass1', -6, 18, 2.4], ['open_pass2', 48, -12, 0.6], ['open_pass3', 66, 11, 2.9],
+      ['open_pass4', -18, 4, 1.2], ['open_pass5', 30, 20, 0.1], ['open_pass6', 52, 21, 2.2], ['open_pass7', 22, -24, 1.5],
+      ['open_pass8', -44, 10, 0.9], ['open_pass9', 26, 4, 2.6], ['open_pass10', -8, -30, 0.2], ['open_pass11', 12, 12, 3.0],
+      ['open_pass12', 44, -20, 1.1], ['open_pass13', 66, 4, 2.2],
+      // 站外广场：买票、进站、等人
+      ['open_pass14', -47, -95, 0.8], ['open_pass15', -39.2, -107.2, 2.6], ['open_pass16', -23.8, -107.4, 2.9], ['open_pass17', -4, -88, 0.3],
+      ['open_pass18', 18, -74, 1.2], ['open_pass19', -22, -72, 2.2], ['open_pass20', 34, -96, 3.4], ['open_pass21', 6, -122, 0.5],
+      ['open_pass22', -10, -76, 1.0], ['open_pass23', 42, -70, 2.4]
+    ];
+    extras.forEach(function (c, pidx) {
+      var id = c[0];
+      if (!N.get(id)) {
+        var pp = DN.randomPasser(100 + pidx);
+        if (id === 'open_biz') { pp.accessories = ['cap_grey']; pp.height = 1.12; pp.hair = 'short'; pp.idle = 'phone'; }
+        DN.npcs[pp.id] = pp;
+        N.spawn(E.scene, id, S.x + c[2], S.z + c[3], { ry: c[4], y: S.y + 0.02, actor: XF.actors.createFromProfile(pp.id), noLabel: true });
+      } else { N.place(id, S.x + c[2], S.z + c[3], c[4], S.y + 0.02); N.setVisible(id, true); }
+      var rc2 = N.get(id); if (rc2 && rc2.sprite) rc2.sprite.visible = false;
+      if (G._proActors.indexOf(id) < 0) G._proActors.push(id);
+    });
+    // 站务人员：闸机口的检票员、2F 服务中心站务员、夹层上的旅客
+    var staff = [
+      ['open_inspector', { name: '检票员', color: 0x1f5f8a, scale: 1.06, acc: 'cap', accColor: 0x0d3a58 }, 40.0, -6.3, -1.57, 0],
+      ['open_service', { name: '站务员', color: 0x2a7fa0, scale: 1.0, acc: 'ribbon', accColor: 0xbfe9f7 }, -24, -38.4, 0.05, 6.62],
+      ['open_mztraveler0', { name: '旅客', color: 0x8fa6b8, scale: 0.98, acc: 'cap', accColor: 0x5d6b78 }, -10.5, -24.6, 0.4, 6.62],
+      ['open_mztraveler1', { name: '旅客', color: 0xb08ea0, scale: 0.94, acc: 'hairpin', accColor: 0xd8b0c0 }, -1.5, -33.4, 2.7, 6.62],
+      ['open_mztraveler2', { name: '旅客', color: 0x7d9b8c, scale: 1.02, acc: 'glasses', accColor: 0x33484f }, -34, -33.6, 1.5, 6.62]
+    ];
+    staff.forEach(function (c) {
+      var id = c[0];
+      if (!N.get(id)) N.spawn(E.scene, id, S.x + c[2], S.z + c[3], { ry: c[4], y: S.y + c[5] + 0.02, actor: new XF.actors.FangActor(c[1]), noLabel: true });
+      else { N.place(id, S.x + c[2], S.z + c[3], c[4], S.y + c[5] + 0.02); N.setVisible(id, true); }
+      var rc3 = N.get(id); if (rc3 && rc3.sprite) rc3.sprite.visible = false;
+      if (G._proActors.indexOf(id) < 0) G._proActors.push(id);
+    });
+    G.installSkyInteractables();
+    N.all.forEach(function (r) {
+      if (r.id.indexOf('open_') !== 0 && !r.hidden) { r._openHide = true; r._wasHidden = r.hidden; r.group.visible = false; r.hidden = true; }
+    });
+    // 信风号先退回隧道里，等候选站口时再进站
+    if (tr.skyTrain) tr.skyTrain.position.x = 128;
+    // 玩家站在售票机北侧的广场上、背对方岛方向：正对着「自助售票处」和远处的大屋顶车站
+    P.hidden = false; P.inputLocked = false; P.cameraLocked = false; P.firstPerson = false;
+    P.teleport(S.x - 33.4, S.y + 0.06, S.z - 114.8, 3.56, true);
+    P.pitch = 0.12;
+    P.snapCamera();
+    // 地面目标光环 + 竖直光柱 + 头顶指路箭头
+    if (!G._proRing) {
+      var ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.55, 36), new THREE.MeshBasicMaterial({ color: 0x17b3dc, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2; ring.visible = false; E.scene.add(ring); G._proRing = ring;
+      var beam = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.55, 9, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0x35d6ff, transparent: true, opacity: 0.10, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+      beam.visible = false; E.scene.add(beam); G._proBeam = beam;
+      var arrow = new THREE.Group();
+      var cone = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.36, 4), new THREE.MeshBasicMaterial({ color: 0x2fd4ff, transparent: true, opacity: 0.92, depthWrite: false }));
+      cone.rotation.x = Math.PI / 2; arrow.add(cone);
+      var tail = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.19, 0.19), new THREE.MeshBasicMaterial({ color: 0x2fd4ff, transparent: true, opacity: 0.9, depthWrite: false }));
+      tail.position.z = -0.22; arrow.add(tail);
+      arrow.visible = false; E.scene.add(arrow); G._proArrow = arrow;
+    }
+    G._proRing.visible = false; G._proBeam.visible = false; G._proArrow.visible = false;
+    G.prologue = { active: true, step: 0, startX: P.x, startZ: P.z, t: 0, moved: 0, stage: '', stageT: 0, trainT: 0 };
+    G.showTut('新手教学 1 / 5', PRO_STEPS[0].title, PRO_STEPS[0].desc, PRO_STEPS[0].keys);
+    if (A.ready) { A.setMood('explore'); }
+  };
+
+  // 把一个目标点标记出来：地面脉冲光环 + 竖直光柱
+  function placeMarker(x, z, vis) {
+    var S = XF.world.transit.SKY;
+    if (!G._proRing) return;
+    G._proRing.visible = vis;
+    if (G._proBeam) G._proBeam.visible = false;      // 不再竖一根通天光柱挡镜头
+    if (G._proArrow) G._proArrow.visible = false;    // 也去掉头顶悬浮的那个菱形箭头
+    G._proRing.position.set(x, S.y + 0.08, z);
+    G._proRing.scale.setScalar(1 + Math.sin(performance.now() * 0.005) * 0.12);
+    G._proTarget = { x: x, z: z };
+  }
+  // 头顶指路箭头已取消（改用地面光圈 + 屏幕指引），保留函数空跑避免旧调用报错
+  function updateArrow() {
+    if (G._proArrow) G._proArrow.visible = false;
+  }
+
+  // 候车旅客真的走向登车扶梯（不是站着不动），到门口就算上车
+  function boardCrowd() {
+    var S = XF.world.transit.SKY, N = XF.actors.npc;
+    ['open_biz', 'open_pass0', 'open_pass1', 'open_pass2', 'open_pass5', 'open_pass6', 'open_pass9', 'open_pass13'].forEach(function (id, i) {
+      var r = N.get(id); if (!r || r.hidden) return;
+      r.wanderR = 1.6; r.wanderT = 90; r.faceT = 0;
+      r.tx = S.x + 74 + ((i % 3) - 1) * 1.5;
+      r.tz = S.z + 29.4 + (i % 2) * 1.6;
+      r.moving = true; r._board = true; r._boardT = 0;
+    });
+  }
+  function updateCrowd(dt) {
+    var N = XF.actors.npc;
+    for (var i = 0; i < N.all.length; i++) {
+      var r = N.all[i];
+      if (!r._board || r.hidden) continue;
+      var d = Math.hypot(r.tx - r.x, r.tz - r.z);
+      if (d < 1.9) {
+        r.wanderR = 0;
+        r._boardT = (r._boardT || 0) + dt;
+        if (r._boardT > 1.5) { r._board = false; r.hidden = true; r.group.visible = false; }
+      } else if (!r.moving) r.moving = true;
+    }
+  }
+
+  function prologueTick(dt, just) {
+    var pro = G.prologue, tr = XF.world.transit, S = tr.SKY, P0 = P;
+    if (!pro || !pro.active) return false;
+    pro.t += dt;
+    updateArrow();
+    updateCrowd(dt);
+    // —— 站内设施：电梯面板 / 服务中心 / 换乘口 / 站次表 / 售票窗口 / 检票员 ——
+    if (UI.hud.stationOpen) {
+      P0.vx = P0.vz = 0;
+      if (just['Escape'] || just['KeyE']) UI.hud.closeStationPanel();
+      return true;
+    }
+    if (tr.skyElevator && tr.skyElevator.state !== 'idle') { UI.hud.hideInteract(); return true; }
+    var stepNow = PRO_STEPS[pro.step], stepTg = null, inStepRange = false;
+    if (stepNow && stepNow.lx !== undefined) {
+      stepTg = prologueTargets(stepNow.lx, stepNow.lz);
+      inStepRange = Math.hypot(P0.x - stepTg.x, P0.z - stepTg.z) < stepNow.r;
+    }
+    var stnIt = inStepRange ? null : G.nearestInteractable();
+    // 没站在步骤目标里时，站内设施提示优先（否则每帧被教程的 hideInteract 抹掉）
+    function hideI() { if (!stnIt) UI.hud.hideInteract(); }
+    if (stnIt) {
+      UI.hud.showInteract(stnIt.label + '（E）');
+      if (just['KeyE'] || (I.wasPressed && I.wasPressed('interact'))) {
+        UI.hud.hideInteract();
+        P0.vx = P0.vz = 0;
+        if (A.ready) A.sfx('ui');
+        stnIt.action();
+        if (I.flush) I.flush();
+        return true;
+      }
+    }
+    // 掉下云海 → 拉回安全位置
+    if (P0.y < S.y - 7) {
+      var back = G._proLast ? { x: S.x - 32, z: S.z - 107 } : { x: S.x - 32, z: S.z - 108 };
+      P0.teleport(back.x, S.y + 0.08, back.z, P0.yaw, true);
+      if (UI.hud) UI.hud.tip('小心，别掉下云海——已把你送回站前广场。', 2600);
+    }
+    // 妹妹方琪：一直跟在哥哥身后半步（不穿模、不挡视线）
+    (function () {
+      var fq = XF.actors.npc && XF.actors.npc.get('open_fangqi');
+      if (!fq || fq.hidden || pro.step >= 4) return;
+      var sy = Math.sin(P0.yaw), cy = Math.cos(P0.yaw);
+      var fx2 = P0.x + 1.35 * sy + 0.95 * cy, fz2 = P0.z + 1.35 * cy - 0.95 * sy;
+      var near = Math.hypot(fx2 - fq.x, fz2 - fq.z) < 9;
+      var kf = near ? Math.min(1, dt * 4.5) : 1;
+      fq.x += (fx2 - fq.x) * kf; fq.z += (fz2 - fq.z) * kf;
+      var wantRy = P0.yaw + Math.PI, dry = wantRy - fq.ry;
+      while (dry > Math.PI) dry -= Math.PI * 2; while (dry < -Math.PI) dry += Math.PI * 2;
+      fq.ry += dry * Math.min(1, dt * 8);
+    })();
+    // 购票终端在姐姐操作时闪一下
+    if (tr.tvmScreen) {
+      var glow = pro.step === 1 ? (0.55 + 0.45 * Math.abs(Math.sin(pro.t * 2.2))) : 1;
+      tr.tvmScreen.color.setRGB(glow, glow, glow);
+    }
+    // 信风号进站动画
+    if (pro.stage === 'arrive') {
+      pro.trainT += dt;
+      if (pro.trainFrom === undefined) pro.trainFrom = tr.skyTrain ? tr.skyTrain.position.x : 300;
+      var k = Math.min(1, pro.trainT / 6.2), e = 1 - Math.pow(1 - k, 3);
+      if (tr.skyTrain) tr.skyTrain.position.x = pro.trainFrom + ((tr.skyTrainHome || 90) - pro.trainFrom) * e;
+      if (k >= 1) {
+        pro.stage = 'arrived';
+        if (A.ready) A.sfx('chime');
+        if (UI.hud) UI.hud.toast('「信风号」稳稳停靠在三号站台，防泄压膜展开了');
+        // 候车的旅客起身去登车口（真的会走）
+        boardCrowd();
+      }
+    }
+    var step = PRO_STEPS[pro.step];
+    if (!step) return true;
+    if (step.id === 'move') {
+      var d = Math.hypot(P0.x - pro.startX, P0.z - pro.startZ);
+      if (d > pro.moved) pro.moved = d;
+      var tgt0 = prologueTargets(-32, -107.4);
+      placeMarker(tgt0.x, tgt0.z, true);
+      if (pro.moved > 3.4 || pro.t > 16) {
+        pro.step = 1; var s1 = PRO_STEPS[1];
+        G.showTut('新手教学 2 / 5', s1.title, s1.desc, s1.keys);
+        var tg = prologueTargets(s1.lx, s1.lz); placeMarker(tg.x, tg.z, true);
+        if (UI.hud) UI.hud.toast('走得很稳！去<b>自助售票机</b>找姐姐');
+      }
+      if (UI.hud) hideI();
+      return true;
+    }
+    // 候车：走到光圈自动触发对话 + 广播 + 进站
+    if (step.id === 'wait') {
+      var tw = prologueTargets(step.lx, step.lz);
+      placeMarker(tw.x, tw.z, pro.stage === '');
+      var dw = Math.hypot(P0.x - tw.x, P0.z - tw.z);
+      if (pro.stage === '' && dw < step.r) {
+        pro.stage = 'talk';
+        UI.hud.hideInteract();
+        var nodes = [
+          { name: '小方', role: '心想', text: '弧形玻璃墙的另一边，是一条向前延伸、渐渐没入远处明亮光线的真空管道。' },
+          { name: '商务方', role: '也在等车', text: '小朋友第一次坐？全程真空环境，超导磁悬浮推进，从天空王国旧址到方岛，十个小时左右，安稳得很。' },
+          { name: '小方', text: '……十个小时？' },
+          { name: '商务方', role: '也在等车', text: '放松，跟坐在家里沙发上差不多。就是风景特别好——云海就在你脚底下。' },
+          { name: '方琪', role: '妹妹', text: '哥哥快看！管道里有银蓝色的光跑过去了！好快好快！' }
+        ];
+        XF.ui.dialogue.start(nodes, function () {
+          pro.stage = 'bcast'; pro.stageT = 0;
+          if (UI.hud) UI.hud.toast('广播：<b>前往方岛的 G-7 次「信风号」列车即将进站，请前往三号站台的旅客做好准备。</b>', 5200);
+          if (A.ready) { A.sfx('chime'); }
+        }, null);
+        return true;
+      }
+      if (pro.stage === 'bcast') {
+        pro.stageT += dt;
+        if (pro.stageT > 3.4) { pro.stage = 'arrive'; pro.trainT = 0; if (A.ready) A.sfx('train'); }
+        return true;
+      }
+      if (pro.stage === 'arrived') {
+        pro.step = 4; pro.stage = '';
+        var s5 = PRO_STEPS[4];
+        G.showTut('新手教学 5 / 5', s5.title, s5.desc, s5.keys);
+        var t5 = prologueTargets(s5.lx, s5.lz); placeMarker(t5.x, t5.z, true);
+        if (UI.hud) UI.hud.toast('车门开了，<b>三号站台</b>就在前面');
+        return true;
+      }
+      if (UI.hud) hideI();
+      return true;
+    }
+    var tgt = prologueTargets(step.lx, step.lz);
+    G._proLast = { x: tgt.x, z: tgt.z };
+    placeMarker(tgt.x, tgt.z, true);
+    var dist = Math.hypot(P0.x - tgt.x, P0.z - tgt.z);
+    if (dist < step.r) {
+      UI.hud.showInteract(step.label + '（E）');
+      if (just['KeyE'] || (I.wasPressed && I.wasPressed('interact'))) {
+        UI.hud.hideInteract();
+        if (step.id === 'ticket') {
+          G.state.flags.boughtTicket = true;
+          if (A.ready) A.sfx('ui');
+          var nodes2 = [
+            { name: '小方', text: '姐，这车站也太大了吧？光是大屋顶就比我们整个街区还高……' },
+            { name: '方佳', role: '姐姐', text: '那当然。方岛是现在最主要的聚居地和开发中心，每天来往的人流和物资吞吐量都很惊人。' },
+            { name: '方佳', role: '姐姐', text: '三张票，买好了——G-7 次，二十分钟后发车，都是靠窗的。' },
+            { name: '小方', role: '心想', text: '三张薄如蝉翼、泛着珍珠光泽的透明卡片，被姐姐一人一张塞到手里。' },
+            { name: '方琪', role: '妹妹', text: '谢谢姐姐！哥哥你看，这票像小冰块一样，凉凉的、亮亮的！' },
+            { name: '方佳', role: '姐姐', text: '票收好，一人一张。琪琪跟紧哥哥，别走散——走，从进站口进去，去三号站台。' }
+          ];
+          XF.ui.dialogue.start(nodes2, function () {
+            pro.step = 2; var s2 = PRO_STEPS[2];
+            G.showTut('新手教学 3 / 5', s2.title, s2.desc, s2.keys);
+            var tg2 = prologueTargets(s2.lx, s2.lz); if (G._proRing) placeMarker(tg2.x, tg2.z, true);
+            // 姐姐先走一步，在进站口里面等我们
+            var fj = XF.actors.npc.get('open_fangjia');
+            if (fj) { XF.actors.npc.place('open_fangjia', S.x + 2.4, S.z - 35.2, 0.12, S.y + 0.02); }
+            if (UI.hud) UI.hud.toast('车票到手！跟姐姐从<b>进站口</b>进站 → 去检票口');
+          }, null);
+        } else if (step.id === 'gate') {
+          if (A.ready) { A.sfx('ui'); A.sfx('chime'); }
+          if (UI.hud) { UI.hud.toast('「嘀——」检票通过！'); }
+          pro.step = 3; pro.stage = ''; var s3 = PRO_STEPS[3];
+          G.showTut('新手教学 4 / 5', s3.title, s3.desc, s3.keys);
+          var tg3 = prologueTargets(s3.lx, s3.lz); placeMarker(tg3.x, tg3.z, true);
+          // 姐姐已先到候车区等着
+          if (XF.actors.npc.get('open_fangjia')) XF.actors.npc.place('open_fangjia', S.x + 47.5, S.z + 5.4, 2.5, S.y + 0.02);
+        } else if (step.id === 'board') {
+          var doBoard = function () {
+            pro.active = false; G._proRing.visible = false; G._proArrow.visible = false; if (G._proBeam) G._proBeam.visible = false; G.hideTut(); UI.hud.hideInteract();
+          G.state.flags.boughtTicket = true;
+          P0.hidden = true; P0.inputLocked = true; P0.vx = P0.vz = 0;
+          if (A.ready) A.sfx('train');
+          var finish = function () {
+            G.prologue = null;
+            document.body.classList.remove('prologue');
+            mode = 'play'; G.mode = 'play';
+            P0.hidden = false; P0.inputLocked = false; P0.cameraLocked = false;
+            if (XF.world.interiors.current) XF.world.interiors.current = null;
+            P.teleport(11.0, 0.2, -92, 0.2, true);
+            P.pitch = 0.2;
+            P0.snapCamera();
+            if (UI.hud) UI.hud.setVisible(true);
+            if (A.ready) A.setMood('explore');
+            // 方岛中央车站出站口：按小说原文——爸妈（刘方伟、周方零）等在接站人群最前面；姐姐、妹妹走在小方身边
+            var N2 = XF.actors.npc;
+            var arr = [['open_mom', 10.2, -99.6, 0.08], ['open_dad', 13.4, -100.0, -0.1], ['open_fangjia', 7.2, -95.2, 0.45], ['open_fangqi', 14.4, -94.6, -0.45]];
+            arr.forEach(function (c) { if (N2.get(c[0])) { N2.place(c[0], c[1], c[2], c[3], 0.2); N2.setVisible(c[0], true); } });
+            // 云上站的其他旅客留在云上（但岛上的居民要恢复，否则整个方岛会空无一人）；留在方岛的爸妈姐妹不隐藏
+            G._proActors.forEach(function (id) {
+              if (id.indexOf('open_') !== 0 || !N2.get(id)) return;
+              for (var ci = 0; ci < arr.length; ci++) if (arr[ci][0] === id) return;
+              N2.setVisible(id, false);
+            });
+            N2.all.forEach(function (r) { if (r._openHide) { r._openHide = false; r.hidden = !!r._wasHidden; r.group.visible = !r.hidden; } });
+            // 离开云上站：把云海和站台收起来，站内设施的交互点也一起撤掉
+            var tr2 = XF.world.transit;
+            if (tr2.skySet) tr2.skySet.visible = false;
+            if (XF.sky && XF.sky.cloudSea) XF.sky.cloudSea.visible = false;
+            G.interactables = G.interactables.filter(function (it) { return it.id.indexOf('sky_') !== 0; });
+            if (UI.hud) UI.hud.closeStationPanel();
+            G.setSkyZone(false);
+            G._familyWait = { t: 0 };
+            var st2 = ST();
+            st2.startChapter(0);
+            G.showTut('新手教学 5 / 5 · 方岛到了', '爸妈在接站口等你', '还没走到闸机，小方就一眼看到了等在接站人群最前面的那两个身影。走过去和爸妈说句话吧！<br><b>Shift</b> 奔跑 · <b>空格</b> 跳跃 · <b>E</b> 互动 · <b>M</b> 地图 · <b>P</b> 手机 · <b>F</b> 相机 · <b>Esc</b> 设置', ['Shift', '空格', 'E', 'M', 'P', 'F', 'Esc'], 14000);
+            G.autoSave();
+          };
+          var st = ST();
+          try { st.playRide(finish); } catch (e) { console.error('ride cine error', e); finish(); }
+          };
+          // 上车前必须看清方向：同一个站台会发两个方向的车
+          if (UI.hud.stationPanel) {
+            UI.hud.stationPanel({
+              title: '三号站台 · 本次列车',
+              sub: '同一个站台会发两个方向的车。看清终到站再上车。',
+              rows: [
+                { label: '→ 方岛　G-7 次', desc: '08:40 发车 · 三号站台 · 正在检票', value: '往方岛', active: true, onClick: function () { UI.hud.closeStationPanel(); if (A.ready) A.sfx('chime'); doBoard(); } },
+                { label: '← 天空王国旧址　G-8 次', desc: '08:52 发车 · 反方向', value: '别上错', onClick: function () {
+                  UI.hud.closeStationPanel();
+                  if (UI.hud) UI.hud.tip('这是反方向的 G-8 次——去方岛要坐 <b>G-7</b>，站次表上写着呢。', 3200);
+                } }
+              ]
+            });
+          } else doBoard();
+          return true;
+        }
+      }
+    } else {
+      hideI();
+      if (dist > 9 && !pro._nearTipT) { pro._nearTipT = 8; if (UI.hud) UI.hud.tip('跟着地面的蓝色光圈走 · 还有 ' + Math.round(dist) + ' 米', 2400); }
+      if (pro._nearTipT) pro._nearTipT = Math.max(0, pro._nearTipT - dt);
+    }
+    return true;
+  }
+
+  G.newGame = function () {
+    if (mode === 'opening') return;
+    if (XF.input && XF.input.requestLock) XF.input.requestLock(); // 在点击手势内直接锁定鼠标，进游戏立刻可转视角
+    showTitle(false);
+    mode = 'opening'; G.mode = 'opening';
+    G.state = defaultState();
+    G.discovered = {};
+    G.setNav(null);
+    G._proActors = [];
+    if (UI.hud) UI.hud.setVisible(false);
+    if (A.ready) { A.init && A.resume && A.resume(); }
+    // 淡出 → 直接进入可玩的开场：云上中转站买票 → 过闸机 → 上信风号 → 穿云到方岛
+    fade(true, 450, function () {
+      G.startPrologue();
+      fade(false, 450);
+    });
+  };
+
+  function fade(dark, ms, cb) {
+    var f = $('fade'); if (!f) { if (cb) cb(); return; }
+    f.style.transition = 'opacity ' + (ms || 400) + 'ms ease';
+    f.style.opacity = dark ? '1' : '0';
+    if (cb) setTimeout(cb, (ms || 400) + 30);
+  }
+
+  function ST() { return XF.ui.story; }
+
+  // 站台上等车的旅客：车停稳就走向车门上车，车走了再回到站台
+  function stationCrowdTick(dt) {
+    var T = XF.world.transit, N = XF.actors.npc;
+    var psd = platformStation(), curIdx = psd ? psd.idx : -1;
+    // 进站广播：车停稳时报一次
+    if (psd) {
+      if (!G._stnAnn) G._stnAnn = {};
+      var docked = T.trainDockedAt(psd);
+      if (docked && !G._stnAnn[curIdx]) {
+        G._stnAnn[curIdx] = true;
+        var nxt = T.stations[(curIdx + 1) % T.stations.length];
+        if (UI.hud) UI.hud.toast('广播：开往' + (nxt ? nxt.name : '下一站') + '的环岛线列车已进站，请站在黄线以内候车');
+      } else if (!docked && G._stnAnn[curIdx]) G._stnAnn[curIdx] = false;
+    }
+    for (var i = 0; i < T.stations.length; i++) {
+      var sd = T.stations[i], near = (i === curIdx);
+      var sa = Math.sin(sd.angle), ca = Math.cos(sd.angle);
+      for (var n = 0; n < 3; n++) {
+        var id = 'crowd_' + i + '_' + n, r = N.get(id);
+        if (!near) { if (r && !r.hidden) N.setVisible(id, false); continue; }
+        var lx = [-1.6, 1.9, 3.0][n], lz = [-6.0, -1.2, 5.0][n];
+        var wx = sd.px + lx * ca + lz * sa, wz = sd.pz - lx * sa + lz * ca;
+        if (!r) {
+          var prof = XF.data.npc.randomPasser(300 + i * 3 + n);
+          XF.data.npc.npcs[prof.id] = prof;
+          r = N.spawn(E.scene, id, wx, wz, { ry: sd.angle + Math.PI, y: T.PLAT_Y + 0.02, actor: XF.actors.createFromProfile(prof.id), noLabel: true });
+        }
+        if (r.hidden) {
+          N.place(id, wx, wz, sd.angle + Math.PI, T.PLAT_Y + 0.02);
+          N.setVisible(id, true);
+          r.wanderR = 0; r._board = false; r._boardT = 0;
+        }
+        if (!r._board && T.trainDockedAt(sd)) {
+          r.wanderR = 1.5; r.wanderT = 60; r.faceT = 0;
+          r.tx = sd.px - 3.1 * ca + lz * 0.3 * sa;
+          r.tz = sd.pz + 3.1 * sa + lz * 0.3 * ca;
+          r.moving = true; r._board = true; r._boardT = 0;
+        }
+        if (r._board) {
+          var d = Math.hypot(r.tx - r.x, r.tz - r.z);
+          if (d < 1.0) { r.wanderR = 0; r._boardT += dt; if (r._boardT > 0.5) { r._board = false; N.setVisible(id, false); } }
+          else if (!r.moving) r.moving = true;
+        }
+      }
+    }
+  }
+
+  // ===================== 乘空铁 =====================
+  function platformStation() {
+    if (XF.world.interiors.current) return null;
+    if (P.y < XF.world.transit.PLAT_Y - 3) return null;
+    var sts = XF.world.transit.stations, best = null, bd = 1e9;
+    for (var i = 0; i < sts.length; i++) { var d = U.dist2(P.x, P.z, sts[i].x, sts[i].z); if (d < bd) { bd = d; best = sts[i]; } }
+    return bd < 26 * 26 ? best : null;
+  }
+  function alightAt(sd) {
+    var T = XF.world.transit, cam = E.camera;
+    var px = sd.x + (sd.lobby.x - sd.x) * 0.5, pz = sd.z + (sd.lobby.z - sd.z) * 0.5;
+    T.alight();
+    P.hidden = false; P.cameraLocked = false;
+    P.teleport(px, T.PLAT_Y + 0.06, pz, sd.angle + Math.PI, true);
+    P.actor.group.visible = true;
+    cam.fov = P.fovBase; cam.updateProjectionMatrix();
+    if (UI.hud) UI.hud.toast('到达：<b>' + sd.name + '</b>');
+    if (A.ready) A.sfx('chime');
+    var st = ST(), o = st.currentObjective && st.currentObjective();
+    if (o && o.type === 'custom' && o.id === 'ride_train' && sd.name.indexOf('碧波湾') >= 0) { st.notifyCustom('ride_train'); }
+  }
+  function rideCamera() {
+    var T = XF.world.transit, cam = E.camera;
+    var car = T.cars[0] || T.cars[1]; if (!car) return;
+    var ry = car.rotation.y, fx = Math.sin(ry), fz = Math.cos(ry);
+    // 车头第一视角：坐在首节车厢最前排，越过车头看轨道与城市
+    cam.position.set(car.position.x + fx * 5.2, car.position.y + 0.42, car.position.z + fz * 5.2);
+    cam.lookAt(car.position.x + fx * 46, car.position.y - 1.05, car.position.z + fz * 46);
+    if (Math.abs(cam.fov - 72) > 0.1) { cam.fov = 72; cam.updateProjectionMatrix(); }
+    P.x = car.position.x + fx * 4.0; P.z = car.position.z + fz * 4.0; P.y = car.position.y;
+    if (P.actor) P.actor.group.visible = false;
+  }
+
+  // ===================== 室内点位动作 =====================
+  function onSpot(sp) {
+    var IW = XF.world.interiors, cur = IW.current ? IW.current.id : null, st = ST();
+    var act = sp._spotAct || sp.action;
+    if (A.ready) A.sfx('ui');
+    switch (act) {
+      case 'exit': IW.exit(); break;
+      // R17：商场观光电梯 —— 弹出楼层选择面板
+      case 'mall_lift': openLiftPanel(); break;
+      // 小方家 17 号已改为真实同场景建筑：楼梯直接走、不再传送
+      case 'stairs_up': case 'stairs_down': break;
+      // 从秘密基地出来：回到 17 号一楼方佳房间那扇小木门前（面朝西）
+      case 'base_exit': IW.exitTo(-563.9, 1001.5, 0.05, -Math.PI / 2); break;
+      // 一楼餐厅的玻璃移门：直接走到后院（同场景，无加载）
+      case 'backdoor': IW.exitTo(-549.0, 1010.9, 0.14, Math.PI); break;
+      case 'secret_door':
+        G.setFlag('base_open', true);
+        IW.enter('base');
+        st.notifyInteract('secret_door');
+        break;
+      case 'fridge': {
+        G.state.satiety = Math.min(100, (G.state.satiety || 60) + 30);
+        st.smallTalk('fridge', ['打开冰箱——里面有妈妈冰好的椰子水和切好的西瓜。吃了一点，饱腹感 +30。']);
+        if (!G.hasItem('coconut')) G.addItem('coconut', 1);
+        break;
+      }
+      case 'pc': {
+        var pcIt = G.getInteractable('xiaofang_pc');
+        if (pcIt && pcIt.action) pcIt.action();
+        break;
+      }
+      case 'talk_shop': {
+        if (cur === 'convenience') XF.ui.shop.openShop('convenience', null, { title: '便利店', clerkName: '店员小岚', clerkLine: '欢迎光临！关东煮刚出锅，面包也是今天的，随便挑～' });
+        else if (cur === 'biduofan') XF.ui.shop.openShop('biduofan', null, { title: '比多饭', clerkName: '比多饭老板', clerkLine: '「今天咖喱熬得特别浓，炸鸡刚出锅！吃点啥？」' });
+        else if (cur === 'digital') {
+          var o = st.currentObjective();
+          if (o && o.type === 'interact' && o.id === 'phone_z50') {
+            st.say('ch9_shop', function () { st.notifyInteract('phone_z50'); }, 'shopkeeper');
+          } else XF.ui.shop.openShop('digital_phone', null, { title: '数码港 · 手机店', clerkName: '手机店老板', clerkLine: '「方芯 Z50 刚到货，要不要上手看看？」' });
+        } else if (cur === 'canteen') {
+          var o2 = st.currentObjective();
+          if (o2 && o2.type === 'interact' && o2.id === 'track_window') {
+            if (!G.spend(8)) { if (UI.hud) UI.hud.toast('方币不够（需要 8 方币）'); if (A.ready) A.sfx('fail'); break; }
+            G.addItem('seaweedpancake', 1);
+            G.state.satiety = Math.min(100, (G.state.satiety || 60) + 30);
+            st.completeObjective(o2);
+            st.smallTalk('canteen_buy', ['「一份海藻煎饼，刷特制酱！」热气腾腾的煎饼到手了，咬一口——外脆里糯，酱香里带着一点海的味道。']);
+          } else XF.ui.shop.openShop('trackcanteen', null, { title: '轨道食堂 · 碧波湾店', clerkName: '食堂阿姨', clerkLine: '「今天有海藻煎饼、贝类汤面、渔家套餐，想吃哪个？」' });
+        }
+        break;
+      }
+      case 'shop': XF.ui.shop.openShop('convenience', null, { title: '便利店 · 货架', clerkName: '店员小岚', clerkLine: '「货架上的都能买，挑好来收银台结账就行～」' }); break;
+      case 'oden': {
+        if (!G.spend(8)) { if (UI.hud) UI.hud.toast('方币不够'); break; }
+        G.addItem('oden', 1); G.state.satiety = Math.min(100, (G.state.satiety || 60) + 30);
+        if (UI.hud) UI.hud.toast('关东煮到手：萝卜、鱼丸、昆布结。饱腹感 +30');
+        break;
+      }
+      case 'talk_teacher': {
+        var o3 = st.currentObjective();
+        if (o3 && o3.id === 'class_seat') st.smallTalk('teacher', ['林老师推了推眼镜：「刘小方，先回座位坐好，马上上课了。」']);
+        else st.smallTalk('teacher', ['林老师：「这篇课文要用心读。方岛的孩子，要多看看海。」']);
+        break;
+      }
+      case 'sit_seat': {
+        var o4 = st.currentObjective();
+        if (cur === 'classroom' && o4 && o4.type === 'interact' && o4.id === 'class_seat') {
+          st.notifyInteract('class_seat');
+        } else st.smallTalk('seat', ['课桌左上角刻着一个小小的「方」字——上一届学长留下的。']);
+        break;
+      }
+      case 'look_view': st.smallTalk('view', ['整座方岛在脚下铺开：海是蓝的，方岛之眼投下一圈淡淡的影子，环岛线像一条银色的项链绕着城。']); break;
+      case 'talk_info': st.smallTalk('info', ['服务台的小姐姐递来一张导览图：「1F 数码区，2F 服饰，3F 美食广场，4F 超市。电梯在您右手边。」']); break;
+      default: break;
+    }
+  }
+  // R17：商场电梯楼层选择面板
+  var _liftEl = null;
+  function closeLiftPanel() {
+    if (_liftEl && _liftEl.parentNode) _liftEl.parentNode.removeChild(_liftEl);
+    _liftEl = null;
+    var P = XF.player; if (P) { P.inputLocked = false; P.camSnap = true; }
+  }
+  function openLiftPanel() {
+    var IW = XF.world.interiors, def = IW.current;
+    if (!def || !def._mallLift) return;
+    if (_liftEl) closeLiftPanel();
+    if (XF.input && XF.input.releaseLock) XF.input.releaseLock();
+    var P = XF.player; if (P) { P.inputLocked = true; P.vx = P.vz = 0; }
+    var cur = def._curFloor || 0;
+    var el = document.createElement('div');
+    el.id = 'liftPanel';
+    el.innerHTML = '<div class="lift-card"><div class="lift-head"><div class="lift-title">方岛中心商场 · 观光电梯</div><div class="lift-sub">当前位于 ' + (cur + 1) + 'F · 请选择目标楼层</div></div><div class="lift-list"></div><button class="lift-cancel">关闭</button></div>';
+    var list = el.querySelector('.lift-list');
+    for (var i = def._mallLift.length - 1; i >= 0; i--) {
+      (function (fi) {
+        var d = def._mallLift[fi], fl = def._mallFloors[fi];
+        var b = document.createElement('button');
+        b.className = 'lift-floor' + (fi === cur ? ' cur' : '');
+        b.innerHTML = '<span class="lf-num">' + (fi + 1) + 'F</span><span class="lf-info"><span class="lf-name">' + fl.name + '</span><span class="lf-desc">' + fl.sub + '</span></span>' + (fi === cur ? '<span class="lf-here">当前层</span>' : '<span class="lf-go">前往 ›</span>');
+        b.onclick = function () {
+          closeLiftPanel();
+          if (fi !== cur) { if (XF.audio && XF.audio.sfx) { try { XF.audio.sfx('door'); } catch (e) { } } IW.mallGoFloor(fi); }
+        };
+        list.appendChild(b);
+      })(i);
+    }
+    el.querySelector('.lift-cancel').onclick = closeLiftPanel;
+    el.addEventListener('click', function (e) { if (e.target === el) closeLiftPanel(); });
+    document.body.appendChild(el);
+    _liftEl = el;
+    if (A.ready) A.sfx('ui');
+  }
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && _liftEl) closeLiftPanel(); });
+
+  // 室内点位以 action 字符串注册（spot() 的原始 action 不是函数，这里包装）
+  function wrapInteriorSpots() {
+    var list = G.interactables;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (typeof it.action === 'string') {
+        (function (x) { x._spotAct = x.action; x.action = function () { onSpot(x); }; })(it);
+      }
+    }
+    // R17：商场室外大门交互（城市大楼门在 (-200, 225.6)）
+    if (XF.world.interiors.list.mall_1f && !G.getInteractable('mall_entrance')) {
+      G.registerInteractable({ id: 'mall_entrance', x: -200, z: 225.6, r: 4.6, label: '进入 · 方岛中心商场', action: function () { XF.world.interiors.enter('mall_1f'); } });
+    }
+  }
+
+  // ===================== NPC 生成 =====================
+  function groundY(x, z) {
+    try { return XF.world.city.groundHeight(x, z); } catch (e) { return 0.14; }
+  }
+  function spawnNPCs() {
+    var N = XF.actors.npc, IW = XF.world.interiors.list, D = XF.data.npc;
+    var base = IW.base.origin;
+    var cv = IW.convenience.origin, bd = IW.biduofan.origin, cr = IW.classroom.origin, dg = IW.digital.origin;
+    // 家人与主要角色 —— 都住在海边栖霞 17 / 18 号（真实同场景房屋）
+    N.spawn(scene, 'fangqi', -563.2, 1005.4, { y: 4.54, wanderR: 1.2, ry: 0.6 });    // 妹妹：二楼 小方 & 方琪 上下铺房（下铺）
+    N.spawn(scene, 'mom', -551.8, 995.3, { y: 0.06, wanderR: 1.4, ry: Math.PI });    // 妈妈：一楼厨房
+    N.spawn(scene, 'dad', -562.4, 1001.6, { y: 0.06, wanderR: 1.4, ry: 0.6 });       // 爸爸：一楼客厅
+    N.spawn(scene, 'lingyue', -430, 428, { y: groundY(-430, 428), wanderR: 2.0, ry: 2.4 });
+    N.spawn(scene, 'fangjia', -568.5, 1006.5, { y: 0.06, wanderR: 1.2, ry: 1.2 });   // 姐姐：楼梯下那扇门里的房间
+    N.spawn(scene, 'fangfang', -492, 982, { y: 0.06, wanderR: 1.2, ry: Math.PI });   // 方方：18 号前院
+    // 店内 / 教室
+    N.spawn(scene, 'clerk', cv.x + 1.7, cv.z + 1.15, { y: 0.05, ry: -0.7, label: '店员小岚' });
+    N.spawn(scene, 'biduoboss', bd.x - 0.6, bd.z - 2.05, { y: 0.05, ry: -0.12, label: '比多饭老板' });
+    N.spawn(scene, 'teacher', cr.x, cr.z - 3.6, { y: 0.05, ry: 0, label: '林老师' });
+    N.spawn(scene, 'shopkeeper', dg.x + 3.4, dg.z + 2.3, { y: 0.05, ry: Math.PI, label: '手机店老板' });
+    // 廿七（第 12 章出场）：蹲在小方家后院矮花墙上（x -548, 1014, 墙顶 y≈1.16）
+    N.spawn(scene, 'cat_q', -548, 1014, { cat: true, label: '廿七', y: 1.16, ry: 2.4, hidden: true, noLabel: true });
+    // 街上的路人（蓝白色系，按小说世界观的方岛居民）
+    var spots = [[30, -62], [-14, -68], [16, -48], [-34, -60], [26, -78], [-8, 34], [12, 20], [-210, 214], [238, -126], [268, -158],
+      [-44, 424], [56, 398], [-110, 424], [-770, 494], [-826, 516], [-752, 556], [16, 1166], [66, 1186], [-46, 1168], [398, 1156],
+      [462, 1222], [614, -588], [566, -566], [638, -546], [-300, 338], [-540, 948], [-436, 434], [-902, 340], [96, 250], [-150, 300],
+      [40, 460], [-60, 520], [120, 560], [-360, 250], [430, 620], [-640, 620], [700, 600], [880, 200], [-880, -200], [-380, -300],
+      [-620, 947], [-704, 947], [-812, 947], [-520, 947], [-640, 1026], [-900, 948]];
+    for (var i = 0; i < spots.length; i++) {
+      var p = D.randomPasser(i);
+      D.npcs[p.id] = p;
+      var a = XF.actors.createFromProfile(p.id);
+      var sp = spots[i];
+      N.spawn(scene, p.id, sp[0], sp[1], { actor: a, y: groundY(sp[0], sp[1]), ry: (i * 1.7) % 6.28, wanderR: 7, noLabel: true });
+    }
+  }
+
+  // ===================== R10：方琪自由活动（下楼玩 → 时不时自己上楼坐到自己上铺床上）=====================
+  var FQ = { state: '', active: false, wp: [], idx: 0, t: 0, sitT: 0, waitT: 0 };
+  (function () {
+    var W = function (x, z, y) { return { x: x, z: z, y: y }; };
+    // R11：方琪睡下铺——直接走到自己下铺床边坐上床，不再爬梯子上铺
+    FQ.BED_SIT = W(-561.62, 1004.72, 4.89);
+    FQ.UP_WP = [
+      W(-571.5, 995.75, 0.07), W(-571.5, 997.0, 0.07),             // 1F 客厅走到楼梯口
+      W(-571.5, 1001.18, 4.54),                                    // 沿 14 级楼梯上到 2F
+      W(-570.0, 1001.72, 4.54), W(-568.1, 1001.25, 4.54),          // 楼梯口落脚平台 → 走廊
+      W(-565.4, 1001.6, 4.54), W(-565.4, 1003.2, 4.54),            // 过走廊房门（门洞 -566.2..-564.6）
+      W(-565.6, 1004.9, 4.54), W(-563.4, 1004.8, 4.54),            // 进房间走向左侧上下铺
+      W(-562.35, 1004.74, 4.54),                                   // 下铺床边
+      W(-561.62, 1004.72, 4.89)                                    // 坐上自己的下铺
+    ];    function ang(a, b, t) { var d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
+    FQ.walk = function (r, dt, speed) {
+      if (FQ.idx >= FQ.wp.length) return true;
+      var w = FQ.wp[FQ.idx];
+      var dx = w.x - r.x, dz = w.z - r.z, dy = w.y - r.y, dh = Math.sqrt(dx * dx + dz * dz), dist = Math.sqrt(dh * dh + dy * dy);
+      if (dist < 0.12) { r.x = w.x; r.z = w.z; r.y = w.y; FQ.idx++; return FQ.idx >= FQ.wp.length; }
+      var stp = Math.min(dist, (speed || 1.55) * dt);
+      r.x += dx / dist * stp; r.z += dz / dist * stp; r.y += dy / dist * stp;
+      if (dh > 0.005) r.ry = ang(r.ry, Math.atan2(dx, dz), 1 - Math.exp(-9 * dt));
+      r.faceT = 0; r.moving = true; r.speed = speed || 1.55; r.followY = false;
+      r.group.position.set(r.x, r.y, r.z); r.group.rotation.y = r.ry;
+      return false;
+    };
+    FQ.setPath = function (list) { FQ.wp = list.slice(); FQ.idx = 0; };
+    FQ.beginUp = function () { FQ.state = 'up'; FQ.setPath(FQ.UP_WP); };
+    FQ.beginDown = function () { FQ.state = 'down'; FQ.setPath(FQ.UP_WP.slice().reverse()); };
+    FQ.disable = function (r) {
+      if (FQ.active && r) { r.moving = false; r.speed = 0; r.followY = true; r.manual = false; r.wanderR = 1.2; if (r.actor && r.actor.setPose) r.actor.setPose('idle'); }
+      FQ.active = false; FQ.state = '';
+    };
+    FQ.tick = function (dt) {
+      var N = XF.actors.npc, r = N && N.get ? N.get('fangqi') : null;
+      if (!r) return;
+      var ST0 = UI.story || {};
+      if (r.hidden) { if (FQ.active) { r.manual = false; FQ.active = false; FQ.state = ''; } return; }
+      var allow = ST0.freeRoam || !!ST0.active || !!ST0.replay;
+      if (!allow || G._familyWait) { FQ.disable(r); return; }
+      var curO = ST0.currentObjective && ST0.currentObjective();
+      if (curO && curO.type === 'talk' && curO.npc === 'fangqi') { FQ.disable(r); return; }
+      if (!FQ.active) {
+        // 只在方琪在小方家范围内时启动；一旦启动就由本状态机接管
+        var nearHome = Math.abs(r.x + 560) < 24 && Math.abs(r.z - 1000) < 22;
+        if (!nearHome) return;
+        FQ.active = true; r.manual = true; r.followY = false; r.faceT = 0;
+        if (r.y > 3.0) {
+          // 默认在 2F 房间：走到左侧下铺坐好
+          FQ.state = 'up'; FQ.setPath([
+            W(r.x, r.z, 4.54), W(-563.4, 1004.8, 4.54), W(-562.35, 1004.74, 4.54), FQ.BED_SIT
+          ]);
+        } else {
+          FQ.state = 'downIdle'; FQ.waitT = 5 + Math.random() * 6; r.actor.setPose('idle');
+        }
+      }
+      // 对话/过场/进室内/打开手机等只是暂停（保持她当前姿态和位置，不瞬移）
+      if (ST0.openingActive || mode !== 'play' || XF.world.interiors.current) return;
+      if (FQ.state === 'up') {
+        r.actor.setPose('idle');
+        if (FQ.walk(r, dt, 1.6)) {
+          FQ.state = 'sit'; FQ.sitT = 11 + Math.random() * 8;
+          r.x = FQ.BED_SIT.x; r.z = FQ.BED_SIT.z; r.y = FQ.BED_SIT.y; r.ry = -Math.PI / 2;
+          r.moving = false; r.speed = 0; r.followY = false; r.group.position.set(r.x, r.y, r.z); r.group.rotation.y = r.ry;
+          r.actor.setPose('sit');
+        }
+      } else if (FQ.state === 'sit') {
+        r.x = FQ.BED_SIT.x; r.z = FQ.BED_SIT.z; r.y = FQ.BED_SIT.y; r.ry = -Math.PI / 2;
+        r.moving = false; r.speed = 0; r.followY = false; r.group.position.set(r.x, r.y, r.z); r.group.rotation.y = r.ry;
+        FQ.sitT -= dt;
+        if (FQ.sitT <= 0) { r.actor.setPose('idle'); FQ.beginDown(); }
+      } else if (FQ.state === 'down') {
+        r.actor.setPose('idle');
+        if (FQ.walk(r, dt, 1.55)) {
+          FQ.state = 'downIdle'; FQ.waitT = 10 + Math.random() * 8;
+          r.moving = false; r.speed = 0; r.ry = Math.PI; r.group.rotation.y = r.ry;
+        }
+      } else if (FQ.state === 'downIdle') {
+        r.moving = false; r.speed = 0; r.followY = false;
+        FQ.waitT -= dt;
+        if (FQ.waitT <= 0) {
+          // 从客厅位置直接开始上楼路径（第一站先走回楼梯口）
+          FQ.beginUp();
+        }
+      }
+    };
+  })();
+
+  // ===================== 标题镜头 =====================
+  function titleCamera(dt) {
+    _titleT += dt;
+    var cam = E.camera, t = _titleT * 0.045;
+    var rad = 150, cx = 0, cz = 100;
+    var x = cx + Math.sin(t) * rad, z = cz + Math.cos(t) * rad;
+    cam.position.set(x, 44 + Math.sin(_titleT * 0.13) * 6, z);
+    cam.lookAt(30, 26, 70);
+    if (Math.abs(cam.fov - 50) > 0.1) { cam.fov = 50; cam.updateProjectionMatrix(); }
+  }
+
+  // 手上拿着东西时，按 G 递给附近的人
+  function giveHeldToNearby() {
+    var P = XF.player, H = UI.hud;
+    if (!P || !P.held) { if (H) H.toast('手上没有可以送的东西——去便利店或纪念品店买一个吧'); return; }
+    var N = XF.actors && XF.actors.npc, best = null, bd = 4.2;
+    (N && N.all || []).forEach(function (r) {
+      if (!r || r.hidden || !r.group || !r.group.visible) return;
+      if (Math.abs(r.y - P.y) > 3.2) return;
+      var d = Math.hypot(r.x - P.x, r.z - P.z);
+      if (d < bd) { bd = d; best = r; }
+    });
+    if (!best) { if (H) H.toast('附近好像没有人可以递'); return; }
+    var itemName = P.held.name, itemId = P.held.id;
+    var def = (XF.data.items && XF.data.items[itemId]) || { kind: '' };
+    P.takeHeld();
+    var nm = (best.actor && best.actor.name) || (best.sprite ? '' : '') || '对方';
+    if (best.id === 'fangqi') nm = '方琪';
+    var react = '拿着这个干吗？……谢谢啦！';
+    if (def.kind === '食物') react = '给我的？嘿嘿，那我就不客气了。';
+    else if (def.kind === '关键') react = '这个你自己收好，别弄丢了。';
+    else if (def.kind === '书') react = '我先翻翻目录——这个我要看很久。';
+    else if (def.kind === '杂物') react = '这个好，我摆在床头。';
+    if (best.id === 'fangqi') react = '哇——给我的吗？我要给妈妈看！';
+    XF.ui.dialogue.start([
+      { name: '小方', text: '这个给你。' },
+      { name: nm, text: react },
+      { name: '旁白', text: '你把「' + itemName + '」递了过去。对方小心地收好了。' }
+    ], null, null);
+    G.flag('gift_' + itemId, 1);
+    if (H) H.toast('把 <b>' + itemName + '</b> 送给了 ' + nm, true);
+    if (A.ready) A.sfx('confirm');
+  }
+  G.giveHeldToNearby = giveHeldToNearby;
+
+  // ===================== 主更新 tick =====================
+  function tick(dt) {
+    G._tick = (G._tick || 0) + 1;
+    // 1) 全局键位路由
+    var just = I.just;
+    for (var _k in just) if (just[_k]) { G._lastJust = _k; break; }
+    if (mode === 'title') {
+      // 标题界面：Enter 新游戏
+      if (just['Enter'] && !$('title').classList.contains('hidden')) { $('btnNew').click(); }
+      return;
+    }
+    var cs = UI.cutscene, dlg = UI.dialogue, mg = UI.minigames;
+    var modalUI = (UI.phone && UI.phone.open) || (UI.map && UI.map.vis) || (UI.settings && UI.settings.vis) || (UI.bag && UI.bag.open) || (UI.shop && UI.shop.open) || (UI.saves && UI.saves.vis) || mg.open || dlg.isOpen() || (UI.freechat && UI.freechat.isOpen) || cs.active || (ST().openingActive) || (UI.os && UI.os.vis);
+    if (UI.os && UI.os.vis) { if (UI.os.tick) UI.os.tick(dt, just); if (just['Escape'] && !(XF.input && performance.now() - (XF.input._unlockAt || 0) < 220)) UI.os.close(); return; }
+    // 时间加速双轮盘：Esc 关闭（地图/手机/正常光标态之上均可打开）
+    if (UI.timewheel && UI.timewheel.isOpen) { if (just['Escape'] && !UI.timewheel.spinning) UI.timewheel.close(); return; }
+    if (cs.active) {
+      if (just['Space'] || just['Enter'] || just['Escape'] || just['KeyE']) cs.skip();
+      return;
+    }
+    if (UI.freechat && UI.freechat.isOpen) {
+      if (just['Escape']) UI.freechat.close();
+      return;
+    }
+    if (dlg.isOpen()) {
+      for (var k in just) { if (just[k]) dlg.key(k); }
+      return;
+    }
+    if (mg.open) return;
+    // 站内面板（电梯/服务中心/换乘口/站次表/上车方向）：Esc 或 E 关闭
+    if (UI.hud && UI.hud.stationOpen) {
+      if (just['Escape'] || just['KeyE']) UI.hud.closeStationPanel();
+      return;
+    }
+    // 开场新手教程：在云上中转站买票 → 过闸机 → 上车
+    if (G.prologue && G.prologue.active) {
+      // 站点面板 / 电梯运行时不要把输入锁强制放开
+      var _el = XF.world.transit.skyElevator;
+      if (!(UI.hud && UI.hud.stationOpen) && (!_el || _el.state === 'idle')) P.inputLocked = false;
+      if (just['Escape']) { UI.settings.open(); return; }
+      // 开场也能随时打开手机 / 地图 / 背包 / 相机（面板打开时暂停教程推进）
+      if (UI.phone && UI.phone.open) { if (UI.phone.tick) UI.phone.tick(dt, just); if (just['KeyP']) UI.phone.close(); return; }
+      if (UI.map && UI.map.vis) { if (just['KeyM']) UI.map.close(); else UI.map.update(dt); return; }
+      if (UI.settings && UI.settings.vis) return;
+      if (UI.cam && UI.cam.active) { UI.cam.tick(dt, just); return; }
+      if (UI.bag && UI.bag.open) { if (just['KeyB']) UI.bag.closeModal(); return; }
+      if (just['KeyP']) { UI.phone.openPhone(); return; }
+      if (just['KeyM']) { UI.map.open(); return; }
+      if (just['KeyB']) { UI.bag.toggle(); return; }
+      if (just['KeyF']) { if (UI.cam) UI.cam.open('back'); return; }
+      prologueTick(dt, just);
+      return;
+    }
+    // 下车后一家人在出站口，走远了就各自回家（不占着镜头）；走到爸妈跟前触发一段接站对话
+    if (G._familyWait) {
+      G._familyWait.t += dt;
+      var dlgOpen = XF.ui.dialogue && XF.ui.dialogue.isOpen && XF.ui.dialogue.isOpen();
+      if (!G._familyWait.talk && !dlgOpen && Math.hypot(P.x - 11.8, P.z + 100.2) < 5.4) {
+        G._familyWait.talk = true;
+        XF.actors.npc.facePlayer('open_mom'); XF.actors.npc.facePlayer('open_dad');
+        XF.ui.dialogue.start([
+          { name: '小方', text: '爸！妈！我们在这儿！' },
+          { name: '妈妈', role: '周方零', text: '到了就好……到了就好……路上累不累？' },
+          { name: '方琪', role: '妹妹', text: '妈妈！我们坐了十个小时的车！还从海底隧道钻过来，窗外有好多好大的鱼！' },
+          { name: '方佳', role: '姐姐', text: '不辛苦，车很稳。' },
+          { name: '爸爸', role: '刘方伟', text: '佳佳，辛苦了。走，车停在停车场，咱们回家。' }
+        ], null, null);
+      }
+      if (Math.hypot(P.x - 11.8, P.z + 100.2) > 62 || G._familyWait.t > 90) {
+        ['open_mom', 'open_dad', 'open_fangjia', 'open_fangqi'].forEach(function (id) { if (XF.actors.npc.get(id)) XF.actors.npc.setVisible(id, false); });
+        G._familyWait = null;
+      }
+    }
+    // 手机相机模式（第一人称拍风景 / 前置自拍摆动作）
+    if (UI.cam && UI.cam.active) { UI.cam.tick(dt, just); return; }
+    // —— 已打开面板的键位路由：同键关闭、面板之间互切、Esc 关最上层 ——
+    var isOpen = {
+      saves: !!(UI.saves && UI.saves.vis), set: !!(UI.settings && UI.settings.vis),
+      shop: !!(UI.shop && UI.shop.open), bag: !!(UI.bag && UI.bag.open),
+      phone: !!(UI.phone && UI.phone.open), map: !!(UI.map && UI.map.vis),
+      beach: !!(XF.world.beach && XF.world.beach.panelOpen)
+    };
+    function closePanels() {
+      if (XF.world.beach && XF.world.beach.panelOpen) { XF.world.beach.closePanel(); return; }
+      if (UI.minigames && UI.minigames.open) return;
+      if (UI.shop && UI.shop.open) { UI.shop.close(); return; }
+      if (UI.bag && UI.bag.open) { UI.bag.closeModal(); return; }
+      if (UI.phone && UI.phone.open) { UI.phone.close(); return; }
+      if (UI.saves && UI.saves.vis) { UI.saves.close(); return; }
+      if (UI.map && UI.map.vis) { UI.map.close(); return; }
+      if (UI.settings && UI.settings.vis) { UI.settings.close(); return; }
+    }
+    if (just['Escape']) {
+      if (isOpen.saves || isOpen.set || isOpen.shop || isOpen.bag || isOpen.phone || isOpen.map || isOpen.beach) { closePanels(); return; }
+      if (XF.input && performance.now() - (XF.input._unlockAt || 0) < 220) return; // 刚退出指针锁定的那下 Esc 不弹设置
+      UI.settings.open(); return;
+    }
+    if (isOpen.saves) return;
+    if (isOpen.set) return;
+    if (isOpen.shop) { if (just['KeyB']) UI.shop.close(); return; }
+    if (isOpen.bag) {
+      if (just['KeyB']) { UI.bag.closeModal(); return; }
+      if (just['KeyP']) { UI.bag.closeModal(); UI.phone.openPhone(); return; }
+      if (just['KeyM']) { UI.bag.closeModal(); UI.map.open(); return; }
+      if (just['KeyF']) { UI.bag.closeModal(); if (UI.cam) UI.cam.open('back'); return; }
+      return;
+    }
+    if (isOpen.phone) {
+      if (UI.phone.tick) UI.phone.tick(dt, just);
+      if (just['KeyP']) { UI.phone.close(); return; }
+      if (just['KeyM']) { UI.phone.close(); UI.map.open(); return; }
+      if (just['KeyB']) { UI.phone.close(); UI.bag.toggle(); return; }
+      if (just['KeyF']) { UI.phone.close(); if (UI.cam) UI.cam.open('back'); return; }
+      return;
+    }
+    if (isOpen.map) {
+      if (just['KeyM']) { UI.map.close(); return; }
+      if (just['KeyP']) { UI.map.close(); UI.phone.openPhone(); return; }
+      if (just['KeyB']) { UI.map.close(); UI.bag.toggle(); return; }
+      if (just['KeyF']) { UI.map.close(); if (UI.cam) UI.cam.open('back'); return; }
+      return;
+    }
+    if (isOpen.beach) {
+      if (just['KeyG'] || just['Enter']) XF.world.beach.closePanel();
+      return;
+    }
+    if (XF.world.beach && XF.world.beach.handleKeys && XF.world.beach.handleKeys(just)) return;
+    // 打开类按键
+    if (just['KeyP']) { UI.phone.openPhone(); return; }
+    if (just['KeyM']) { UI.map.open(); return; }
+    if (just['KeyB']) { UI.bag.toggle(); return; }
+    if (just['KeyF']) { if (UI.cam) UI.cam.open('back'); else G.takePhoto(); return; }
+    if (just['KeyG']) { giveHeldToNearby(); return; }
+    if (just['KeyT']) { if (XF.actors.talk) XF.actors.talk.begin(); return; }
+
+    var T = XF.world.transit;
+    // 2) 空铁乘坐状态
+    if (T.riding) {
+      rideCamera();
+      var nextSd = T.stations[T.trainState.next % T.stations.length];
+      if (T.trainState.dwell > 0) {
+        UI.hud.showInteract('下车 · 到达「' + nextSd.name + '」站（E）');
+        _curIt = { _train: 'alight', sd: nextSd };
+        if (just['KeyE'] || (I.wasPressed && I.wasPressed('interact'))) { alightAt(nextSd); _curIt = null; UI.hud.hideInteract(); return; }
+      } else { UI.hud.hideInteract(); _curIt = null; }
+      P.inputLocked = true; P.cameraLocked = true;
+      return;
+    }
+    P.cameraLocked = false;
+    stationCrowdTick(dt);
+    if (XF.world.beach && XF.world.beach.tick) XF.world.beach.tick(dt);
+
+    // 3) 空铁站台：上车提示
+    var psd = platformStation();
+    var interactTarget = null;
+    if (psd && T.trainDockedAt(psd)) {
+      UI.hud.showInteract('上车 · 环岛空铁（E）');
+      interactTarget = { _train: 'board', sd: psd };
+      if (just['KeyE']) {
+        T.board(psd); P.cameraLocked = true; P.inputLocked = true;
+        _curIt = null; UI.hud.hideInteract();
+        if (UI.hud) UI.hud.tip('列车启动后会绕方岛一圈。到站停稳时按 E 下车。', 4600);
+        if (A.ready) A.sfx('door');
+        return;
+      }
+    } else {
+      // 4) 一般交互物
+      var it = G.nearestInteractable();
+      _curIt = it;
+      if (it) {
+        UI.hud.showInteract(it.label + '（E）');
+        if (jsPressE()) {
+          try { it.action(); } catch (e) { console.error('interact error', e); }
+          I.flush && I.flush();
+          return;
+        }
+      } else UI.hud.hideInteract();
+    }
+
+    // 5) 头目键 E 触发 onSpot 已经通过 action 包装；track 最新任务目标导航
+    P.inputLocked = !!(XF.world.beach && XF.world.beach.busy);
+    // 6) 自动存档
+    _autoT += dt; G.state.playSec = (G.state.playSec || 0) + dt;
+    if (_autoT > 75) { _autoT = 0; G.autoSave(); }
+    updateDelivery(dt);
+    FQ.tick(dt); // R10：方琪自主活动（只在正常可操作状态跑）
+    // 7) 饥饿缓慢下降
+    G.state.satiety = Math.max(0, (G.state.satiety === undefined ? 78 : G.state.satiety) - dt * 0.018);
+  }
+  function jsPressE() { return I.wasPressed ? I.wasPressed('interact') : !!I.just['KeyE']; }
+
+  // ===================== 加载 =====================
+  var STEPS = [
+    ['正在铺开方岛的天空与海面…', function () {
+      E.init(); scene = E.scene;
+      XF.world.terrain.init(scene);
+      XF.sky.init(scene);
+      XF.world.ocean.init(scene);
+    }],
+    ['正在搭建城市路网与楼群…', function () { XF.world.mats.build(); XF.world.city.init(scene); }],
+    ['正在让车流与行人动起来…', function () { XF.world.traffic.init(scene); }],
+    ['正在架设倒挂环岛线与方岛之眼…', function () { XF.world.transit.init(scene); }],
+    ['正在建造栖霞 17 号和小方的家…', function () { XF.world.home.init(scene); }],
+    ['正在给街道添上生活气息…', function () { if (XF.world.life) XF.world.life.build(scene); }],
+    ['正在摆放街头的细节与道具…', function () { XF.world.props.init(scene); }],
+    ['正在把新城托上云海…', function () { if (XF.world.skycity) XF.world.skycity.init(scene); }],
+    ['正在布置栖霞海滩的渔具屋与赶海点…', function () { if (XF.world.beach) XF.world.beach.init(scene); }],
+    ['正在准备四季、积雪与海滩的金色光…', function () { if (XF.world.seasons) XF.world.seasons.init(scene); }],
+    ['正在布置家里、教室、商场与便利店…', function () { XF.world.interiors.buildAll(scene); wrapInteriorSpots(); }],
+    ['正在为绿道、街道与每个房间添上花草与灯饰…', function () { if (XF.world.detail) XF.world.detail.init(scene); }],
+    ['正在给城外的荒岛种上野树、乱石与荒草…', function () { if (XF.world.wild) XF.world.wild.init(scene); }],
+    ['正在压缩阴影与绘制开销，保证帧率…', function () {
+      // 屋顶设备、地形、海面、街道小品、室内、远景天际城不参与投影：阴影 pass 的 draw call 直接砍掉一半以上
+      var noShadow = /^(terrain|ocean|streetLife|interiors|skycity|skyset|westCoastDetail|city_roof|city_roofStuff|city_rail|city_wire)/;
+      scene.traverse(function (o) {
+        if (!o.isMesh) return;
+        var nm = o.name || (o.parent && o.parent.name) || '';
+        if (noShadow.test(nm)) { o.castShadow = false; return; }
+        if (o.geometry) {
+          if (!o.geometry.boundingSphere) { try { o.geometry.computeBoundingSphere(); } catch (e0) { } }
+          var bs = o.geometry.boundingSphere;
+          if (bs && bs.radius < 0.75) o.castShadow = false;   // 小件（把手、灯泡、字牌）不投影
+        }
+      });
+    }],
+    ['正在请出方岛的角色们…', function () { spawnNPCs(); if (XF.world.skycity && XF.world.skycity.populate) XF.world.skycity.populate(scene); }],
+    ['小方，登场。', function () {
+      P.init(scene);
+      I.init();
+      UI.hud.init(); UI.dialogue.init(); UI.cutscene.init(); UI.phone.init();
+      UI.map.init(scene); UI.settings.build(); if (UI.cam && UI.cam.init) UI.cam.init();
+      // 注册故事交互点（依赖城市地标与室内）
+      UI.story.init(scene);
+      if (UI.freechat) { UI.freechat.init(); UI.freechat.attachAll(); }
+      wrapInteriorSpots();
+    }],
+    ['正在接入手机、导航与方岛电台…', function () {
+      // 注册引擎更新循环
+      E.register(function (dt) { I.update(); });
+      E.register(function (dt) { if (mode !== 'title') C.update(dt); else C.minutes = 8 * 60 + 40 + (_titleT * 0.4) % 600; });
+      E.register(function (dt) { XF.sky.update(dt, E.camera, P, mode === 'title' ? false : undefined); });
+      E.register(function (dt) { if (XF.sky && XF.sky.state) XF.world.ocean.update(dt, XF.sky.state); });
+      E.register(function (dt) { XF.world.traffic.update(dt); });
+      E.register(function (dt) { XF.world.transit.update(dt); });
+      E.register(function (dt) { XF.world.home.update(dt); });
+      E.register(function (dt) { if (XF.world.skycity) XF.world.skycity.update(dt); });
+      E.register(function (dt) { XF.world.props.update(dt, P); });
+    E.register(function (dt) { if (XF.world.detail && XF.world.detail.update) XF.world.detail.update(dt); });
+      E.register(function (dt) { if (XF.world.interiors && XF.world.interiors.update) XF.world.interiors.update(dt); });
+      E.register(function (dt) { if (XF.world.seasons && XF.world.seasons.update) XF.world.seasons.update(dt); });
+      E.register(function (dt) {
+        if (mode === 'title') { titleCamera(dt); return; }
+        if (XF.world.transit.riding) { return; }
+        if (ST().openingActive) { P.update(dt); return; }
+        P.update(dt);
+      });
+      E.register(function (dt) { if (mode === 'play' || mode === 'opening') XF.actors.npc.update(dt); });
+      E.register(function (dt) { if (XF.actors.talk && XF.actors.talk.update) XF.actors.talk.update(dt); });
+      E.register(function (dt) { if (mode === 'title') return; tick(dt); });
+      E.register(function (dt) { UI.hud.update(dt); });
+      E.register(function (dt) { if (!(UI.os && UI.os.vis)) UI.dialogue.update(dt); });
+      E.register(function (dt) { if (!(UI.os && UI.os.vis)) UI.cutscene.update(dt); });
+      E.register(function (dt) { if (UI.map && UI.map.update) UI.map.update(dt); });
+      E.register(function (dt) { if (mode === 'play' && UI.story && !(UI.os && UI.os.vis)) UI.story.update(dt); });
+      E.register(function (dt) { A.updateAmbient(dt); A.updateMusic(dt); });
+      E.register(function (dt) { I.flush(); });
+      G.applySettings();
+      // 调试/低配加速：?fast=1 关阴影 + 低像素比（无头测试用）
+      try {
+        if (/[?&]fast=1/.test(location.search)) {
+          E.renderer.shadowMap.enabled = false;
+          E.setQuality('low');
+          E.resize();
+          E.renderer.setPixelRatio(0.55);
+        }
+      } catch (e) { }
+      // 音频在首次交互时唤醒
+      var wake = function () { try { A.init(); A.resume(); A.setMood(A.mood || 'title'); } catch (e) { } window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', wake); };
+      window.addEventListener('pointerdown', wake); window.addEventListener('keydown', wake);
+      // 标题按钮
+      $('btnNew').addEventListener('click', function () { G.newGame(); });
+      $('btnContinue').addEventListener('click', function () { G.continueGame(); });
+      $('btnSettings').addEventListener('click', function () { UI.settings.open(); });
+      $('btnAbout').addEventListener('click', function () { UI.saves.about(); });
+      // 标题镜头初始
+      _titleT = 0;
+      // ---- 构建收尾：静态合并 + 颜色空间修正 ----
+      // 1) 小方家那一片 1900 多个小网格合并成几十个，draw call 直接降一个数量级（卡顿的主因）
+      try {
+        var lot = E.scene.getObjectByName('home_lot');
+        if (lot) { var mr = U.mergeStatic(lot, { cell: 64 }); window.__XF_MERGE = mr; }
+      } catch (e3) { console.error('merge failed', e3); }
+      // 2) 旧版 three 没有颜色管理，统一把材质色/顶点色转线性，画面才不会再惨白发灰
+      try { window.__XF_COLORS = U.fixColorSpace(E.scene); } catch (e4) { console.error('color fix failed', e4); }
+      if (UI.hud) UI.hud.setVisible(false);
+      P.hidden = true; P.inputLocked = true; P.cameraLocked = true;
+      if (A.ready) A.setMood('title');
+    }]
+  ];
+
+  function runSteps() {
+    var i = 0, bar = $('loadbar'), tip = $('loadtip'), loading = $('loading');
+    function next() {
+      if (i >= STEPS.length) {
+        loading.classList.add('done'); setTimeout(function () { loading.style.display = 'none'; }, 700);
+        mode = 'title'; G.mode = 'title';
+        showTitle(true);
+        E.start();
+        // URL 调试参数：?skip=1 直接开始新游戏并跳过开场；?chapter=N 直接进入第 N 章
+        var q = {};
+        try { location.search.replace(/[?&]([^=&]+)=?([^&]*)/g, function (m, k, v) { q[k] = decodeURIComponent(v || '1'); }); } catch (e) { }
+        window.__XF_DEBUG = q;
+        if (q.skip || q.chapter) {
+          // 跳过开场：直接进入
+          showTitle(false); mode = 'play'; G.mode = 'play';
+          P.hidden = false; P.inputLocked = false; P.cameraLocked = false;
+          if (UI.hud) UI.hud.setVisible(true);
+          P.teleport(q.x ? parseFloat(q.x) : 14.6, q.y ? parseFloat(q.y) : 0.2, q.z ? parseFloat(q.z) : -84, q.ry ? parseFloat(q.ry) : 2.71, true);
+          P.snapCamera();
+          var idx = q.chapter ? parseInt(q.chapter, 10) - 1 : 0;
+          if (!q.nostory) UI.story.startChapter(Math.max(0, Math.min(XF.data.story.chapters.length - 1, idx)));
+          if (q.cam) P.camDist = parseFloat(q.cam);
+          if (q.hud === '0' && UI.hud) UI.hud.setVisible(false);
+        }
+        return;
+      }
+      var step = STEPS[i];
+      tip.textContent = step[0];
+      bar.style.width = Math.round(i / STEPS.length * 100) + '%';
+      setTimeout(function () {
+        try { step[1](); }
+        catch (err) { console.error('BOOT STEP FAILED [' + i + ']', step[0], err); tip.textContent = '加载出错：' + (err && err.message ? err.message : err); window.__XF_BOOT_ERR = String(err && err.stack || err); return; }
+        i++;
+        bar.style.width = Math.round(i / STEPS.length * 100) + '%';
+        next();
+      }, 30);
+    }
+    next();
+  }
+
+  // 启动（脚本位于 body 末尾，DOM 已就绪）
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', runSteps); else runSteps();
+})();

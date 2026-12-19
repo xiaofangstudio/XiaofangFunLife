@@ -1,0 +1,151 @@
+/* 小方趣生活 · NPC 管理：主要角色在世界里的常驻点位、待机小走动、头顶名牌与对话入口 */
+(function () {
+  'use strict';
+  var XF = (window.XF = window.XF || {});
+  XF.actors = XF.actors || {};
+  var N = { list: {}, all: [] };
+  XF.actors.npc = N;
+
+  var labelCache = {};
+  function labelSprite(text) {
+    if (labelCache[text]) return labelCache[text];
+    var c = document.createElement('canvas'); c.width = 256; c.height = 64; var x = c.getContext('2d');
+    x.font = 'bold 30px "Microsoft YaHei", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = 'rgba(255,255,255,0.88)'; rr(x, 40, 10, 176, 44, 12); x.fill();
+    x.fillStyle = '#123447'; x.fillText(text, 128, 33);
+    var t = new THREE.CanvasTexture(c); labelCache[text] = t; return t;
+  }
+  function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  N.labelSprite = labelSprite;
+
+  function groundAt(x, z) {
+    try { if (XF.world && XF.world.city && XF.world.city.groundHeight) return XF.world.city.groundHeight(x, z); } catch (e) { }
+    return 0;
+  }
+  N.groundAt = groundAt;
+  N.spawn = function (scene, id, x, z, opts) {
+    opts = opts || {};
+    var actor;
+    if (opts.cat) actor = new XF.actors.CatActor(opts);
+    else if (opts.actor) actor = opts.actor;
+    else actor = XF.actors.createFromProfile(id);
+    var grp = actor.group;
+    var gy = opts.y !== undefined ? opts.y : groundAt(x, z);
+    grp.position.set(x, gy, z);
+    grp.rotation.y = opts.ry || 0;
+    scene.add(grp);
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelSprite(opts.label || actor.name), transparent: true, depthWrite: false }));
+    var hgt = actor.root && actor.root.scale ? actor.root.scale.y * 0.96 : 0.96;
+    sp.scale.set(1.5, 0.38, 1); sp.position.y = hgt + 0.34;
+    grp.add(sp);
+    var rec = {
+      id: id, actor: actor, group: grp, sprite: sp,
+      x: x, z: z, y: gy, ry: opts.ry || 0, faceT: 0, followY: opts.y === undefined,
+      homeX: x, homeZ: z, wanderR: opts.wanderR || 0, wanderT: 2 + Math.random() * 5,
+      tx: x, tz: z, speed: 0, moving: false, hidden: !!opts.hidden, interiorOnly: opts.interiorOnly || null, baseY: gy,
+      noLabel: !!opts.noLabel
+    };
+    sp.visible = !opts.noLabel;
+    grp.visible = !opts.hidden;
+    N.list[id] = rec; N.all.push(rec);
+    return rec;
+  };
+  N.get = function (id) { return N.list[id] || null; };
+  N.place = function (id, x, z, ry, y) {
+    var r = N.list[id]; if (!r) return;
+    r.x = r.homeX = r.tx = x; r.z = r.homeZ = r.tz = z;
+    r.followY = (y === undefined); r.manual = false; r.speed = 0; // R10：manual=true 时由外部脚本（如方琪上楼）接管位置/动画
+    r.y = r.baseY = (y !== undefined ? y : groundAt(x, z)); r.ry = ry || 0; r.moving = false;
+    r.group.position.set(x, r.y, z); r.group.rotation.y = r.ry;
+  };
+  N.setVisible = function (id, vis) {
+    var r = N.list[id]; if (!r) return;
+    r.hidden = !vis; r.group.visible = vis;
+  };
+  N.remove = function (id, scene) {
+    var r = N.list[id]; if (!r) return;
+    if (scene) scene.remove(r.group);
+    N.all = N.all.filter(function (a) { return a !== r; });
+    delete N.list[id];
+  };
+  // 让 NPC 看向某点
+  N.face = function (id, x, z) {
+    var r = N.list[id]; if (!r) return;
+    r.ry = Math.atan2(x - r.x, z - r.z); r.group.rotation.y = r.ry;
+    r.faceT = 3.5; // 锁定时长
+  };
+  N.facePlayer = function (id) {
+    var r = N.list[id]; if (!r || !XF.player) return;
+    N.face(id, XF.player.x, XF.player.z);
+  };
+
+  N.update = function (dt) {
+    var p = XF.player, px = p ? p.x : 0, pz = p ? p.z : 0;
+    for (var i = 0; i < N.all.length; i++) {
+      var r = N.all[i];
+      if (r.hidden) continue;
+      // 小走动
+      if (r.manual) {
+        // R10：外部驱动器（方琪自主上下楼/坐床）已写好 x/z/y/ry/moving/speed，这里只负责同步组变换与动画
+      } else if (r.wanderR > 0 && r.faceT <= 0) {
+        r.wanderT -= dt;
+        if (r.wanderT <= 0 && !r.moving) {
+          var a = Math.random() * Math.PI * 2, rad = Math.random() * r.wanderR;
+          r.tx = r.homeX + Math.cos(a) * rad; r.tz = r.homeZ + Math.sin(a) * rad;
+          r.moving = true; r.wanderT = 4 + Math.random() * 6;
+          // 若玩家在附近，优先不背对
+        }
+        if (r.moving) {
+          var dx = r.tx - r.x, dz = r.tz - r.z, d = Math.sqrt(dx * dx + dz * dz);
+          if (d < 0.15) { r.moving = false; r.speed = 0; }
+          else {
+            var v = Math.min(1.5, d * 1.2);
+            var mx = r.x + dx / d * v * dt, mz = r.z + dz / d * v * dt;
+            // 不走进楼里/树里（若前方是实心碰撞体就换个目标点）
+            if (r.followY && XF.player && XF.player.solidAt && XF.player.solidAt(mx, r.y + 0.8, mz)) {
+              r.tx = r.homeX; r.tz = r.homeZ; r.wanderT = 2 + Math.random() * 3;
+            } else { r.x = mx; r.z = mz; }
+            var want = Math.atan2(dx, dz);
+            r.ry = lerpAngle(r.ry, want, 1 - Math.exp(-8 * dt));
+            r.speed = v;
+          }
+        }
+      } else { r.speed = 0; if (r.faceT > 0) r.faceT -= dt; }
+      // 贴地：每帧按脚下真实地面（人行道 0.14 / 公园 0.16 / 路面 0）更新高度，绝不悬空或陷地
+      if (!r.manual && r.followY && !r.moving) {
+        var gy = groundAt(r.x, r.z);
+        r.baseY = gy;
+        r.y += (gy - r.y) * Math.min(1, dt * 10);
+      } else if (!r.manual && r.followY) {
+        r.baseY = groundAt(r.x, r.z);
+        r.y += (r.baseY - r.y) * Math.min(1, dt * 10);
+      }
+      // 靠近玩家时看向玩家（在玩家 6m 内且没在走）
+      if (!r.manual && !r.moving && p && !p.hidden) {
+        var ddx = px - r.x, ddz = pz - r.z, dd = ddx * ddx + ddz * ddz;
+        if (dd < 49 && dd > 0.3 && r.wanderR > 0) {
+          r.ry = lerpAngle(r.ry, Math.atan2(ddx, ddz), 1 - Math.exp(-3 * dt));
+        }
+      }
+      r.group.position.set(r.x, r.y, r.z);
+      r.group.rotation.y = r.ry;
+      r.actor.update(dt, { speed: r.moving ? r.speed : 0 });
+      // 名牌：近距离渐显
+      var dist2 = (px - r.x) * (px - r.x) + (pz - r.z) * (pz - r.z);
+      if (r.sprite) {
+        var vis = !r.noLabel && dist2 < 22 * 22;
+        r.sprite.visible = vis;
+        if (vis) {
+          var s = XF.util.clamp(1.25 - Math.sqrt(dist2) * 0.022, 0.55, 1.25);
+          r.sprite.scale.set(s * 1.9, s * 0.475, 1);
+        }
+      }
+    }
+  };
+  function lerpAngle(a, b, t) {
+    var d = b - a;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return a + d * t;
+  }
+})();

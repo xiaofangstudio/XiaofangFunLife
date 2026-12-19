@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>小方趣生活 · 方岛篇</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="src/ui/style.css">
+<link rel="stylesheet" href="src/ui/os.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" tabindex="0"></canvas>
+  <div id="ui"></div>
+  <div id="fade"></div>
+
+  <div id="loading">
+    <div class="logo">小方<b>趣生活</b></div>
+    <div class="bar"><i id="loadbar"></i></div>
+    <div class="tip" id="loadtip">正在铺开方岛的海岸线…</div>
+  </div>
+
+  <div id="title" class="hidden">
+    <div class="vignette"></div>
+    <div class="brand">
+      <div class="sub">小方工作室 · 方岛开放世界生活模拟</div>
+      <h1>小方<em>趣生活</em></h1>
+      <div class="by">A LIFE ON FANG ISLAND</div>
+    </div>
+    <div class="slogan">来了，就是方岛方。</div>
+    <div class="menu">
+      <button class="btn primary" id="btnNew">开始新游戏</button>
+      <button class="btn" id="btnContinue">继续游戏</button>
+      <button class="btn" id="btnSettings">设置</button>
+      <button class="btn ghost" id="btnAbout">关于</button>
+    </div>
+    <div class="foot">建议佩戴耳机 · 双击可全屏<br>程序化生成的世界，没有一张现成的图片或一段现成的音频</div>
+  </div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="src/core/util.js"></script>
+<script src="src/data/locations.js"></script>
+<script src="src/data/npc.js"></script>
+<script src="src/data/items.js"></script>
+<script src="src/data/story.js"></script>
+<script src="src/core/engine.js"></script>
+<script src="src/core/input.js"></script>
+<script src="src/core/clock.js"></script>
+<script src="src/core/audio.js"></script>
+<script src="src/core/save.js"></script>
+<script src="src/world/terrain.js"></script>
+<script src="src/world/ocean.js"></script>
+<script src="src/world/sky.js"></script>
+<script src="src/world/props.js"></script>
+<script src="src/world/beach.js"></script>
+<script src="src/world/seasons.js"></script>
+<script src="src/world/city.js"></script>
+<script src="src/world/traffic.js"></script>
+<script src="src/world/transit.js"></script>
+<script src="src/world/skycity.js"></script>
+<script src="src/actors/fang.js"></script>
+<script src="src/world/home.js"></script>
+<script src="src/world/interiors.js"></script>
+<script src="src/world/detail.js"></script>
+<script src="src/world/wild.js"></script>
+<script src="src/world/life.js"></script>
+<script src="src/actors/npc.js"></script>
+<script src="src/actors/talk.js"></script>
+<script src="src/core/player.js"></script>
+<script src="src/ui/hud.js"></script>
+<script src="src/ui/dialogue.js"></script>
+<script src="src/ui/freechat.js"></script>
+<script src="src/ui/timewheel.js"></script>
+<script src="src/ui/map.js"></script>
+<script src="src/ui/minigames.js"></script>
+<script src="src/ui/phone.js"></script>
+<script src="src/ui/os.js"></script>
+<script src="src/ui/cam.js"></script>
+<script src="src/ui/settings.js"></script>
+<script src="src/ui/cutscene.js"></script>
+<script src="src/ui/story_tree.js"></script>
+<script src="src/ui/story_runner.js"></script>
+<script src="src/boot.js"></script>
+</body>
+</html>
