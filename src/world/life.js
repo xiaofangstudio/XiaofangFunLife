@@ -111,7 +111,7 @@
       for (var p = road.from + 16; p < road.to - 14; p += step) {
         // 避开路口
         if (nearCrossRoad(isEW ? p : road.pos, isEW ? road.pos : p, 9, road)) { side = -side; continue; }
-        var off = side * (hw + 1.35);
+        var off = side * (hw + 1.5);
         var tx = isEW ? p : road.pos + off, tz = isEW ? road.pos + off : p;
         var idx = Math.round((p - road.from) / step);
         if (!nearFoot(tx, tz, 0.6) && freeSpot(tx, tz, 0.5)) {
@@ -119,7 +119,7 @@
             P.addTree(tx, tz, 0.86 + (U.hash(road.id + p) % 7) * 0.045);
           } else {
             var rot = isEW ? (side > 0 ? Math.PI : 0) : (side > 0 ? Math.PI / 2 : -Math.PI / 2);
-            P.addLamp(isEW ? p : road.pos + side * (hw + 0.95), isEW ? road.pos + side * (hw + 0.95) : p, rot);
+            P.addLamp(isEW ? p : road.pos + side * (hw + 1.5), isEW ? road.pos + side * (hw + 1.5) : p, rot);
           }
         }
         // 长椅/垃圾桶（外侧靠建筑一侧）
@@ -473,7 +473,7 @@
     (L.corners || []).forEach(function (c, ci) {
       var hwA = c.hwA + 1.0, hwB = c.hwB + 1.0;
       [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (sg, si) {
-        var bx1 = c.x + sg[0] * (c.hwA + 0.6), bz1 = c.z + sg[1] * (c.hwB + 0.6);
+        var bx1 = c.x + sg[0] * (c.hwA + 1.5), bz1 = c.z + sg[1] * (c.hwB + 1.5);
         // 护柱两根
         deco.cyl(MAT.metal, 0.09, 0.11, 0.9, 8, bx1, 0.45, bz1);
         deco.cyl(MAT.metal, 0.09, 0.11, 0.9, 8, bx1 + sg[0] * 1.4, 0.45, bz1);

@@ -85,6 +85,31 @@
     p.position.set(x, y, z); p.rotation.y = rotY || 0; p.translateZ(0.035); g.add(p);
   }
 
+  // ================= R23：室内美化小摆件（一律贴墙/靠边，低件不堵门走道与交互点） =================
+  // 盆栽：陶罐 + 两簇绿叶，y 为地面高度
+  function decoPlant(g, x, y, z, s) {
+    s = s || 1;
+    cyl(g, 0.16 * s, 0.13 * s, 0.22 * s, x, y + 0.11 * s, z, std(0xb0694a, 0.7), 10);
+    bx(g, 0.2 * s, 0.26 * s, 0.2 * s, x, y + 0.35 * s, z, std(0x4b7a3e, 0.8), false);
+    bx(g, 0.12 * s, 0.2 * s, 0.12 * s, x + 0.09 * s, y + 0.52 * s, z, std(0x5d9a50, 0.8), false);
+  }
+  // 地毯：贴地薄片，不建碰撞
+  function decoRug(g, x, z, w, d, col) { bx(g, w, 0.025, d, x, 0.03, z, std(col, 0.95), false); }
+  // 发光灯条：贴墙/贴顶的细长发光面
+  function decoStrip(g, x, y, z, w, col, ry) {
+    var m = bx(g, w, 0.05, 0.05, x, y, z, new THREE.MeshBasicMaterial({ color: col }), false);
+    if (ry) m.rotation.y = ry;
+  }
+  // 墙面层板：靠墙小搁板，摆几本立着的书/盒子（装饰陈列）
+  function decoShelf(g, x, y, z, w, col, ry) {
+    var m = bx(g, w, 0.06, 0.22, x, y, z, std(0x8a6a44, 0.8), false);
+    if (ry) m.rotation.y = ry;
+    for (var bi = 0; bi < Math.min(4, Math.round(w / 0.3)); bi++) {
+      var bh = 0.22 + (bi % 3) * 0.05;
+      bx(g, 0.1, bh, 0.18, x - w / 2 + 0.22 + bi * 0.24, y + 0.03 + bh / 2, z, std([0x4a88c0, 0xd85a4a, 0xe8b646, 0x5aa86a][bi % 4], 0.8), false);
+    }
+  }
+
   // ================= R16：商品小模型 / 价签 / 实体店员 =================
   function gBottle(g, x, y, z, col, s) { s = s || 1; var mt = std(col, 0.4, 0.05);
     var b = cyl(g, 0.075 * s, 0.085 * s, 0.26 * s, x, y + 0.13 * s, z, mt, 10);
@@ -228,13 +253,13 @@
 
 // ================= R17：方岛中心商场（真实 5 层商场） =================
   var MALL = {
-    MW: 48, MD: 30, FH: 4.6, NF: 5, HW: 8, HD: 6, ROOF: 23.0,
+    MW: 64, MD: 36, FH: 4.6, NF: 5, HW: 8, HD: 6, ROOF: 23.0, CR: 4,
     floors: [
-      { name: '1F 潮流生活', sub: '数码 · 咖啡 · 花艺 · 服务台 · 母婴室', color: '#f3e6cf' },
-      { name: '2F 服饰天地', sub: '服饰 · 鞋履 · 箱包 · 运动 · 童装 · 美妆', color: '#f7e3ec' },
-      { name: '3F 美食广场', sub: '面馆 · 咖喱 · 烘焙 · 甜品 · 茶饮 · 用餐大厅', color: '#fbeed4' },
-      { name: '4F 丰年惠市', sub: '生鲜果蔬 · 零食百货 · 家居 · 书咖 · 药房 · 宠物', color: '#e4f2df' },
-      { name: '5F 云端娱乐', sub: '电玩城 · 抓娃娃 · 桌游 · 云端影城', color: '#e8e4fa' }
+      { name: '1F 潮流生活', sub: '数码 · 咖啡 · 花艺 · 茶饮 · 服务台 · 母婴室', color: '#f3e6cf' },
+      { name: '2F 服饰天地', sub: '服饰 · 鞋履 · 箱包 · 运动 · 童装 · 美妆 · 书咖', color: '#f7e3ec' },
+      { name: '3F 美食天地', sub: '海中捞火锅 · 面馆 · 烘焙 · 甜品 · 茶饮 · 用餐大厅', color: '#fbeed4' },
+      { name: '4F 河马先生', sub: '河马先生会员店 · 仓储卖场 · 生鲜 · 零食 · 药房 · 宠物', color: '#e4f2df' },
+      { name: '5F 千达影城 · 娱乐', sub: '千达影城 · 电玩城 · 抓娃娃 · 桌游吧', color: '#e8e4fa' }
     ]
   };
   function mallSurf(n) { return (n - 1) * MALL.FH + 0.02; }
@@ -247,7 +272,7 @@
     return {
       id: 'mall_1f', name: '方岛中心商场', isMall: true,
       w: MALL.MW, d: MALL.MD, h: MALL.ROOF,
-      entry: { x: 0, z: 13.6, y: 0.06, ry: 0 },
+      entry: { x: 0, z: 16.2, y: 0.06, ry: 0 },
       exitPos: { x: -200, z: 225.8, y: 0.2, ry: Math.PI },
       _mallFloors: MALL.floors,
       spots: [],
@@ -381,6 +406,7 @@
     var WALL_H = FH - 0.36;
     var zStart = 7.0, nSt = 12, run = 1.0;
     var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+    var CR = MALL.CR, CX = HW + CR, CZ = HD + CR, X0 = -MW / 2, X1 = MW / 2, Z0 = -MD / 2, Z1 = MD / 2;
 
     // ---------- 合批容器 ----------
     var cB = new MBatch(), cG = new MBatch(), cGlass = new MBatch(), cGlow = new MBatch();
@@ -405,11 +431,11 @@
     collBox(-sideX, MD / 2 + 0.3, sideW, 0.7, -2, ROOF + 2, 'mall_wall');
     collBox(sideX, MD / 2 + 0.3, sideW, 0.7, -2, ROOF + 2, 'mall_wall');
     // 入口玻璃自动门（两扇对开，中间留缝）+ 隐形挡板，靠交互点离开商场
-    cGlass.box(1.42, 2.86, 0.08, -0.82, 1.58, 15.02, 0xcfeaf6);
-    cGlass.box(1.42, 2.86, 0.08, 0.82, 1.58, 15.02, 0xcfeaf6);
-    cB.box(0.08, 3.0, 0.14, -1.66, 1.5, 15.02, 0x9fb4c0); cB.box(0.08, 3.0, 0.14, 1.66, 1.5, 15.02, 0x9fb4c0);
-    cB.box(3.44, 0.12, 0.16, 0, 3.02, 15.02, 0x9fb4c0);
-    collBox(0, 15.1, 3.5, 0.24, -0.2, 3.1, 'mall_wall');
+    cGlass.box(1.42, 2.86, 0.08, -0.82, 1.58, Z1 + 0.02, 0xcfeaf6);
+    cGlass.box(1.42, 2.86, 0.08, 0.82, 1.58, Z1 + 0.02, 0xcfeaf6);
+    cB.box(0.08, 3.0, 0.14, -1.66, 1.5, Z1 + 0.02, 0x9fb4c0); cB.box(0.08, 3.0, 0.14, 1.66, 1.5, Z1 + 0.02, 0x9fb4c0);
+    cB.box(3.44, 0.12, 0.16, 0, 3.02, Z1 + 0.02, 0x9fb4c0);
+    collBox(0, Z1 + 0.1, 3.5, 0.24, -0.2, 3.1, 'mall_wall');
     // 入口外立面招牌（朝南）
     signPlane(g, '方岛中心商场 · CENTRAL MALL', 0, 5.6, MD / 2 + 0.53, 0, 12.5, 1.5, { bg: '#123c54', fg: '#ffe9b8', size: 74, tw: 1024, th: 128 });
 
@@ -424,7 +450,7 @@
     cB.cyl(1.2, 1.2, 0.034, 0, S(1) + 0.034, 0, 0x2f7d9c, 20);
     cB.cyl(0.7, 0.7, 0.05, 0, S(1) + 0.05, 0, 0xffe08a, 16);
     // 2F~5F 环形楼板
-    var rings = [[0, -10.5, MW, 9], [0, 10.5, MW, 9], [-16, 0, 16, 12], [16, 0, 16, 12]];
+    var rings = [[0, (Z0 - HD) / 2, MW, -HD - Z0], [0, (HD + Z1) / 2, MW, Z1 - HD], [(X0 - HW) / 2, 0, -HW - X0, HD * 2], [(HW + X1) / 2, 0, X1 - HW, HD * 2]];
     for (var n = 2; n <= NF; n++) {
       for (var ri = 0; ri < 4; ri++) {
         var rg = rings[ri];
@@ -446,16 +472,16 @@
     // 走廊地面砖 + 天花灯带（每层）
     for (var cf = 1; cf <= NF; cf++) {
       var cfy = S(cf);
-      var strips = [[0, -7.9, 22.6, 3.4], [0, 7.9, 22.6, 3.4], [-9.75, 0, 3.1, 12], [9.75, 0, 3.1, 12]];
+      var strips = [[0, -(HD + CZ) / 2, CX * 2, CR], [0, (HD + CZ) / 2, CX * 2, CR], [-((HW + CX) / 2), 0, CR, HD * 2], [(HW + CX) / 2, 0, CR, HD * 2]];
       for (var si = 0; si < 4; si++) {
         var stp = strips[si];
         cB.box(stp[2], 0.012, stp[3], stp[0], cfy + 0.008, stp[1], 0xe7decc);
       }
       var ceilY = cfy + WALL_H;
-      cGlow.box(20, 0.06, 0.22, 0, ceilY - 0.03, -7.9, 0xfff1d0);
-      cGlow.box(20, 0.06, 0.22, 0, ceilY - 0.03, 7.9, 0xfff1d0);
-      cGlow.box(0.22, 0.06, 10, -9.75, ceilY - 0.03, 0, 0xfff1d0);
-      cGlow.box(0.22, 0.06, 10, 9.75, ceilY - 0.03, 0, 0xfff1d0);
+      cGlow.box(CX * 2 - 3, 0.06, 0.22, 0, ceilY - 0.03, -(HD + CZ) / 2, 0xfff1d0);
+      cGlow.box(CX * 2 - 3, 0.06, 0.22, 0, ceilY - 0.03, (HD + CZ) / 2, 0xfff1d0);
+      cGlow.box(0.22, 0.06, HD * 2 - 2, -((HW + CX) / 2), ceilY - 0.03, 0, 0xfff1d0);
+      cGlow.box(0.22, 0.06, HD * 2 - 2, (HW + CX) / 2, ceilY - 0.03, 0, 0xfff1d0);
       addLight(g, 0, cfy + 2.9, -7.0, 0xffe9c8, 0.55, 26);
       addLight(g, 0, cfy + 2.9, 7.0, 0xffe9c8, 0.55, 26);
     }
@@ -487,25 +513,42 @@
       railX(-4.2, HW, HD, rfy);
     }
 
-    // ================= C. 中庭双车道电动扶梯（4 段，可走台阶碰撞） =================
+    // ================= C. 中庭双车道电动扶梯（R20：踏板真运转 + 镂空桁架，不挡楼下通道） =================
     var escAngle = Math.atan2(FH, 12.0), escLen = Math.sqrt(144 + FH * FH);
+    var escAnim = [], escDummy = new THREE.Object3D();
+    var escGroup = new THREE.Group(); escGroup.name = 'mall_escalators'; g.add(escGroup);
+    var escTex = (function () {
+      var cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+      var c2 = cv.getContext('2d');
+      c2.fillStyle = '#9da9b1'; c2.fillRect(0, 0, 128, 128);
+      c2.fillStyle = '#7f8c95'; for (var gi = 12; gi < 118; gi += 10) c2.fillRect(0, gi, 128, 4);
+      c2.fillStyle = '#ffc93d'; c2.fillRect(0, 0, 128, 12); c2.fillRect(0, 116, 128, 12);
+      c2.fillStyle = '#66737c'; c2.fillRect(0, 12, 128, 3); c2.fillRect(0, 113, 128, 3);
+      var t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
+    })();
+    var escStepGeo = new THREE.BoxGeometry(1.48, 0.22, 0.985);
+    var escStepMat = new THREE.MeshStandardMaterial({ map: escTex, roughness: 0.55, metalness: 0.22 });
     for (var ef = 0; ef < NF - 1; ef++) {
       var f0 = S(ef + 1), f1 = S(ef + 2), rise = (f1 - f0) / nSt;
+      // 动态踏板：两条车道 × 12 级，InstancedMesh 一次绘制，每帧沿斜坡循环上行
+      var inst = new THREE.InstancedMesh(escStepGeo, escStepMat, 24);
+      inst.frustumCulled = false; escGroup.add(inst);
+      escAnim.push({ mesh: inst, f0: f0, f1: f1, rise: rise, fl: ef });
       for (var lane = 0; lane < 2; lane++) {
         var xc = lane === 0 ? -7.1 : -5.3;
         for (var st = 0; st < nSt; st++) {
           var top = f0 + (st + 1) * rise, zc = zStart - st * run;
-          var hh = (st + 1) * rise + 0.18;
-          cB.box(1.52, hh, 0.985, xc, top - hh / 2, zc, st % 2 ? 0xaab4bb : 0xb4bec4);
-          cB.box(1.5, 0.04, 0.08, xc, top + 0.005, zc + 0.44, 0xffcf4d);
-          cB.box(1.5, 0.04, 0.04, xc, top + 0.005, zc - 0.44, 0x6f7a82);
-          collBox(xc, zc, 1.5, 0.985, f0 - 0.12, top, 'esc');
+          // 只保留踏板本身 0.26m 厚的碰撞体：踏板下方是空的，人可以从扶梯桁架下面正常走过
+          collBox(xc, zc, 1.5, 0.985, top - 0.26, top, 'esc');
         }
         // 底部梳齿板 + 顶部平台
         cB.box(1.52, 0.1, 0.9, xc, f0 + 0.04, 7.86, 0x4a545c);
+        cB.box(1.3, 0.03, 0.16, xc, f0 + 0.1, 7.44, 0xffcf4d);
         collBox(xc, 7.86, 1.52, 0.9, f0 - 0.12, f0 + 0.09, 'esc');
       }
       cB.box(3.66, 0.22, 1.5, -6.2, f1 - 0.11, -5.25, 0xb4bec4);
+      cB.box(3.5, 0.04, 1.3, -6.2, f1 + 0.02, -5.25, 0x4a545c);
+      cB.box(1.3, 0.03, 0.14, -7.1, f1 + 0.045, -4.6, 0xffcf4d); cB.box(1.3, 0.03, 0.14, -5.3, f1 + 0.045, -4.6, 0xffcf4d);
       collBox(-6.2, -5.25, 3.66, 1.5, f1 - 0.45, f1, 'esc');
       // 两侧扶手玻璃 + 橡胶扶手带 + 底座
       var bxBal = -7.92, bxMid = -6.2, bxBal2 = -4.48;
@@ -519,36 +562,41 @@
         cB.box(0.2, 0.95, 0.3, bx0, f1 + 0.5, -5.95, 0x8d99a1);
         cGlow.box(0.12, 0.12, 0.12, bx0, f0 + 1.02, 8.18, 0x5fe6ff);
       }
-      // 斜底托架
-      cB.box(3.5, 0.22, escLen, -6.2, (f0 + f1) / 2 - 0.3, 1.4, 0x5d6870, escAngle);
+      // R20 镂空桁架：踏板的斜托梁 + 两侧边梁，下面完全通透（不再是实心三角）
+      cB.box(3.3, 0.2, escLen, -6.2, (f0 + f1) / 2 - 0.33, 1.4, 0x5d6870, escAngle);
+      cB.box(0.14, 0.46, escLen, -7.94, (f0 + f1) / 2 - 0.05, 1.4, 0x9aa6ae, escAngle);
+      cB.box(0.14, 0.46, escLen, -4.46, (f0 + f1) / 2 - 0.05, 1.4, 0x9aa6ae, escAngle);
+      // 支撑立柱：起步端落地两根（撑住桁架，下面依旧可以走人）
+      cB.box(0.22, 1.5, 0.22, -7.94, f0 + 0.75, 3.4, 0x8d99a1); cB.box(0.22, 1.5, 0.22, -4.46, f0 + 0.75, 3.4, 0x8d99a1);
       // 扶梯口吊牌
       cB.box(2.8, 0.62, 0.1, -6.2, f0 + 3.2, 8.0, 0x123c54);
       cB.box(0.04, 0.9, 0.04, -7.4, f0 + 3.9, 8.0, 0x9fb0ba); cB.box(0.04, 0.9, 0.04, -5.0, f0 + 3.9, 8.0, 0x9fb0ba);
-      signPlane(g, '↑ 电动扶梯 · 通往 ' + (ef + 2) + 'F ' + MALL.floors[ef + 1].name.slice(0, 5), -6.2, f0 + 3.22, 8.07, 0, 2.66, 0.5, { bg: '#0f3d52', fg: '#8fe6ff', size: 36, tw: 512, th: 80 });
+      signPlane(g, '↑ 电动扶梯 · 通往 ' + MALL.floors[ef + 1].name.split(' · ')[0], -6.2, f0 + 3.22, 8.07, 0, 2.66, 0.5, { bg: '#0f3d52', fg: '#8fe6ff', size: 36, tw: 512, th: 80 });
     }
 
     // ================= D. 每层观光电梯（扶梯右侧，楼层选择交互点） =================
     var liftSpots = [];
     function buildLift(n, fy) {
+      var LZ = -CZ;
       // 电梯井背墙（北走廊东端 x 8.4~11.5）
-      cB.box(3.12, WALL_H, 0.24, 9.95, fy + WALL_H / 2, -9.92, 0xd5c8af);
-      collBox(9.95, -9.92, 3.12, 0.3, fy, fy + WALL_H, 'mall_wall');
+      cB.box(3.12, WALL_H, 0.24, 9.95, fy + WALL_H / 2, LZ - 0.12, 0xd5c8af);
+      collBox(9.95, LZ - 0.12, 3.12, 0.3, fy, fy + WALL_H, 'mall_wall');
       // 不锈钢门套 + 双门
-      cB.box(2.24, 2.76, 0.14, 10.0, fy + 1.38, -9.77, 0x9aa6ae);
-      cB.box(0.92, 2.56, 0.06, 9.54, fy + 1.28, -9.69, 0xc7d1d7);
-      cB.box(0.92, 2.56, 0.06, 10.46, fy + 1.28, -9.69, 0xc7d1d7);
-      cB.box(0.05, 2.56, 0.075, 10.0, fy + 1.28, -9.68, 0x3d4850);
-      cB.box(1.5, 0.42, 0.1, 10.0, fy + 3.02, -9.75, 0x2a333a);
-      cGlow.box(0.62, 0.28, 0.04, 10.0, fy + 3.02, -9.69, 0x1a2a36);
+      cB.box(2.24, 2.76, 0.14, 10.0, fy + 1.38, LZ + 0.03, 0x9aa6ae);
+      cB.box(0.92, 2.56, 0.06, 9.54, fy + 1.28, LZ + 0.11, 0xc7d1d7);
+      cB.box(0.92, 2.56, 0.06, 10.46, fy + 1.28, LZ + 0.11, 0xc7d1d7);
+      cB.box(0.05, 2.56, 0.075, 10.0, fy + 1.28, LZ + 0.12, 0x3d4850);
+      cB.box(1.5, 0.42, 0.1, 10.0, fy + 3.02, LZ + 0.05, 0x2a333a);
+      cGlow.box(0.62, 0.28, 0.04, 10.0, fy + 3.02, LZ + 0.11, 0x1a2a36);
       // 呼梯按钮
-      cB.box(0.18, 0.36, 0.06, 8.95, fy + 1.16, -9.77, 0x3d4850);
-      cGlow.box(0.09, 0.09, 0.04, 8.95, fy + 1.24, -9.73, 0xffc040);
-      cGlow.box(0.09, 0.09, 0.04, 8.95, fy + 1.08, -9.73, 0xd0d9de);
+      cB.box(0.18, 0.36, 0.06, 8.95, fy + 1.16, LZ + 0.03, 0x3d4850);
+      cGlow.box(0.09, 0.09, 0.04, 8.95, fy + 1.24, LZ + 0.07, 0xffc040);
+      cGlow.box(0.09, 0.09, 0.04, 8.95, fy + 1.08, LZ + 0.07, 0xd0d9de);
       // 楼层数字牌 + 观光电梯铭牌
-      signPlane(g, n + 'F', 10.0, fy + 3.03, -9.62, 0, 0.62, 0.3, { bg: '#12222e', fg: '#ffd66b', size: 58, tw: 128, th: 64 });
-      signPlane(g, '观光电梯 · ' + MALL.floors[n - 1].name, 10.05, fy + 3.62, -9.76, 0, 2.7, 0.34, { bg: '#123c54', fg: '#eaf8ff', size: 34, tw: 512, th: 72 });
-      spot(def, 'lift_' + n, 9.9, -8.2, 2.5, '电梯 · 选择楼层', 'mall_lift', { y: fy + 0.9 });
-      liftSpots.push({ x: 9.9, z: -8.15, y: fy + 0.06, ry: Math.PI });
+      signPlane(g, n + 'F', 10.0, fy + 3.03, LZ + 0.18, 0, 0.62, 0.3, { bg: '#12222e', fg: '#ffd66b', size: 58, tw: 128, th: 64 });
+      signPlane(g, '观光电梯 · ' + MALL.floors[n - 1].name, 10.05, fy + 3.62, LZ + 0.04, 0, 2.7, 0.34, { bg: '#123c54', fg: '#eaf8ff', size: 34, tw: 512, th: 72 });
+      spot(def, 'lift_' + n, 9.9, LZ + 1.6, 2.5, '电梯 · 选择楼层', 'mall_lift', { y: fy + 0.9 });
+      liftSpots.push({ x: 9.9, z: LZ + 1.65, y: fy + 0.06, ry: Math.PI });
     }
     for (var lf = 1; lf <= NF; lf++) buildLift(lf, S(lf));
     def._mallLift = liftSpots;
@@ -556,7 +604,7 @@
     // ================= E. 中庭吊旗 / 全息光影巨龙 / 电子祈福签 =================
     cB.box(0.05, 5.4, 0.05, -6.8, 19.9, 4.4, 0x9fb0ba); cB.box(0.05, 5.4, 0.05, 6.8, 19.9, 4.4, 0x9fb0ba);
     (function () {
-      var tex = XF.world.mats.textTexture('方岛中心商场 · CENTRAL MALL   |   1F 潮流 · 2F 服饰 · 3F 美食 · 4F 惠市 · 5F 娱乐', { w: 1280, h: 128, bg: '#123c54', fg: '#ffe9b8', size: 46 });
+      var tex = XF.world.mats.textTexture('方岛中心商场 · CENTRAL MALL   |   1F 潮流 · 2F 服饰 · 3F 美食 · 4F 河马先生 · 5F 千达影城', { w: 1280, h: 128, bg: '#123c54', fg: '#ffe9b8', size: 46 });
       var bm = new THREE.Mesh(new THREE.PlaneGeometry(14.4, 1.44), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide }));
       bm.position.set(0, 17.2, 4.4); g.add(bm);
     })();
@@ -891,7 +939,8 @@
       if (!XF.actors || !XF.actors.FangActor) return null;
       var HAIRS = ['short', 'ponytail', 'bun', 'curly', 'sidepart', 'twintails'];
       var HCOLS = [0x2c2830, 0x4a3423, 0x6b4a2a, 0x3a2e40, 0x8a6a3a, 0xb85a34];
-      var COLS = [0x58b6e6, 0x3f92cc, 0xf08bb8, 0x7fc97a, 0xf2b84b, 0xc98be0, 0xef7d6b, 0x6fd3c7, 0xe8e2d2, 0x8fa8e8];
+      // R20 硬规矩：所有方族人身体都是小方同款浅蓝，只有深浅微差（制服/衣服才带颜色；路人保持纯蓝不穿衣服）
+      var COLS = [0x3cdbf5, 0x58b6e6, 0x6cc6ea, 0x45a8dc, 0x5cb8e4, 0x4a9ed2, 0x7ad0ef, 0x3f92cc];
       var ACCS = [null, null, null, 'hairpin_yellow', 'cap', 'bow'];
       var opt = { color: COLS[Math.floor(rnd() * COLS.length)], hair: HAIRS[Math.floor(rnd() * HAIRS.length)], hairColor: HCOLS[Math.floor(rnd() * HCOLS.length)], scale: 0.92 + rnd() * 0.15 };
       var acc = ACCS[Math.floor(rnd() * ACCS.length)];
@@ -942,6 +991,29 @@
         fg3.shell.visible = Math.abs(i - fi2) <= 1;
         fg3.detail.visible = (i === fi2);
       }
+      // 自动扶梯：踏板循环上行（底部梳齿板钻出 → 沿斜坡运行 → 顶部并入平台），每段随楼层显隐
+      var escPh = (mallT * 0.62) % 12;
+      for (var ea = 0; ea < escAnim.length; ea++) {
+        var E0 = escAnim[ea];
+        E0.mesh.visible = Math.abs(E0.fl - fi2) <= 1;
+        if (!E0.mesh.visible) continue;
+        for (var la = 0; la < 2; la++) {
+          var xca = la === 0 ? -7.1 : -5.3;
+          for (var kk = 0; kk < 12; kk++) {
+            var pn = (kk + escPh) % 12;
+            if (pn > 11.55) { escDummy.position.set(xca, E0.f1 - 0.11, -20); escDummy.scale.set(0.001, 0.001, 0.001); }
+            else {
+              var topY = Math.min(E0.f0 + (pn + 1) * E0.rise, E0.f1);
+              var grow = pn < 0.35 ? (0.35 + pn / 0.35 * 0.65) : 1;
+              escDummy.position.set(xca, topY - 0.11, 7.0 - pn);
+              escDummy.scale.set(1, grow, 1);
+            }
+            escDummy.updateMatrix();
+            E0.mesh.setMatrixAt(la * 12 + kk, escDummy.matrix);
+          }
+        }
+        E0.mesh.instanceMatrix.needsUpdate = true;
+      }
       // 龙：沿中庭椭圆游动，26 节身体依次跟随 + 上下起伏
       var ha = mallT * 0.42;
       for (var d = 0; d < dsegs.length; d++) {
@@ -979,46 +1051,60 @@
 
     // ================= K. 室内小地图（逐层平面图） =================
     def._mallMap = { floors: floorGroups.map(function (fg4) { return fg4.mapRooms; }) };
-    def.drawMap = function (ctx, v) {
+def.drawMap = function (ctx, v) {
       var W = v.W, Hh = v.H, cx = v.cx, cy = v.cy, P = v.P;
-      var sc = 5.55, ox = cx, oy = cy + 8;
+      var MW = MALL.MW, MD = MALL.MD, HW = MALL.HW, HD = MALL.HD, CR = MALL.CR, CX = HW + CR, CZ = HD + CR;
+      var topPad = 62, botPad = 8;
+      var sc = Math.min((W - 20) / MW, (Hh - topPad - botPad) / MD);
+      var ox = cx, oy = topPad + (Hh - topPad - botPad - MD * sc) / 2 + MD * sc / 2;
       function mx(x) { return ox + x * sc; }
       function my(z) { return oy + z * sc; }
       var fi3 = I.mallFloorAt(P.y);
       ctx.fillStyle = '#eef3f5'; ctx.fillRect(0, 0, W, Hh);
-      // 楼层底色（走廊）
-      ctx.fillStyle = '#dfe9ef'; ctx.fillRect(mx(-24), my(-15), 48 * sc, 30 * sc);
-      // 楼层内房间
-      var KC = { shop: '#fbe7c6', amenity: '#e3f1f8', toilet: '#cfe8f8', staff: '#dde1e4', lobby: '#ffe9b0', service: '#d6eef8', cinema: '#3a3f63', dark: '#3a3f63' };
+      // 楼层底板 + 环形走廊
+      ctx.fillStyle = '#dfe9ef'; ctx.fillRect(mx(-MW / 2), my(-MD / 2), MW * sc, MD * sc);
+      ctx.fillStyle = '#eaf2f5';
+      ctx.fillRect(mx(-CX), my(-CZ), CX * 2 * sc, CR * sc); ctx.fillRect(mx(-CX), my(HD), CX * 2 * sc, CR * sc);
+      ctx.fillRect(mx(-CX), my(-HD), CR * sc, HD * 2 * sc); ctx.fillRect(mx(HW), my(-HD), CR * sc, HD * 2 * sc);
+      // 本层房间
+      var KC = { shop: '#fbe7c6', amenity: '#e3f1f8', toilet: '#cfe8f8', staff: '#dde1e4', lobby: '#ffe9b0', service: '#d6eef8', cinema: '#8d93c4', dark: '#8d93c4' };
       var rooms = def._mallMap.floors[fi3] || [];
       for (var i = 0; i < rooms.length; i++) {
         var r = rooms[i], rx = mx(r.x0), ry = my(r.z0), rw = (r.x1 - r.x0) * sc, rh = (r.z1 - r.z0) * sc;
         ctx.fillStyle = KC[r.kind] || '#f5e6cc';
         ctx.fillRect(rx, ry, rw, rh);
-        ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.5; ctx.strokeRect(rx + 0.75, ry + 0.75, rw - 1.5, rh - 1.5);
-        if (rw > 34 && r.kind !== 'dark') {
-          ctx.fillStyle = '#35505f'; ctx.font = '700 ' + (rw > 70 ? 10 : 8) + 'px system-ui,sans-serif'; ctx.textAlign = 'center';
-          var tx2 = rx + rw / 2, ty2 = ry + rh / 2 + 3;
-          ctx.fillText(r.name.length > 6 && rw < 62 ? r.name.slice(0, 5) + '…' : r.name, tx2, ty2);
+        ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 1.5; ctx.strokeRect(rx + 0.75, ry + 0.75, rw - 1.5, rh - 1.5);
+        if (r.kind === 'shop' || r.kind === 'cinema') {
+          ctx.fillStyle = r.kind === 'cinema' ? '#ffffff' : '#8a5a1e';
+          ctx.fillRect(rx + 2, ry + 2, 5, 5);
+        }
+        if (Math.min(rw, rh) > 16 && r.kind !== 'dark') {
+          var nm = r.name.split(' · ').pop();
+          ctx.fillStyle = r.kind === 'cinema' ? '#ffffff' : '#35505f';
+          var fs = rw > 140 ? 11 : rw > 86 ? 10 : rw > 52 ? 8 : 7;
+          ctx.font = '700 ' + fs + 'px system-ui,sans-serif'; ctx.textAlign = 'center';
+          var maxCh = Math.max(2, Math.floor((rw - 5) / fs));
+          ctx.fillText(nm.length > maxCh ? nm.slice(0, maxCh - 1) + '…' : nm, rx + rw / 2, ry + rh / 2 + 3);
         }
       }
       // 中庭挑空
-      ctx.fillStyle = '#bfe4f4'; ctx.fillRect(mx(-8), my(-6), 16 * sc, 12 * sc);
-      ctx.strokeStyle = '#7fc3dd'; ctx.lineWidth = 2; ctx.strokeRect(mx(-8), my(-6), 16 * sc, 12 * sc);
+      ctx.fillStyle = '#bfe4f4'; ctx.fillRect(mx(-HW), my(-HD), HW * 2 * sc, HD * 2 * sc);
+      ctx.strokeStyle = '#7fc3dd'; ctx.lineWidth = 2; ctx.strokeRect(mx(-HW), my(-HD), HW * 2 * sc, HD * 2 * sc);
       ctx.fillStyle = '#3b7f99'; ctx.font = '700 11px system-ui,sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('中庭', ox, oy - 4);
+      ctx.fillText('中庭', ox, oy - 5);
       ctx.font = '600 8px system-ui,sans-serif'; ctx.fillStyle = '#6aa6bd';
-      ctx.fillText('挑空 ' + (fi3 + 1) + 'F / 5F', ox, oy + 9);
-      // 扶梯
-      ctx.fillStyle = '#ffd45e'; ctx.fillRect(mx(-8), my(-6), 3.6 * sc, 14 * sc);
-      ctx.strokeStyle = '#e0a800'; ctx.lineWidth = 1.2; ctx.strokeRect(mx(-8), my(-6), 3.6 * sc, 14 * sc);
-      ctx.save(); ctx.translate(mx(-6.2), my(1.2)); ctx.rotate(-Math.PI / 2);
-      ctx.fillStyle = '#7a5a00'; ctx.font = '700 9px system-ui,sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('电动扶梯 ' + (fi3 < 4 ? '↑' + (fi3 + 2) + 'F' : ''), 0, 3); ctx.restore();
-      // 电梯
-      ctx.fillStyle = '#3fb4e0'; ctx.fillRect(mx(8.7), my(-9.8), 2.6 * sc, 1.7 * sc);
+      ctx.fillText('挑空 · 当前 ' + (fi3 + 1) + 'F', ox, oy + 8);
+      // 扶梯（中庭西侧）
+      ctx.fillStyle = '#ffd45e'; ctx.fillRect(mx(-8), my(-HD), 3.6 * sc, HD * 2 * sc);
+      ctx.strokeStyle = '#e0a800'; ctx.lineWidth = 1.2; ctx.strokeRect(mx(-8), my(-HD), 3.6 * sc, HD * 2 * sc);
+      if (fi3 < MALL.NF - 1) {
+        ctx.fillStyle = '#7a5a00'; ctx.font = '700 9px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('↑' + (fi3 + 2) + 'F', mx(-6.2), my(0) + 3);
+      }
+      // 电梯（北走廊东端）
+      ctx.fillStyle = '#1c9fd0'; ctx.fillRect(mx(8.5), my(-CZ - 0.1), 3.1 * sc, 1.5 * sc);
       ctx.fillStyle = '#fff'; ctx.font = '700 9px system-ui,sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('电梯', mx(10.0), my(-8.65));
+      ctx.fillText('电梯', mx(10.05), my(-CZ + 0.95));
       // 玩家
       var pxx = mx(P.x - def.origin.x), pyy = my(P.z - def.origin.z), yaw = P.yaw || 0;
       ctx.save(); ctx.translate(pxx, pyy); ctx.rotate(-yaw);
@@ -1030,9 +1116,9 @@
       ctx.beginPath(); ctx.arc(pxx, pyy, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       // 顶部楼层牌
       ctx.fillStyle = '#123c54'; ctx.font = '800 14px system-ui,sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(MALL.floors[fi3].name, cx, 36);
+      ctx.fillText(MALL.floors[fi3].name, cx, 26);
       ctx.fillStyle = '#5f7f90'; ctx.font = '600 9px system-ui,sans-serif';
-      ctx.fillText('方岛中心商场 · 室内平面图', cx, 50);
+      ctx.fillText('方岛中心商场 · 室内平面图', cx, 40);
     };
   }
 
@@ -1056,71 +1142,69 @@
   var PAL_CARE = [0xf7f4ee, 0x9fd8ef, 0xf7c6d9, 0xb8e6c9, 0xffe08a, 0xd8c8f0];
   var PAL_FRUIT = [0xe2574c, 0xf4a340, 0x8ac75a, 0xf5d15c, 0xb57edc, 0xff8f6b, 0x7fc97a, 0xffd66b];
 
+// R19：商场扩容为 64×36，西翼合并大店（海中捞火锅 / 河马先生 / 千达影城候影大厅）
   var MALL_ROOMS = [
     // ---------------- 1F 潮流生活 ----------------
     [
-      { id: 'n1', x0: -11.5, x1: -4.1, z0: -15, z1: -9.8, face: 'S', doorC: -7.8, name: '方芯数码旗舰店', theme: 'digital', shop: 'mall_digital', kind: 'shop', acc: 0x0f3348, bg: '#0e2534', fg: '#7fe4ff' },
-      { id: 'n2', x0: -3.9, x1: 3.9, z0: -15, z1: -9.8, face: 'S', doorC: 0, name: '方岛咖啡', theme: 'cafe', shop: 'mall_cafe', kind: 'shop', acc: 0x4a3524, bg: '#2d2118', fg: '#ffe6b8' },
-      { id: 'n3', x0: 4.1, x1: 8.4, z0: -15, z1: -9.8, face: 'S', doorC: 6.25, name: '洗手间', theme: 'toilet', kind: 'toilet', noGlass: true, acc: 0x2f6f8f, bg: '#1f5f7a', fg: '#eaf8ff' },
-      { id: 's1', x0: -11.5, x1: -4.1, z0: 9.8, z1: 15, face: 'N', doorC: -7.8, name: '鲜果时光', theme: 'fruit', shop: 'shop_market', kind: 'shop', acc: 0x3c6b2e, bg: '#2f5a25', fg: '#f2ffd9' },
-      { id: 's2', x0: -3.9, x1: 3.9, z0: 9.8, z1: 15, face: 'N', doorC: 0, name: '方岛中心商场', theme: 'lobby', kind: 'lobby', customShell: true, acc: 0x123c54, bg: '#123c54', fg: '#ffe9b8' },
-      { id: 's3', x0: 4.1, x1: 11.5, z0: 9.8, z1: 15, face: 'N', doorC: 7.8, name: '邻里杂货铺', theme: 'grocery', shop: 'mall_grocery', kind: 'shop', acc: 0x7a4a22, bg: '#5a3517', fg: '#ffeccc' },
-      { id: 'w1', x0: -24, x1: -11.5, z0: -15, z1: -0.2, face: 'E', doorC: -7.6, name: '花艺生活馆', theme: 'flower', shop: 'mall_flower', kind: 'shop', acc: 0x2f6b45, bg: '#24563a', fg: '#eaffd9' },
-      { id: 'w2', x0: -24, x1: -11.5, z0: 0.2, z1: 15, face: 'E', doorC: 7.6, name: '员工通道 · 后勤区', theme: 'staff', sub: 'logistics', kind: 'staff', noGlass: true, acc: 0x3b4a55, bg: '#2c3a44', fg: '#dfeaf0' },
-      { id: 'e1', x0: 11.5, x1: 24, z0: -15, z1: -0.2, face: 'W', doorC: -7.6, name: '顾客服务中心', theme: 'service', kind: 'service', acc: 0x1f5f7a, bg: '#164c64', fg: '#eaf8ff' },
-      { id: 'e2', x0: 11.5, x1: 24, z0: 0.2, z1: 15, face: 'W', doorC: 7.6, name: '母婴室 · 儿童休息区', theme: 'nursery', kind: 'amenity', noGlass: true, acc: 0x9a5f7a, bg: '#7a4660', fg: '#ffeef6' }
+      { id: 'n1', x0: -12, x1: -4.1, z0: -18, z1: -10, face: 'S', doorC: -8.05, name: '方芯数码旗舰店', theme: 'digital', shop: 'mall_digital', kind: 'shop', acc: 0x0f3348, bg: '#0e2534', fg: '#7fe4ff' },
+      { id: 'n2', x0: -3.9, x1: 3.9, z0: -18, z1: -10, face: 'S', doorC: 0, name: '方岛咖啡', theme: 'cafe', shop: 'mall_cafe', kind: 'shop', acc: 0x3a2a1c, bg: '#2d2118', fg: '#ffe6b8' },
+      { id: 'n3', x0: 4.1, x1: 8.4, z0: -18, z1: -10, face: 'S', doorC: 6.25, name: '洗手间', theme: 'toilet', kind: 'toilet', noGlass: true, wall: 0xe9f1f5 },
+      { id: 's1', x0: -12, x1: -4.1, z0: 10, z1: 18, face: 'N', doorC: -8.05, name: '鲜果时光', theme: 'fruit', shop: 'shop_market', kind: 'shop', acc: 0x234d1e, bg: '#234d1e', fg: '#f2ffd9' },
+      { id: 's2', x0: -4, x1: 4, z0: 10, z1: 18, face: 'N', doorC: 0, name: '方岛中心商场', theme: 'lobby', customShell: true, kind: 'lobby', bg: '#123c54', fg: '#ffe9b8' },
+      { id: 's3', x0: 4.1, x1: 12, z0: 10, z1: 18, face: 'N', doorC: 8.05, name: '邻里杂货铺', theme: 'grocery', shop: 'mall_grocery', kind: 'shop', acc: 0x5a4a2a, bg: '#4a3a1e', fg: '#fff2d6' },
+      { id: 'w1', x0: -26.8, x1: -12, z0: -18, z1: -0.2, face: 'E', doorC: -3.2, name: '花艺生活馆', theme: 'flower', shop: 'mall_flower', kind: 'shop', acc: 0x24563a, bg: '#1c4430', fg: '#e8ffe8' },
+      { id: 'w2', x0: -26.8, x1: -12, z0: 0.2, z1: 18, face: 'E', doorC: 3.2, name: '顾客服务中心', theme: 'service', shop: 'mall_gift', kind: 'service', acc: 0x1f5f7a, bg: '#164c64', fg: '#eaf8ff' },
+      { id: 'e1', x0: 12, x1: 26.8, z0: -18, z1: -0.2, face: 'W', doorC: -3.2, name: '母婴室 · 儿童休息区', theme: 'nursery', kind: 'amenity', acc: 0x8a5a70, bg: '#5a3a4a', fg: '#ffe9f2' },
+      { id: 'e2', x0: 12, x1: 26.8, z0: 0.2, z1: 18, face: 'W', doorC: 3.2, name: '员工通道 · 后勤区', theme: 'staff', sub: 'logistics', kind: 'staff', noGlass: true, acc: 0x3a4a58, bg: '#2c3a44', fg: '#dfeaf0' }
     ],
     // ---------------- 2F 服饰天地 ----------------
     [
-      { id: 'n1', x0: -11.5, x1: -4.1, z0: -15, z1: -9.8, face: 'S', doorC: -7.8, name: '潮流衣橱', theme: 'clothes', shop: 'mall_clothes', kind: 'shop', acc: 0x6a3f5f, bg: '#56304c', fg: '#ffe6f4' },
-      { id: 'n2', x0: -3.9, x1: 3.9, z0: -15, z1: -9.8, face: 'S', doorC: 0, name: '鞋履馆', theme: 'shoes', shop: 'mall_shoes', kind: 'shop', acc: 0x3d4f6a, bg: '#2f3f58', fg: '#eaf2ff' },
-      { id: 'n3', x0: 4.1, x1: 8.4, z0: -15, z1: -9.8, face: 'S', doorC: 6.25, name: '洗手间', theme: 'toilet', kind: 'toilet', noGlass: true, acc: 0x2f6f8f, bg: '#1f5f7a', fg: '#eaf8ff' },
-      { id: 's1', x0: -11.5, x1: -4.1, z0: 9.8, z1: 15, face: 'N', doorC: -7.8, name: '箱包配饰', theme: 'bags', shop: 'mall_bags', kind: 'shop', acc: 0x7a5a2a, bg: '#5e441f', fg: '#fff0d2' },
-      { id: 's2', x0: -3.9, x1: 3.9, z0: 9.8, z1: 15, face: 'N', doorC: 0, name: '运动装备', theme: 'sports', shop: 'mall_sports', kind: 'shop', acc: 0x1f6a6a, bg: '#185656', fg: '#e2fffb' },
-      { id: 's3', x0: 4.1, x1: 11.5, z0: 9.8, z1: 15, face: 'N', doorC: 7.8, name: '童装玩具屋', theme: 'kids', shop: 'mall_kids', kind: 'shop', acc: 0x9a4a5a, bg: '#7a3546', fg: '#fff0f3' },
-      { id: 'w1', x0: -24, x1: -11.5, z0: -15, z1: -0.2, face: 'E', doorC: -7.6, name: '花漾美妆 · 个护', theme: 'beauty', shop: 'mall_beauty', kind: 'shop', acc: 0xb05a7a, bg: '#8a4160', fg: '#fff0f6' },
-      { id: 'w2', x0: -24, x1: -11.5, z0: 0.2, z1: 15, face: 'E', doorC: 7.6, name: '改衣坊 · 裁缝铺', theme: 'tailor', shop: 'mall_tailor', kind: 'shop', acc: 0x5a5f7a, bg: '#454a66', fg: '#eef0ff' },
-      { id: 'e1', x0: 11.5, x1: 24, z0: -15, z1: -0.2, face: 'W', doorC: -7.6, name: '顾客休息区', theme: 'lounge', kind: 'amenity', acc: 0x2f6f8f, bg: '#245a75', fg: '#e8f8ff' },
-      { id: 'e2', x0: 11.5, x1: 24, z0: 0.2, z1: 15, face: 'W', doorC: 7.6, name: '员工通道 · 补货区', theme: 'staff', sub: 'restock', kind: 'staff', noGlass: true, acc: 0x3b4a55, bg: '#2c3a44', fg: '#dfeaf0' }
+      { id: 'n1', x0: -12, x1: -4.1, z0: -18, z1: -10, face: 'S', doorC: -8.05, name: '潮流衣橱', theme: 'clothes', shop: 'mall_clothes', kind: 'shop', acc: 0x6f9fc8, bg: '#243a52', fg: '#e8f2ff' },
+      { id: 'n2', x0: -3.9, x1: 3.9, z0: -18, z1: -10, face: 'S', doorC: 0, name: '鞋履馆', theme: 'shoes', shop: 'mall_shoes', kind: 'shop', acc: 0x8a5a3a, bg: '#3a2a20', fg: '#ffe9d0' },
+      { id: 'n3', x0: 4.1, x1: 8.4, z0: -18, z1: -10, face: 'S', doorC: 6.25, name: '洗手间', theme: 'toilet', kind: 'toilet', noGlass: true, wall: 0xe9f1f5 },
+      { id: 's1', x0: -12, x1: -4.1, z0: 10, z1: 18, face: 'N', doorC: -8.05, name: '箱包配饰', theme: 'bags', shop: 'mall_bags', kind: 'shop', acc: 0x6a4a8a, bg: '#2f2244', fg: '#f0e6ff' },
+      { id: 's2', x0: -3.9, x1: 3.9, z0: 10, z1: 18, face: 'N', doorC: 0, name: '运动装备', theme: 'sports', shop: 'mall_sports', kind: 'shop', acc: 0xc85a3a, bg: '#3a221a', fg: '#ffe6d6' },
+      { id: 's3', x0: 4.1, x1: 12, z0: 10, z1: 18, face: 'N', doorC: 8.05, name: '童装玩具屋', theme: 'kids', shop: 'mall_kids', kind: 'shop', acc: 0xd87a9a, bg: '#5a2a3e', fg: '#ffe9f0' },
+      { id: 'w1', x0: -26.8, x1: -12, z0: -18, z1: -0.2, face: 'E', doorC: -3.2, name: '花漾美妆 · 个护', theme: 'beauty', shop: 'mall_beauty', kind: 'shop', acc: 0xb85a8a, bg: '#4a2238', fg: '#ffe6f2' },
+      { id: 'w2', x0: -26.8, x1: -12, z0: 0.2, z1: 18, face: 'E', doorC: 3.2, name: '改衣坊 · 裁缝铺', theme: 'tailor', shop: 'mall_tailor', kind: 'shop', acc: 0x8a6a4a, bg: '#3a2c1e', fg: '#ffe9c8' },
+      { id: 'e1', x0: 12, x1: 26.8, z0: -18, z1: -0.2, face: 'W', doorC: -3.2, name: '顾客休息区 · 书咖角', theme: 'lounge', kind: 'amenity', acc: 0x3a6a7a, bg: '#22424e', fg: '#e8f8ff' },
+      { id: 'e2', x0: 12, x1: 26.8, z0: 0.2, z1: 18, face: 'W', doorC: 3.2, name: '员工通道 · 补货区', theme: 'staff', sub: 'restock', kind: 'staff', noGlass: true, acc: 0x3a4a58, bg: '#2c3a44', fg: '#dfeaf0' }
     ],
-    // ---------------- 3F 美食广场 ----------------
+    // ---------------- 3F 美食天地 ----------------
     [
-      { id: 'n1', x0: -11.5, x1: -4.1, z0: -15, z1: -9.8, face: 'S', doorC: -7.8, name: '老王面馆', theme: 'noodle', shop: 'shop_noodle', kind: 'shop', acc: 0x7a2f22, bg: '#5e2418', fg: '#ffeedd' },
-      { id: 'n2', x0: -3.9, x1: 3.9, z0: -15, z1: -9.8, face: 'S', doorC: 0, name: '咖喱工坊', theme: 'curry', shop: 'biduofan', kind: 'shop', acc: 0x8a5a1f, bg: '#6b4415', fg: '#fff2cf' },
-      { id: 'n3', x0: 4.1, x1: 8.4, z0: -15, z1: -9.8, face: 'S', doorC: 6.25, name: '洗手间', theme: 'toilet', kind: 'toilet', noGlass: true, acc: 0x2f6f8f, bg: '#1f5f7a', fg: '#eaf8ff' },
-      { id: 's1', x0: -11.5, x1: -4.1, z0: 9.8, z1: 15, face: 'N', doorC: -7.8, name: '麦香烘焙坊', theme: 'bakery', shop: 'shop_cafe', kind: 'shop', acc: 0x8a5f2a, bg: '#6b4a1f', fg: '#fff3dd' },
-      { id: 's2', x0: -3.9, x1: 3.9, z0: 9.8, z1: 15, face: 'N', doorC: 0, name: '港式甜品屋', theme: 'dessert', shop: 'shop_cafe', kind: 'shop', acc: 0xb0657a, bg: '#8a4a5f', fg: '#fff0f5' },
-      { id: 's3', x0: 4.1, x1: 11.5, z0: 9.8, z1: 15, face: 'N', doorC: 7.8, name: '鲜果茶饮', theme: 'tea', shop: 'mall_tea', kind: 'shop', acc: 0x2f7a4a, bg: '#25613a', fg: '#eafff0' },
-      { id: 'w1', x0: -24, x1: -11.5, z0: -15, z1: -0.2, face: 'E', doorC: -7.6, name: '美食广场 · 用餐大厅 A', theme: 'foodcourt', kind: 'amenity', acc: 0x9a5a2a, bg: '#7a461f', fg: '#fff2dd' },
-      { id: 'w2', x0: -24, x1: -11.5, z0: 0.2, z1: 15, face: 'E', doorC: 7.6, name: '后厨 · 员工通道', theme: 'kitchen', sub: 'kitchen', kind: 'staff', noGlass: true, acc: 0x4a5560, bg: '#38424c', fg: '#e6eef4' },
-      { id: 'e1', x0: 11.5, x1: 24, z0: -15, z1: -0.2, face: 'W', doorC: -7.6, name: '轻食吧', theme: 'lightfood', shop: 'mall_food_light', kind: 'shop', acc: 0x4a7a3a, bg: '#3a612d', fg: '#f0ffe0' },
-      { id: 'e2', x0: 11.5, x1: 24, z0: 0.2, z1: 15, face: 'W', doorC: 7.6, name: '美食广场 · 用餐大厅 B', theme: 'foodcourt', kind: 'amenity', acc: 0x9a5a2a, bg: '#7a461f', fg: '#fff2dd' }
+      { id: 'n1', x0: -12, x1: -4.1, z0: -18, z1: -10, face: 'S', doorC: -8.05, name: '老王面馆', theme: 'noodle', shop: 'shop_noodle', kind: 'shop', acc: 0x8a4a2a, bg: '#3a2014', fg: '#ffe6c8' },
+      { id: 'n2', x0: -3.9, x1: 3.9, z0: -18, z1: -10, face: 'S', doorC: 0, name: '咖喱工坊', theme: 'curry', shop: 'biduofan', kind: 'shop', acc: 0xc8902a, bg: '#4a3410', fg: '#fff2c8' },
+      { id: 'n3', x0: 4.1, x1: 8.4, z0: -18, z1: -10, face: 'S', doorC: 6.25, name: '洗手间', theme: 'toilet', kind: 'toilet', noGlass: true, wall: 0xe9f1f5 },
+      { id: 's1', x0: -12, x1: -4.1, z0: 10, z1: 18, face: 'N', doorC: -8.05, name: '麦香烘焙坊', theme: 'bakery', shop: 'shop_cafe', kind: 'shop', acc: 0xc8924a, bg: '#4a341e', fg: '#fff2d6' },
+      { id: 's2', x0: -3.9, x1: 3.9, z0: 10, z1: 18, face: 'N', doorC: 0, name: '港式甜品屋', theme: 'dessert', shop: 'shop_cafe', kind: 'shop', acc: 0xd8708a, bg: '#4a2632', fg: '#ffe6ee' },
+      { id: 's3', x0: 4.1, x1: 12, z0: 10, z1: 18, face: 'N', doorC: 8.05, name: '鲜果茶饮', theme: 'tea', shop: 'mall_tea', kind: 'shop', acc: 0x3a8a6a, bg: '#1e4436', fg: '#e6fff4' },
+      { id: 'wAll', x0: -32, x1: -12, z0: -18, z1: 18, face: 'E', doorC: 0, name: '海中捞火锅', theme: 'hotpot', shop: 'mall_hotpot', kind: 'shop', acc: 0xb03a2a, bg: '#7a1a14', fg: '#ffe6c8' },
+      { id: 'e1', x0: 12, x1: 26.8, z0: -18, z1: -0.2, face: 'W', doorC: -3.2, name: '后厨 · 员工通道', theme: 'staff', sub: 'kitchen', kind: 'staff', noGlass: true, acc: 0x3a4a58, bg: '#2c3a44', fg: '#dfeaf0' },
+      { id: 'e2', x0: 12, x1: 26.8, z0: 0.2, z1: 18, face: 'W', doorC: 3.2, name: '美食广场 · 用餐大厅', theme: 'foodcourt', kind: 'amenity', acc: 0xc8853a, bg: '#4a3018', fg: '#fff2d6' }
     ],
-    // ---------------- 4F 丰年惠市 ----------------
+    // ---------------- 4F 河马先生会员店 ----------------
     [
-      { id: 'n1', x0: -11.5, x1: -4.1, z0: -15, z1: -9.8, face: 'S', doorC: -7.8, name: '宠物生活馆', theme: 'pet', shop: 'mall_pet', kind: 'shop', acc: 0x6a5a2a, bg: '#54461f', fg: '#fff4d6' },
-      { id: 'n2', x0: -3.9, x1: 3.9, z0: -15, z1: -9.8, face: 'S', doorC: 0, name: '方岛药房', theme: 'pharmacy', shop: 'mall_pharmacy', kind: 'shop', acc: 0x2a6a7a, bg: '#1f5565', fg: '#e8fbff' },
-      { id: 'n3', x0: 4.1, x1: 8.4, z0: -15, z1: -9.8, face: 'S', doorC: 6.25, name: '洗手间', theme: 'toilet', kind: 'toilet', noGlass: true, acc: 0x2f6f8f, bg: '#1f5f7a', fg: '#eaf8ff' },
-      { id: 's1', x0: -11.5, x1: -4.1, z0: 9.8, z1: 15, face: 'N', doorC: -7.8, name: '家居生活馆', theme: 'home', shop: 'mall_home', kind: 'shop', acc: 0x5a5a4a, bg: '#46463a', fg: '#f6f4e8' },
-      { id: 's2', x0: -3.9, x1: 3.9, z0: 9.8, z1: 15, face: 'N', doorC: 0, name: '书咖 · 文创', theme: 'books', shop: 'mall_books', kind: 'shop', acc: 0x4a3a5a, bg: '#3a2e48', fg: '#f2eaff' },
-      { id: 's3', x0: 4.1, x1: 11.5, z0: 9.8, z1: 15, face: 'N', doorC: 7.8, name: '钟表礼品', theme: 'gift', shop: 'mall_gift', kind: 'shop', acc: 0x7a5a2a, bg: '#5e441f', fg: '#fff2d6' },
-      { id: 'w1', x0: -24, x1: -11.5, z0: -15, z1: -0.2, face: 'E', doorC: -7.6, name: '丰年惠市 · 生鲜果蔬区', theme: 'superfresh', shop: 'mall_supermarket', kind: 'shop', acc: 0x2f6b3a, bg: '#245730', fg: '#eaffe6' },
-      { id: 'w2', x0: -24, x1: -11.5, z0: 0.2, z1: 15, face: 'E', doorC: 7.6, name: '丰年惠市 · 零食百货区', theme: 'supergoods', shop: 'mall_supermarket', kind: 'shop', acc: 0x2f6b3a, bg: '#245730', fg: '#eaffe6' },
-      { id: 'e1', x0: 11.5, x1: 24, z0: -15, z1: -0.2, face: 'W', doorC: -7.6, name: '员工通道 · 仓储办公', theme: 'staff', sub: 'store', kind: 'staff', noGlass: true, acc: 0x3b4a55, bg: '#2c3a44', fg: '#dfeaf0' },
-      { id: 'e2', x0: 11.5, x1: 24, z0: 0.2, z1: 15, face: 'W', doorC: 7.6, name: '顾客休息区 · 母婴室', theme: 'nursery', kind: 'amenity', noGlass: true, acc: 0x9a5f7a, bg: '#7a4660', fg: '#ffeef6' }
+      { id: 'wAll', x0: -32, x1: -12, z0: -18, z1: 18, face: 'E', doorC: 0, name: '河马先生 · 仓储主卖场', theme: 'samclub', shop: 'mall_samclub', kind: 'shop', acc: 0x0d4a6a, bg: '#0d4a66', fg: '#ffe66b' },
+      { id: 'n1', x0: -12, x1: -4.1, z0: -18, z1: -10, face: 'S', doorC: -8.05, name: '宠物生活馆', theme: 'pet', shop: 'mall_pet', kind: 'shop', acc: 0x4a7a5a, bg: '#223a2c', fg: '#e8fff0' },
+      { id: 'n2', x0: -3.9, x1: 3.9, z0: -18, z1: -10, face: 'S', doorC: 0, name: '方岛药房', theme: 'pharmacy', shop: 'mall_pharmacy', kind: 'shop', acc: 0x2f8a6a, bg: '#163e30', fg: '#e6fff4' },
+      { id: 'n3', x0: 4.1, x1: 8.4, z0: -18, z1: -10, face: 'S', doorC: 6.25, name: '洗手间', theme: 'toilet', kind: 'toilet', noGlass: true, wall: 0xe9f1f5 },
+      { id: 's1', x0: -12, x1: -4.1, z0: 10, z1: 18, face: 'N', doorC: -8.05, name: '家居生活馆', theme: 'home', shop: 'mall_home', kind: 'shop', acc: 0x7a6a4a, bg: '#3a3222', fg: '#fff2dc' },
+      { id: 's2', x0: -3.9, x1: 3.9, z0: 10, z1: 18, face: 'N', doorC: 0, name: '书咖 · 文创', theme: 'books', shop: 'mall_books', kind: 'shop', acc: 0x5a4a8a, bg: '#2a223e', fg: '#eee6ff' },
+      { id: 's3', x0: 4.1, x1: 12, z0: 10, z1: 18, face: 'N', doorC: 8.05, name: '钟表礼品', theme: 'gift', shop: 'mall_gift', kind: 'shop', acc: 0x9a7a3a, bg: '#3e3018', fg: '#fff2d0' },
+      { id: 'e1', x0: 12, x1: 26.8, z0: -18, z1: -0.2, face: 'W', doorC: -3.2, name: '河马先生 · 生鲜果蔬馆', theme: 'superfresh', shop: 'mall_samclub', kind: 'shop', acc: 0x0d4a6a, bg: '#0d4a66', fg: '#eaffe6' },
+      { id: 'e2', x0: 12, x1: 26.8, z0: 0.2, z1: 18, face: 'W', doorC: 3.2, name: '河马先生 · 零食百货馆', theme: 'supergoods', shop: 'mall_samclub', kind: 'shop', acc: 0x0d4a6a, bg: '#0d4a66', fg: '#eaffe6' }
     ],
-    // ---------------- 5F 云端娱乐 ----------------
+    // ---------------- 5F 千达影城 · 娱乐 ----------------
     [
-      { id: 'n1', x0: -11.5, x1: -4.1, z0: -15, z1: -9.8, face: 'S', doorC: -7.8, name: '星光电玩城', theme: 'arcade', shop: 'mall_arcade', kind: 'shop', acc: 0x3a2a6a, bg: '#2c1f55', fg: '#e6ddff' },
-      { id: 'n2', x0: -3.9, x1: 3.9, z0: -15, z1: -9.8, face: 'S', doorC: 0, name: '桌游吧 · 卡牌屋', theme: 'boardgame', shop: 'mall_play', kind: 'shop', acc: 0x5a2a4a, bg: '#461f39', fg: '#ffe6f2' },
-      { id: 'n3', x0: 4.1, x1: 8.4, z0: -15, z1: -9.8, face: 'S', doorC: 6.25, name: '洗手间', theme: 'toilet', kind: 'toilet', noGlass: true, acc: 0x2f6f8f, bg: '#1f5f7a', fg: '#eaf8ff' },
-      { id: 's1', x0: -11.5, x1: -4.1, z0: 9.8, z1: 15, face: 'N', doorC: -7.8, name: '抓娃娃机乐园', theme: 'claw', shop: 'mall_arcade', kind: 'shop', acc: 0x8a2a6a, bg: '#6b1f52', fg: '#ffe6fa' },
-      { id: 's2', x0: -3.9, x1: 3.9, z0: 9.8, z1: 15, face: 'N', doorC: 0, name: '云端影城 · 卖品部', theme: 'popcorn', shop: 'mall_cinema', kind: 'shop', acc: 0x7a2a2a, bg: '#5e1f1f', fg: '#ffe9d9' },
-      { id: 's3', x0: 4.1, x1: 11.5, z0: 9.8, z1: 15, face: 'N', doorC: 7.8, name: '云端影城 · 售票处', theme: 'ticket', shop: 'mall_cinema', kind: 'shop', acc: 0x2a2a5a, bg: '#1f1f46', fg: '#eaeaff' },
-      { id: 'w1', x0: -24, x1: -11.5, z0: -15, z1: -0.2, face: 'E', doorC: -7.6, name: '云端影城 · 1 号厅', theme: 'cinemaHall', kind: 'cinema', noGlass: true, wall: 0x2b2f4a, acc: 0x1a1a2e, bg: '#12121f', fg: '#ffe9b8' },
-      { id: 'w2', x0: -24, x1: -11.5, z0: 0.2, z1: 15, face: 'E', doorC: 7.6, name: '云端影城 · 候影大厅', theme: 'cinemalounge', kind: 'amenity', acc: 0x2a2a5a, bg: '#1f1f46', fg: '#ffedc4' },
-      { id: 'e1', x0: 11.5, x1: 24, z0: -15, z1: -0.2, face: 'W', doorC: -7.6, name: '云端影城 · 2 号厅', theme: 'cinemaHall', kind: 'cinema', noGlass: true, wall: 0x2b2f4a, acc: 0x1a1a2e, bg: '#12121f', fg: '#ffe9b8' },
-      { id: 'e2', x0: 11.5, x1: 24, z0: 0.2, z1: 15, face: 'W', doorC: 7.6, name: '员工通道 · 放映机房', theme: 'staff', sub: 'projection', kind: 'staff', noGlass: true, acc: 0x3b4a55, bg: '#2c3a44', fg: '#dfeaf0' }
+      { id: 'n1', x0: -12, x1: -4.1, z0: -18, z1: -10, face: 'S', doorC: -8.05, name: '星光电玩城', theme: 'arcade', shop: 'mall_arcade', kind: 'shop', acc: 0x3a2a6a, bg: '#1f1640', fg: '#ffd9f2' },
+      { id: 'n2', x0: -3.9, x1: 3.9, z0: -18, z1: -10, face: 'S', doorC: 0, name: '桌游吧 · 卡牌屋', theme: 'boardgame', shop: 'mall_play', kind: 'shop', acc: 0x2a5a4a, bg: '#16342c', fg: '#e6fff4' },
+      { id: 'n3', x0: 4.1, x1: 8.4, z0: -18, z1: -10, face: 'S', doorC: 6.25, name: '洗手间', theme: 'toilet', kind: 'toilet', noGlass: true, wall: 0xe9f1f5 },
+      { id: 's1', x0: -12, x1: -4.1, z0: 10, z1: 18, face: 'N', doorC: -8.05, name: '抓娃娃机乐园', theme: 'claw', shop: 'mall_arcade', kind: 'shop', acc: 0xd85a8a, bg: '#4a1f34', fg: '#ffe6f2' },
+      { id: 's2', x0: -3.9, x1: 3.9, z0: 10, z1: 18, face: 'N', doorC: 0, name: '千达影城 · 卖品部', theme: 'popcorn', shop: 'mall_cinema', kind: 'shop', acc: 0x7a2a2a, bg: '#5e1f1f', fg: '#ffe9d9' },
+      { id: 's3', x0: 4.1, x1: 12, z0: 10, z1: 18, face: 'N', doorC: 8.05, name: '千达影城 · 售票处', theme: 'ticket', shop: 'mall_cinema', kind: 'shop', acc: 0x2a2a5a, bg: '#1f1f46', fg: '#eaeaff' },
+      { id: 'wAll', x0: -32, x1: -12, z0: -18, z1: 18, face: 'E', doorC: 0, name: '千达影城 · 候影大厅', theme: 'cinemalounge', shop: 'mall_cinema', kind: 'amenity', acc: 0x3a2a6a, bg: '#1c1a44', fg: '#ffe9b8' },
+      { id: 'e1', x0: 12, x1: 26.8, z0: -18, z1: -0.2, face: 'W', doorC: -3.2, name: '千达影城 · 1 号厅', theme: 'cinemaHall', kind: 'cinema', noGlass: true, wall: 0x2b2f4a, acc: 0x1a1a2e, bg: '#12121f', fg: '#ffe9b8' },
+      { id: 'e2', x0: 12, x1: 26.8, z0: 0.2, z1: 18, face: 'W', doorC: 3.2, name: '千达影城 · 2 号厅', theme: 'cinemaHall', kind: 'cinema', noGlass: true, wall: 0x2b2f4a, acc: 0x1a1a2e, bg: '#12121f', fg: '#ffe9b8' }
     ]
   ];
 
@@ -1239,7 +1323,7 @@
       // 左侧五层导览板
       R.dB.box(0.12, 2.6, 2.76, -w / 2 + 0.34, fy + 1.4, 0.9, 0x0f3247);
       R.bar(-w / 2 + 0.34, 0.9, 0.18, 2.8, 2.7, 'mall_prop');
-      var dirs = ['1F 潮流生活 · 数码 咖啡 花艺 服务台', '2F 服饰天地 · 服饰 鞋履 箱包 美妆', '3F 美食广场 · 面馆 烘焙 甜品 茶饮', '4F 丰年惠市 · 生鲜 百货 家居 书咖', '5F 云端娱乐 · 电玩 娃娃机 桌游 影城'];
+      var dirs = ['1F 潮流生活 · 数码 咖啡 花艺 服务台', '2F 服饰天地 · 服饰 鞋履 箱包 美妆', '3F 美食天地 · 面馆 烘焙 甜品 茶饮 海中捞火锅', '4F 河马先生 · 生鲜 百货 家居 书咖', '5F 千达影城 · 电玩 娃娃机 桌游 影城'];
       for (var di = 0; di < 5; di++) R.sign(dirs[di], -w / 2 + 0.41, 2.28 - di * 0.46, 0.9, Math.PI / 2, 2.5, 0.4, { bg: '#123c54', fg: '#eaf8ff', size: 34 });
       R.plant(-2.95, -2.0, 1.25); R.plant(2.95, -2.0, 1.25);
       // 迎宾立牌（右侧）
@@ -1247,7 +1331,7 @@
       R.sign('欢迎光临', w / 2 - 0.62, 1.05, 0.9, -Math.PI / 2, 1.5, 0.36, { bg: '#1f6f8f', fg: '#ffffff', size: 44 });
       R.sign('扶梯 ↑ 2F', w / 2 - 0.62, 0.65, 0.9, -Math.PI / 2, 1.5, 0.3, { bg: '#123c54', fg: '#8fe6ff', size: 36 });
       R.bar(w / 2 - 0.55, 0.9, 0.2, 0.9, 1.2, 'mall_prop');
-      R.talk('info', 0.7, 1.6, '看商场楼层导览', '方岛中心商场共 5 层：1F 潮流生活 / 2F 服饰天地 / 3F 美食广场 / 4F 丰年惠市 / 5F 云端娱乐。电动扶梯在中庭西侧，观光电梯在北侧走廊东头。');
+      R.talk('info', 0.7, 1.6, '看商场楼层导览', '方岛中心商场共 5 层：1F 潮流生活 / 2F 服饰天地 / 3F 美食天地 / 4F 河马先生 / 5F 千达影城 · 娱乐。电动扶梯在中庭西侧，观光电梯在北侧走廊东头。');
       R.spot('exit', 0, -2.1, 2.2, '走出商场 · 回到方岛', function () { I.exit(); });
     },
     // ---------- 员工通道 / 后勤区（大房间，按 sub 加料） ----------
@@ -1314,60 +1398,113 @@
       R.talk('staff', -2.0, 3.0, '在员工休息区歇口气', '员工休息区：辛苦了！桌上还留着半盒饼干。');
     },
     // ---------- 顾客服务中心 ----------
-    service: function (R, fy) {
-      var w = R.w, d = R.d, zb = R.zb;
-      R.dB.box(w - 0.6, 0.02, d - 0.6, 0, fy + 0.012, 0, 0xe8e2d6);
-      for (var ix = -3; ix <= 3; ix++) R.dB.box(0.03, 0.012, d - 0.7, ix * 1.9, fy + 0.024, 0, 0xcfc4b2);
-      // 背景墙
-      R.dB.box(7.2, 3.4, 0.16, -1.2, fy + 1.9, zb + 0.32, 0x1f5f7a);
-      R.sign('顾客服务中心', -1.2, 2.95, zb + 0.42, 0, 4.6, 0.72, { bg: '#164c64', fg: '#eaf8ff', size: 60 });
-      R.sign('咨询 · 寄存 · 租借 · 失物招领 · 投诉建议', -1.2, 2.32, zb + 0.42, 0, 4.8, 0.42, { bg: '#1f6f8f', fg: '#d9f2ff', size: 36 });
-      R.bar(-1.2, zb + 0.32, 7.2, 0.2, 3.4, 'mall_wall');
-      // 服务台
-      R.counterX(-3.8, 1.6, -3.2, 1.06, 0x2f7d9c, 0xf4fafc, 0.72);
-      R.dB.box(0.4, 0.3, 0.08, -1.4, fy + 1.2, -3.05, 0x1c2b36); R.dG.box(0.32, 0.2, 0.02, -1.4, fy + 1.22, -3.0, 0x7fe4ff);
-      R.dB.box(0.3, 0.24, 0.22, 0.6, fy + 1.2, -3.2, 0xf2f6f8); // 电话
-      R.dB.box(0.5, 0.4, 0.04, -2.6, fy + 1.28, -3.2, 0xfff6cc); // 意见簿
-      R.clerk({ color: 0x58b6e6, hair: 'ponytail', hairColor: 0x1a5273, acc: 'hairpin_yellow', accColor: 0xffd23f, name: '服务台姐姐', scale: 1.05 }, -1.2, -4.15, 0, '服务台姐姐');
-      // 存包柜（左墙）
-      for (var i = 0; i < 9; i++) {
-        var zz = -2.4 + i * 0.62;
-        R.dB.box(0.5, 1.96, 0.58, -w / 2 + 0.5, fy + 1.0, zz, i % 2 ? 0x4a9bb8 : 0x3f8aa8);
-        R.dB.box(0.03, 0.2, 0.1, -w / 2 + 0.77, fy + 1.05, zz, 0xdfe6ea);
-        R.dB.box(0.02, 0.12, 0.18, -w / 2 + 0.77, fy + 1.62, zz, 0xffe08a);
+service: function (R, fy) {
+      var w = R.w, d = R.d, zb = R.zb, zf = R.zf;
+      var B = R.dB, G = R.dG, GL = R.dGlass;
+      // 地面：米白地砖 + 导视线
+      B.box(w - 0.6, 0.02, d - 0.6, 0, fy + 0.012, 0, 0xe8e2d6);
+      for (var ix = -5; ix <= 5; ix++) B.box(0.03, 0.012, d - 0.7, ix * 1.7, fy + 0.024, 0, 0xcfc4b2);
+      for (var iz = -4; iz <= 4; iz++) B.box(w - 0.7, 0.012, 0.03, 0, fy + 0.024, iz * 1.7, 0xcfc4b2);
+      B.box(w - 0.8, 0.05, 0.35, 0, fy + 0.035, 5.6, 0x2f7d9c);
+      // 背景墙 + 招牌
+      B.box(13.0, 3.72, 0.16, -0.4, fy + 1.95, zb + 0.24, 0x1f5f7a);
+      B.box(13.0, 0.09, 0.2, -0.4, fy + 3.76, zb + 0.26, 0xd9b56a);
+      R.sign('顾客服务中心 · SERVICE CENTER', -0.4, 3.12, zb + 0.35, 0, 8.4, 0.82, { bg: '#164c64', fg: '#eaf8ff', size: 60 });
+      R.sign('咨询 · 寄存 · 租借 · 失物招领 · 投诉建议 · 会员积分 · 礼品包装', -0.4, 2.42, zb + 0.35, 0, 7.8, 0.42, { bg: '#1f6f8f', fg: '#d9f2ff', size: 36 });
+      R.bar(-0.4, zb + 0.24, 13.0, 0.2, 3.7, 'mall_wall');
+      // 服务台：长台 + 3 个窗口（吊灯 + 显示屏 + 立牌 + 电话）
+      R.counterX(-6.2, 3.6, zb + 2.45, 1.06, 0x2f7d9c, 0xf4fafc, 0.76);
+      R.sign('① 咨询 / 会员积分', -4.3, 2.02, zb + 1.96, 0, 2.2, 0.36, { bg: '#164c64', fg: '#eaf8ff', size: 36 });
+      R.sign('② 寄存 / 租借 / 礼品包装', -0.9, 2.02, zb + 1.96, 0, 2.6, 0.36, { bg: '#164c64', fg: '#eaf8ff', size: 36 });
+      R.sign('③ 失物招领 / 投诉建议', 2.5, 2.02, zb + 1.96, 0, 2.4, 0.36, { bg: '#164c64', fg: '#eaf8ff', size: 36 });
+      for (var wn = 0; wn < 3; wn++) {
+        var wnx = -4.3 + wn * 3.4;
+        B.cyl(0.02, 0.02, 0.75, wnx, fy + 3.0, zb + 2.45, 0x8a949c, 5);
+        G.cyl(0.24, 0.32, 0.26, wnx, fy + 2.6, zb + 2.45, 0xfff0c8, 12);
       }
-      R.bar(-w / 2 + 0.5, 0.08, 0.54, 5.6, 2.0, 'mall_prop');
-      R.sign('自助寄存柜 · 免费使用', -w / 2 + 0.79, 2.42, 0.08, Math.PI / 2, 2.6, 0.36, { bg: '#164c64', fg: '#eaf8ff', size: 36 });
-      // 等候沙发区（右侧）
-      R.sofa(4.6, 1.6, 2.2, 1, 0x6fa8c8);
-      R.sofa(4.6, 0.2, 2.2, -1, 0x6fa8c8);
-      R.box(4.6, 0.9, 1.1, 0.42, 0.6, 0xe9dcc6, 'mall_table'); R.dB.box(1.16, 0.05, 0.66, 4.6, fy + 0.44, 0.9, 0xfaf4ea);
-      R.dB.box(0.22, 0.05, 0.16, 4.35, fy + 0.49, 0.82, 0x4a7a9a); R.dB.box(0.2, 0.04, 0.15, 4.82, fy + 0.48, 0.98, 0xd85a5a);
-      R.plant(6.4, -1.2, 1.2); R.plant(6.2, 4.6, 1.1);
-      // 婴儿车租借 ×2
-      for (var st = 0; st < 2; st++) {
-        var stx = 5.2 + st * 0.9, stz2 = -3.4;
-        R.dB.box(0.56, 0.3, 0.82, stx, fy + 0.56, stz2, st ? 0xf2a6b8 : 0x7fc4e8);
-        R.dB.box(0.5, 0.5, 0.3, stx, fy + 0.85, stz2 + 0.24, 0x646e78, 0.35, 0);
-        R.dB.box(0.05, 0.6, 0.05, stx, fy + 0.9, stz2 - 0.28, 0x8a949c);
-        for (var wl = 0; wl < 4; wl++) R.dB.cyl(0.11, 0.11, 0.06, stx + (wl % 2 ? 0.28 : -0.28), fy + 0.13, stz2 + (wl < 2 ? 0.3 : -0.3), 0x3a4048, 10);
+      B.box(0.44, 0.32, 0.08, -4.8, fy + 1.26, zb + 2.3, 0x1c2b36); G.box(0.36, 0.22, 0.02, -4.8, fy + 1.28, zb + 2.35, 0x7fe4ff);
+      B.box(0.44, 0.32, 0.08, -1.4, fy + 1.26, zb + 2.3, 0x1c2b36); G.box(0.36, 0.22, 0.02, -1.4, fy + 1.28, zb + 2.35, 0x7fe4ff);
+      B.box(0.44, 0.32, 0.08, 2.0, fy + 1.26, zb + 2.3, 0x1c2b36); G.box(0.36, 0.22, 0.02, 2.0, fy + 1.28, zb + 2.35, 0x7fe4ff);
+      B.box(0.34, 0.26, 0.24, 2.9, fy + 1.2, zb + 2.42, 0xf2f6f8);
+      B.box(0.5, 0.4, 0.04, -2.9, fy + 1.3, zb + 2.48, 0xfff6cc);
+      B.box(0.14, 0.2, 0.1, -5.5, fy + 1.16, zb + 2.1, 0xff8fb8); B.cyl(0.07, 0.07, 0.24, -5.5, fy + 1.34, zb + 2.1, 0xffe08a, 8);
+      for (var st = 0; st < 3; st++) { B.cyl(0.035, 0.04, 0.36, -5.6 + st * 0.9, fy + 1.22, zb + 2.72, 0xc9a878, 6); B.box(0.44, 0.3, 0.02, -5.6 + st * 0.9, fy + 1.46, zb + 2.74, [0x9fd8ef, 0xffe08a, 0xf7c6d9][st]); }
+      GL.box(3.0, 0.5, 0.04, -1.4, fy + 1.34, zb + 2.88, 0xe0f4fb); B.box(3.1, 0.05, 0.08, -1.4, fy + 1.62, zb + 2.88, 0xbfc9cf);
+      R.clerk({ color: 0x58b6e6, hair: 'ponytail', hairColor: 0x1a5273, acc: 'hairpin_yellow', accColor: 0xffd23f, name: '服务台姐姐', scale: 1.06 }, -1.4, zb + 1.5, 0, '服务台姐姐');
+      // 左侧墙：自助寄存柜（12 格，蓝白相间）+ 使用说明
+      for (var i = 0; i < 12; i++) {
+        var zz = zb + 1.4 + i * 0.62;
+        B.box(0.5, 1.96, 0.58, -w / 2 + 0.5, fy + 1.0, zz, i % 2 ? 0x4a9bb8 : 0x3f8aa8);
+        B.box(0.03, 0.2, 0.1, -w / 2 + 0.77, fy + 1.05, zz, 0xdfe6ea);
+        B.box(0.02, 0.12, 0.18, -w / 2 + 0.77, fy + 1.62, zz, 0xffe08a);
+        B.box(0.02, 0.06, 0.06, -w / 2 + 0.78, fy + 1.4, zz - 0.2, 0x5fe6ff);
+        B.box(0.02, 0.08, 0.3, -w / 2 + 0.78, fy + 0.62, zz, 0x2f6a85);
+      }
+      R.bar(-w / 2 + 0.5, zb + 4.8, 0.54, 7.7, 2.0, 'mall_prop');
+      R.sign('自助寄存柜 · 免费使用', -w / 2 + 0.8, 2.42, zb + 4.8, Math.PI / 2, 3.4, 0.42, { bg: '#164c64', fg: '#eaf8ff', size: 38 });
+      // 轮椅 ×2（左前）
+      for (var wc = 0; wc < 2; wc++) {
+        var wx = -w / 2 + 1.1 + wc * 0.95, wz = 4.6;
+        B.box(0.56, 0.06, 0.5, wx, fy + 0.52, wz, 0x3f8ac0);
+        B.box(0.06, 0.56, 0.5, wx - 0.26, fy + 0.82, wz, 0x3f8ac0);
+        B.box(0.56, 0.1, 0.06, wx, fy + 1.1, wz - 0.26, 0x2f6a9a);
+        B.cyl(0.3, 0.3, 0.05, wx, fy + 0.32, wz - 0.08, 0x2f3338, 14); B.cyl(0.08, 0.08, 0.06, wx, fy + 0.32, wz - 0.08, 0xc9d2d8, 10);
+        B.cyl(0.11, 0.11, 0.05, wx - 0.2, fy + 0.12, wz + 0.24, 0x2f3338, 10); B.cyl(0.11, 0.11, 0.05, wx + 0.2, fy + 0.12, wz + 0.24, 0x2f3338, 10);
+        B.box(0.5, 0.05, 0.34, wx, fy + 0.06, wz + 0.3, 0x9aa4ab); R.bar(wx, wz, 0.62, 0.7, 1.0, 'mall_prop');
+      }
+      R.sign('轮椅 · 婴儿车 免费租借', -w / 2 + 1.9, 2.15, 4.2, 0, 2.8, 0.4, { bg: '#245a75', fg: '#e8f8ff', size: 36 });
+      // 婴儿车 ×3
+      for (var st2 = 0; st2 < 3; st2++) {
+        var stx = 2.6 + st2 * 0.95, stz2 = 5.4;
+        B.box(0.56, 0.3, 0.82, stx, fy + 0.56, stz2, st2 ? 0xf2a6b8 : 0x7fc4e8);
+        B.box(0.5, 0.5, 0.3, stx, fy + 0.85, stz2 + 0.24, 0x646e78);
+        B.box(0.05, 0.6, 0.05, stx, fy + 0.9, stz2 - 0.28, 0x8a949c);
+        for (var wl = 0; wl < 4; wl++) B.cyl(0.11, 0.11, 0.06, stx + (wl % 2 ? 0.28 : -0.28), fy + 0.13, stz2 + (wl < 2 ? 0.3 : -0.3), 0x3a4048, 10);
         R.bar(stx, stz2, 0.62, 0.9, 0.95, 'mall_prop');
       }
-      R.sign('婴儿车免费租借 · 押金免收', 5.65, 2.0, zb + 3.4, 0, 2.4, 0.4, { bg: '#245a75', fg: '#e8f8ff', size: 36 });
-      // 导览资料架 + 饮水机
-      R.dB.box(1.1, 1.3, 0.35, 2.6, fy + 0.65, 3.9, 0xc9a878); R.bar(2.6, 3.9, 1.1, 0.4, 1.3, 'mall_prop');
-      for (var pm = 0; pm < 4; pm++) R.dB.box(0.22, 0.32, 0.04, 2.25 + pm * 0.24, fy + 1.02, 4.08, [0xffe08a, 0x9fd8ef, 0xf7c6d9, 0xb8e6c9][pm]);
-      R.shop('mall_gift', 1.4, 1.0, '看看商场兑换礼品', '顾客服务中心：消费券兑换的小礼品在这儿领取～', '服务台姐姐');
-      R.clerkSpotDone = true;
-      // 服务台交互
-      var p0 = R.tx(-1.0, -2.0);
+      // 右后：楼层导览灯箱
+      B.box(4.8, 2.6, 0.2, 5.4, fy + 1.95, zb + 0.36, 0x123c54);
+      G.box(4.5, 2.2, 0.04, 5.4, fy + 1.98, zb + 0.48, 0x2a6f8f);
+      R.sign('商场楼层导览 DIRECTORY', 5.4, 3.08, zb + 0.5, 0, 3.8, 0.44, { bg: '#123c54', fg: '#ffe9b8', size: 44 });
+      R.sign('1F 潮流生活 · 数码 咖啡 花艺 服务台', 5.4, 2.62, zb + 0.52, 0, 3.9, 0.3, { bg: '#1f5f7a', fg: '#eaf8ff', size: 34 });
+      R.sign('2F 服饰天地 · 服饰 鞋履 箱包 美妆 书咖', 5.4, 2.24, zb + 0.52, 0, 3.9, 0.3, { bg: '#1f5f7a', fg: '#eaf8ff', size: 34 });
+      R.sign('3F 美食天地 · 海中捞火锅 面馆 烘焙 茶饮', 5.4, 1.86, zb + 0.52, 0, 3.9, 0.3, { bg: '#1f5f7a', fg: '#eaf8ff', size: 34 });
+      R.sign('4F 河马先生 · 仓储卖场 生鲜 零食 药房 宠物', 5.4, 1.48, zb + 0.52, 0, 3.9, 0.3, { bg: '#1f5f7a', fg: '#eaf8ff', size: 34 });
+      R.sign('5F 千达影城 · 影城 电玩城 抓娃娃 桌游吧', 5.4, 1.1, zb + 0.52, 0, 3.9, 0.3, { bg: '#1f5f7a', fg: '#eaf8ff', size: 34 });
+      R.bar(5.4, zb + 0.36, 4.9, 0.26, 3.25, 'mall_wall');
+      // 失物招领玻璃展示柜（右中）
+      B.box(2.4, 0.9, 0.72, 5.6, fy + 0.45, -1.6, 0xb98e5f); GL.box(2.3, 1.0, 0.64, 5.6, fy + 1.42, -1.6, 0xdff3fb);
+      B.box(2.46, 0.08, 0.78, 5.6, fy + 1.95, -1.6, 0x8a6a4a);
+      B.box(0.5, 0.06, 0.14, 4.9, fy + 1.02, -1.6, 0x3f8ac0); B.box(0.3, 0.1, 0.2, 4.88, fy + 1.14, -1.6, 0x2f5f8f);
+      B.box(0.42, 0.22, 0.3, 5.6, fy + 0.95, -1.64, 0xf2b84b); B.box(0.1, 0.12, 0.06, 5.6, fy + 1.12, -1.64, 0x2a2a2a);
+      B.sph(0.15, 6.3, fy + 1.1, -1.6, 0xff8fb8, 1); B.sph(0.1, 6.3, fy + 1.32, -1.6, 0xfff2ee, 1);
+      B.box(0.3, 0.2, 0.06, 5.0, fy + 1.0, -1.5, 0x2a2a2a); B.box(0.26, 0.17, 0.02, 5.0, fy + 1.0, -1.46, 0x7fe4ff);
+      R.bar(5.6, -1.6, 2.5, 0.8, 1.9, 'mall_prop');
+      R.sign('失物招领 · LOST & FOUND', 5.6, 2.42, -1.6, 0, 2.8, 0.44, { bg: '#164c64', fg: '#eaf8ff', size: 38 });
+      // 等候沙发区（右前）：两排对坐 + 茶几 + 纸杯
+      R.sofa(5.8, 3.2, 2.6, 1, 0x6fa8c8); R.sofa(5.8, 1.4, 2.6, -1, 0x6fa8c8);
+      R.box(5.8, 2.3, 1.3, 0.42, 0.95, 0xe9dcc6, 'mall_table'); B.box(1.36, 0.05, 1.0, 5.8, fy + 0.44, 2.3, 0xfaf4ea);
+      B.box(0.22, 0.05, 0.16, 5.5, fy + 0.49, 2.2, 0x4a7a9a); B.box(0.2, 0.04, 0.15, 6.0, fy + 0.48, 2.4, 0xd85a5a); B.cyl(0.07, 0.05, 0.1, 5.7, fy + 0.52, 2.5, 0xfff2d6, 8);
+      // 排队叫号机 + 导览资料架 + 饮水机
+      B.box(0.62, 1.5, 0.5, 1.2, fy + 0.75, 5.4, 0x3f8ac0); G.box(0.44, 0.3, 0.04, 1.2, fy + 1.26, 5.67, 0x8ff0ff);
+      B.box(0.46, 0.08, 0.06, 1.2, fy + 0.98, 5.68, 0x1c2b36); R.bar(1.2, 5.4, 0.66, 0.54, 1.5, 'mall_prop');
+      R.sign('取号排队', 1.2, 1.72, 5.5, 0, 1.1, 0.26, { bg: '#245a75', fg: '#e8f8ff', size: 38 });
+      B.box(1.1, 1.3, 0.36, -3.6, fy + 0.65, 5.6, 0xc9a878); R.bar(-3.6, 5.6, 1.1, 0.42, 1.3, 'mall_prop');
+      for (var pm = 0; pm < 4; pm++) B.box(0.22, 0.32, 0.04, -4.05 + pm * 0.24, fy + 1.04, 5.78, [0xffe08a, 0x9fd8ef, 0xf7c6d9, 0xb8e6c9][pm]);
+      B.box(2.0, 0.05, 0.3, -3.6, fy + 1.0, 5.72, 0xe8f8ff); R.sign('商场地图 · 活动手册 免费取阅', -3.6, 1.84, 5.62, 0, 2.2, 0.26, { bg: '#245a75', fg: '#e8f8ff', size: 34 });
+      B.box(0.45, 1.05, 0.45, -6.6, fy + 0.52, 6.2, 0xeef2f4); B.cyl(0.16, 0.16, 0.42, -6.6, fy + 1.28, 6.2, 0x8fd4f0, 10); R.bar(-6.6, 6.2, 0.5, 0.5, 1.05, 'mall_prop');
+      B.box(0.3, 0.28, 0.06, -6.6, fy + 1.36, 6.42, 0x3f8ac0); G.box(0.08, 0.06, 0.02, -6.6, fy + 1.38, 6.46, 0xff5e5e);
+      R.plant(-7.9, zb + 1.4, 1.4); R.plant(7.9, zb + 1.4, 1.3); R.plant(-7.8, 6.6, 1.2); R.plant(7.9, 5.4, 1.2);
+      // 礼品包装台（左侧柜台上方标识）
+      R.shop('mall_gift', -1.2, 0.9, '用积分兑换小礼品', '顾客服务中心：消费积分可以兑换小礼品，今天有云朵棉花糖和方岛明信片～', '服务台姐姐');
+      var p0 = R.tx(-1.4, zb + 3.7);
       spot(R.def, 'mt_' + R.key + '_svc', p0[0], p0[1], 2.4, '咨询服务台姐姐', function () {
         if (XF.ui.dialogue && XF.ui.dialogue.start) {
-          try { XF.ui.dialogue.start({ speaker: '服务台姐姐', lines: ['您好！方岛中心商场共 5 层：1F 数码咖啡花艺、2F 服饰美妆、3F 美食广场、4F 丰年惠市超市、5F 电玩城和云端影城。', '电动扶梯在中庭西侧，直达每一层；电梯在北侧走廊东头，按 E 选楼层。', '存包柜、婴儿车、母婴室都在一楼，有需要随时来找我！'] }); return; } catch (e) { }
+          try { XF.ui.dialogue.start({ speaker: '服务台姐姐', lines: ['您好！方岛中心商场共 5 层：1F 数码咖啡花艺、2F 服饰美妆书咖、3F 美食天地和海中捞火锅、4F 河马先生会员店、5F 千达影城和星光电玩城。', '电动扶梯在中庭西侧，直达每一层；观光电梯在北侧走廊东头，按 E 选楼层。', '寄存柜、轮椅、婴儿车、失物招领都在一楼服务台，有需要随时来找我！'] }); return; } catch (e) { }
         }
         if (XF.ui.hud) XF.ui.hud.toast('服务台姐姐：扶梯在中庭西侧，电梯在北侧东头～', true);
       }, { y: fy + 0.9 });
-      R.talk('lockers', -w / 2 + 1.2, 0.1, '使用自助寄存柜', '把背包塞进 07 号柜，柜门“咔哒”一声锁好了。');
+      R.talk('lockers', -w / 2 + 1.3, zb + 4.6, '使用自助寄存柜', '把背包塞进 07 号柜，柜门“咔哒”一声锁好了。');
     },
     // ---------- 母婴室 · 儿童休息区 ----------
     nursery: function (R, fy) {
@@ -1615,36 +1752,92 @@
       R.talk('sew', 3.9, 2.2, '看看缝纫机', '老式缝纫机擦得锃亮，脚一踩踏板就“哒哒哒”地转起来。');
     },
     // ---------- 顾客休息区（2F E1） ----------
-    lounge: function (R, fy) {
-      var w = R.w, d = R.d, zb = R.zb;
-      R.dB.box(w - 0.6, 0.02, d - 0.6, 0, fy + 0.012, 0, 0xe8e0d2);
-      R.dB.box(5.0, 0.02, 4.0, 0, fy + 0.024, -1.2, 0xd9c9b2);
-      R.sign('顾客休息区 · LOUNGE', 0, 3.08, zb + 0.25, 0, 5.4, 0.7, { bg: '#245a75', fg: '#e8f8ff', size: 52 });
-      // 沙发围合
-      R.sofa(-2.8, -1.6, 2.4, 1, 0x6fa8c8); R.sofa(-2.8, -0.2, 2.4, -1, 0x6fa8c8);
-      R.sofa(2.8, -1.6, 2.4, 1, 0x7fb8d8); R.sofa(2.8, -0.2, 2.4, -1, 0x7fb8d8);
-      R.box(0, -0.9, 1.4, 0.42, 1.0, 0xd9c4a2, 'mall_table'); R.dB.box(1.46, 0.06, 1.06, 0, fy + 0.45, -0.9, 0xfaf5ec);
-      R.dB.box(0.32, 0.05, 0.24, -0.3, fy + 0.5, -0.9, 0xe2574c); R.dB.box(0.3, 0.04, 0.22, 0.32, fy + 0.5, -0.8, 0x4aa3df);
-      R.plant(-2.8, 1.4, 1.2); R.plant(2.8, 1.4, 1.2);
-      // 自动售货机 ×2 + 饮水台
-      for (var vm = 0; vm < 2; vm++) {
-        var vx = -5.8 + vm * 1.3, vz = -4.4;
-        R.dB.box(1.05, 2.0, 0.8, vx, fy + 1.0, vz, vm ? 0xd8574c : 0x3f8ac0);
-        R.dGlass.box(0.7, 1.1, 0.05, vx, fy + 1.22, vz + 0.42, 0xdff3fb);
-        R.dB.box(0.9, 0.3, 0.06, vx, fy + 0.36, vz + 0.42, 0x2a2f36);
-        for (var r = 0; r < 3; r++) for (var c2 = 0; c2 < 4; c2++) bgCan(R.dB, vx - 0.24 + c2 * 0.16, fy + 0.62 + r * 0.32, vz + 0.38, PAL_DRINK[(r + c2 + vm) % PAL_DRINK.length], 0.8);
-        R.bar(vx, vz, 1.06, 0.82, 2.0, 'mall_prop');
+lounge: function (R, fy) {
+      var w = R.w, d = R.d, zb = R.zb, zf = R.zf;
+      var B = R.dB, G = R.dG, GL = R.dGlass;
+      // 地面：暖木地板 + 地毯
+      B.box(w - 0.6, 0.02, d - 0.6, 0, fy + 0.012, 0, 0xc9a878);
+      for (var px = -7; px <= 7; px++) B.box(0.025, 0.012, d - 0.7, px * 1.2, fy + 0.024, 0, 0xb08f62);
+      B.box(8.6, 0.03, 5.0, 0, fy + 0.03, 1.0, 0x3f6f8a); B.box(8.0, 0.03, 4.4, 0, fy + 0.045, 1.0, 0xdfe9ec);
+      // 背景墙 + 招牌
+      B.box(11.6, 3.6, 0.16, -1.2, fy + 1.9, zb + 0.24, 0x2f6a5a);
+      R.sign('顾客休息区 · 书咖角 LOUNGE', -1.2, 3.05, zb + 0.35, 0, 7.4, 0.78, { bg: '#22424e', fg: '#e8f8ff', size: 56 });
+      R.sign('共享书架 · 随手取阅 · 请放回原处', -1.2, 2.38, zb + 0.35, 0, 5.6, 0.4, { bg: '#35607a', fg: '#e8f8ff', size: 36 });
+      // 后墙大书架（整面彩色书脊 + 立式隔板 + 梯子）
+      for (var sh = 0; sh < 5; sh++) {
+        var shx = -6.2 + sh * 2.35;
+        B.box(2.3, 2.3, 0.34, shx, fy + 1.16, zb + 0.62, 0x8a5a36);
+        for (var rw = 0; rw < 5; rw++) {
+          B.box(2.24, 0.05, 0.42, shx, fy + 0.14 + rw * 0.48, zb + 0.66, 0x6b4226);
+          var nb = 9;
+          for (var bk = 0; bk < nb; bk++) {
+            var bh = 0.26 + ((bk * 7 + rw * 3 + sh) % 5) * 0.03;
+            B.box(0.2, bh, 0.26, shx - 1.0 + bk * 0.25, fy + 0.19 + rw * 0.48 + bh / 2, zb + 0.68, PAL_BOOK[(bk + rw * 2 + sh) % PAL_BOOK.length]);
+          }
+        }
+        R.bar(shx, zb + 0.65, 2.34, 0.42, 2.35, 'mall_shelf');
+        // 顶部小绿植 / 摆件
+        if (sh % 2 === 0) { B.cyl(0.1, 0.08, 0.14, shx + 0.6, fy + 2.4, zb + 0.62, 0xe8e0d0, 8); B.sph(0.15, shx + 0.6, fy + 2.58, zb + 0.62, 0x5a9a52, 1); }
+        else { B.box(0.3, 0.22, 0.2, shx - 0.5, fy + 2.44, zb + 0.62, 0xd9b56a); }
       }
-      R.dB.box(0.45, 1.05, 0.45, 5.9, fy + 0.52, -4.4, 0xeef2f4); R.dB.cyl(0.16, 0.16, 0.42, 5.9, fy + 1.28, -4.4, 0x8fd4f0, 10); R.bar(5.9, -4.4, 0.5, 0.5, 1.05, 'mall_prop');
-      // 充电吧台（右墙）
-      R.counterZ(0.4, 4.8, w / 2 - 0.75, 1.02, 0xe9dcc6, 0xfaf5ea, 0.56);
-      for (var ch = 0; ch < 5; ch++) { R.dB.box(0.2, 0.02, 0.14, w / 2 - 0.75, fy + 1.03, 0.9 + ch * 0.8, 0x2a2f36); R.dG.box(0.05, 0.01, 0.05, w / 2 - 0.75, fy + 1.045, 0.9 + ch * 0.8, 0x5fe6ff); }
-      R.sign('免费充电 · 自习休息', w / 2 - 0.6, 2.2, 2.6, -Math.PI / 2, 2.6, 0.48, { bg: '#245a75', fg: '#e8f8ff', size: 40 });
-      for (var st = 0; st < 4; st++) { R.dB.cyl(0.19, 0.16, 0.46, w / 2 - 1.65, fy + 0.23, 1.2 + st * 0.85, 0x6fa8c8, 10); R.bar(w / 2 - 1.65, 1.2 + st * 0.85, 0.4, 0.4, 0.46, 'mall_chair'); }
-      // 书架杂志架
-      R.dB.box(2.2, 1.5, 0.4, 4.6, fy + 0.78, zb + 0.6, 0xc9a878); R.bar(4.6, zb + 0.6, 2.2, 0.44, 1.5, 'mall_shelf');
-      for (var mg = 0; mg < 6; mg++) R.dB.box(0.3, 0.4, 0.04, 3.75 + mg * 0.34, fy + 1.12, zb + 0.82, PAL_BOOK[mg % PAL_BOOK.length]);
-      R.talk('rest', 0, 1.2, '在沙发上坐一会儿', '沙发软软的，歇了两分钟，脚不酸了。');
+      // 书架旁滑梯梯子
+      B.box(0.06, 2.5, 0.06, 7.2, fy + 1.25, zb + 0.8, 0x8a5a36); B.box(0.06, 2.5, 0.06, 7.9, fy + 1.25, zb + 0.8, 0x8a5a36);
+      for (var ld = 0; ld < 6; ld++) B.box(0.7, 0.05, 0.06, 7.55, fy + 0.3 + ld * 0.38, zb + 0.8, 0x8a5a36);
+      // 右侧墙：充电吧台 + 高脚凳 + 插座指示灯
+      R.counterZ(-3.6, 1.6, w / 2 - 0.75, 1.04, 0x6b4a2e, 0xe8d4b0, 0.56);
+      for (var cs = 0; cs < 4; cs++) {
+        var cz2 = -3.0 + cs * 1.2;
+        B.cyl(0.2, 0.17, 0.06, w / 2 - 1.45, fy + 0.66, cz2, 0xc85a3a, 10); B.cyl(0.04, 0.04, 0.64, w / 2 - 1.45, fy + 0.34, cz2, 0x8a949c, 6); B.cyl(0.18, 0.18, 0.04, w / 2 - 1.45, fy + 0.02, cz2, 0x8a949c, 10);
+        B.box(0.06, 0.08, 0.12, w / 2 - 0.5, fy + 0.62, cz2, 0xdfe6ea); G.box(0.02, 0.03, 0.05, w / 2 - 0.46, fy + 0.64, cz2, 0x5fe6ff);
+        B.box(0.18, 0.02, 0.26, w / 2 - 1.1, fy + 1.05, cz2, 0x2a3038);
+      }
+      B.box(0.06, 1.3, 8.0, w / 2 - 0.3, fy + 1.7, -1.0, 0x2f4a44);
+      R.sign('充电吧台 · 无线充 / USB / 插座', w / 2 - 0.42, 2.3, -1.0, -Math.PI / 2, 3.6, 0.42, { bg: '#22424e', fg: '#e8f8ff', size: 38 });
+      // 左墙：绿植墙（三层花槽 + 垂蔓）
+      for (var pw = 0; pw < 3; pw++) {
+        B.box(0.34, 0.16, 8.4, -w / 2 + 0.42, fy + 0.9 + pw * 0.86, -1.2, 0x6b4a2e);
+        for (var pl = 0; pl < 9; pl++) {
+          var pz = -5.0 + pl * 0.94;
+          B.sph(0.26, -w / 2 + 0.46, fy + 1.12 + pw * 0.86, pz, [0x4f9a52, 0x5eb05a, 0x3f8a48, 0x74b85c][(pl + pw) % 4], 0.9);
+          B.sph(0.16, -w / 2 + 0.58, fy + 0.98 + pw * 0.86, pz + 0.3, 0x62b062, 1); B.sph(0.13, -w / 2 + 0.6, fy + 0.82 + pw * 0.86, pz - 0.28, 0x3f8a48, 1.15);
+        }
+      }
+      B.box(0.06, 3.0, 8.8, -w / 2 + 0.24, fy + 1.9, -1.2, 0x2f4a44);
+      R.sign('绿植墙 · 拍照打卡点', -w / 2 + 0.36, 2.9, -1.2, Math.PI / 2, 3.0, 0.4, { bg: '#22424e', fg: '#dfffe6', size: 36 });
+      // 沙发组 A（左中）+ 圆茶几 + 书
+      R.sofa(-4.8, 1.4, 2.6, 1, 0x4f8a9c); R.sofa(-4.8, 3.6, 2.6, -1, 0x4f8a9c);
+      R.table(-4.8, 2.5, 1.2, 0.9, 0.42, 0xe9dcc6, 0x6b4a2e);
+      B.box(0.3, 0.04, 0.22, -5.05, fy + 0.44, 2.4, 0xc85a4a); B.box(0.26, 0.03, 0.2, -4.45, fy + 0.435, 2.6, 0x3d6a8a);
+      B.cyl(0.07, 0.05, 0.1, -4.75, fy + 0.47, 2.72, 0xffffff, 8); B.cyl(0.06, 0.06, 0.015, -4.75, fy + 0.52, 2.72, 0x8a5a34, 8);
+      // 沙发组 B（右前，避开门口）：单椅 + 茶几
+      R.sofa(4.4, 5.2, 1.5, 1, 0xc8855a); R.sofa(2.6, 5.2, 1.5, 1, 0xc8855a);
+      R.table(3.5, 6.3, 0.9, 0.6, 0.42, 0xe9dcc6, 0x6b4a2e);
+      B.cyl(0.07, 0.05, 0.1, 3.4, fy + 0.47, 6.3, 0xf2f2ee, 8);
+      // 自助咖啡机 + 饮品柜（右后）
+      R.counterX(3.4, 6.4, zb + 1.4, 1.0, 0x2f5f6a, 0xf2e8d6, 0.62);
+      B.box(0.62, 0.86, 0.5, 4.1, fy + 1.44, zb + 1.4, 0x2a3038); B.box(0.5, 0.3, 0.06, 4.1, fy + 1.66, zb + 1.66, 0x1c222a); G.box(0.36, 0.18, 0.02, 4.1, fy + 1.66, zb + 1.7, 0x7fe4ff);
+      B.box(0.3, 0.2, 0.24, 4.1, fy + 1.06, zb + 1.62, 0x3a4048); B.cyl(0.05, 0.04, 0.14, 4.1, fy + 1.12, zb + 1.7, 0xffffff, 8);
+      for (var cu = 0; cu < 5; cu++) B.cyl(0.05, 0.04, 0.1, 5.0, fy + 1.06 + cu * 0.02, zb + 1.42, [0xffffff, 0xf2e2c0, 0xd9c4a4][cu % 3], 8);
+      B.box(0.66, 0.06, 0.5, 5.6, fy + 1.08, zb + 1.4, 0x8a949c); bgBottle(B, 5.45, fy + 1.1, zb + 1.4, 0x8a5a34, 1); bgBottle(B, 5.65, fy + 1.1, zb + 1.4, 0x4aa3df, 1); bgBottle(B, 5.85, fy + 1.1, zb + 1.4, 0x66bb6a, 1);
+      R.sign('自助咖啡 · 茶饮 · 免费热水', 4.9, 2.5, zb + 1.05, 0, 3.6, 0.42, { bg: '#22424e', fg: '#ffe9c8', size: 38 });
+      // 自动售货机 ×2（左前）
+      for (var vm = 0; vm < 2; vm++) {
+        var vx = -w / 2 + 1.1 + vm * 1.1, vz = 4.8;
+        B.box(1.0, 1.95, 0.72, vx, fy + 0.98, vz, vm ? 0xd85a4a : 0x3f8ac0);
+        GL.box(0.8, 1.05, 0.05, vx, fy + 1.28, vz + 0.37, 0xdff3fb);
+        for (var vr = 0; vr < 3; vr++) for (var vc = 0; vc < 4; vc++) { var col = PAL_DRINK[(vr * 3 + vc + vm) % PAL_DRINK.length]; bgCan(B, vx - 0.28 + vc * 0.19, fy + 0.86 + vr * 0.32, vz + 0.33, col, 0.92); }
+        B.box(0.36, 0.14, 0.05, vx + 0.2, fy + 0.62, vz + 0.38, 0x1c222a); G.box(0.16, 0.05, 0.02, vx + 0.2, fy + 0.62, vz + 0.41, 0x8ff0ff);
+        B.box(0.5, 0.16, 0.06, vx, fy + 0.26, vz + 0.37, 0x2a3038); R.bar(vx, vz, 1.06, 0.78, 1.95, 'mall_prop');
+      }
+      R.sign('自动售货机 · 饮料 / 零食', -w / 2 + 1.65, 2.3, 4.4, 0, 2.6, 0.4, { bg: '#22424e', fg: '#e8f8ff', size: 36 });
+      // 报刊架 + 绿植
+      B.box(0.5, 1.2, 1.2, 0.6, fy + 0.6, 5.4, 0x8a5a36);
+      for (var mg = 0; mg < 4; mg++) B.box(0.04, 0.38, 0.24, 0.87, fy + 1.0 - (mg % 2) * 0.34, 5.0 + (mg >> 1) * 0.42, PAL_BOOK[(mg + 2) % PAL_BOOK.length]);
+      R.bar(0.6, 5.4, 0.56, 1.26, 1.2, 'mall_prop');
+      R.plant(-7.3, zb + 1.6, 1.4); R.plant(7.6, 6.8, 1.3); R.plant(-2.6, 6.6, 1.2);
+      R.talk('rest', -4.8, 3.3, '在沙发上坐一会儿', '沙发软软的，歇了两分钟，脚不酸了。');
+      R.talk('coffee', 4.9, zb + 2.4, '接一杯自助咖啡', '咖啡机“嗡”地磨起豆子，一杯热美式落进纸杯，香气一下子散开。');
+      R.talk('books', -1.2, zb + 1.7, '翻一翻共享书架', '《方岛植物图鉴》《云端气象手记》《小方趣生活》……每一本都被翻得起了毛边。');
     },
     // ---------- 老王面馆 ----------
     noodle: function (R, fy) {
@@ -1789,38 +1982,50 @@
       R.shop('mall_tea', 1.3, 0.9, '点一杯鲜果茶', '欢迎光临鲜果茶饮！葡萄、橙子都是现切现榨的～', '茶饮师');
     },
     // ---------- 美食广场用餐大厅（大） ----------
-    foodcourt: function (R, fy, r) {
-      var w = R.w, d = R.d, zb = R.zb;
-      R.dB.box(w - 0.6, 0.02, d - 0.6, 0, fy + 0.012, 0, 0xe6dcc8);
-      for (var ix = -4; ix <= 4; ix++) R.dB.box(0.03, 0.012, d - 0.7, ix * 1.5, fy + 0.024, 0, 0xd2c4aa);
-      for (var iz = -3; iz <= 3; iz++) R.dB.box(w - 0.7, 0.012, 0.03, 0, fy + 0.024, iz * 1.6, 0xd2c4aa);
-      var isB = r.id === 'e2';
-      R.sign(isB ? '美食广场 · 用餐大厅 B' : '美食广场 · 用餐大厅 A', 0, 3.1, zb + 0.25, 0, 6.2, 0.78, { bg: '#7a461f', fg: '#fff2dd', size: 54 });
-      R.sign('请先点餐取号 · 用餐后请将餐盘送至回收处', 0, 2.42, zb + 0.25, 0, 5.4, 0.4, { bg: '#9a5a2a', fg: '#fff2dd', size: 34 });
-      // 餐桌阵列（中央留 x ±1.5 通道）
+foodcourt: function (R, fy, r) {
+      var w = R.w, d = R.d, zb = R.zb, zf = R.zf;
+      var B = R.dB, G = R.dG;
+      B.box(w - 0.6, 0.02, d - 0.6, 0, fy + 0.012, 0, 0xe6dcc8);
+      for (var ix = -5; ix <= 5; ix++) B.box(0.03, 0.012, d - 0.7, ix * 1.6, fy + 0.024, 0, 0xd2c4aa);
+      for (var iz = -4; iz <= 4; iz++) B.box(w - 0.7, 0.012, 0.03, 0, fy + 0.024, iz * 1.6, 0xd2c4aa);
+      R.sign('美食广场 · 用餐大厅', 0, 3.1, zb + 0.25, 0, 6.2, 0.78, { bg: '#7a461f', fg: '#fff2dd', size: 54 });
+      R.sign('请先点餐取号 · 用餐后请将餐盘送至回收处', 0, 2.42, zb + 0.25, 0, 5.6, 0.4, { bg: '#9a5a2a', fg: '#fff2dd', size: 34 });
+      // 餐桌阵列（中央留 x ±1.4 通道，右侧留门口通道）
       var TCOL = [0xf2e6d0, 0xe6d2b0, 0xf7e8d8, 0xdfd0b8];
       for (var side = -1; side <= 1; side += 2) {
-        for (var rx2 = 0; rx2 < 2; rx2++) for (var rz2 = 0; rz2 < 4; rz2++) {
-          var tx2 = side * (2.6 + rx2 * 2.7), tz2 = zb + 2.6 + rz2 * 2.6;
-          if (rz2 === 3 && rx2 === 1) continue; // 留出边角给服务台
-          R.table(tx2, tz2, 1.1, 0.8, 0.74, TCOL[(rx2 + rz2 + (isB ? 2 : 0)) % TCOL.length], 0x7d838a, true);
-          R.dB.cyl(0.16, 0.13, 0.04, tx2 - 0.2, fy + 0.78, tz2, 0xffffff, 10); R.dB.cyl(0.14, 0.12, 0.05, tx2 + 0.22, fy + 0.79, tz2 + 0.05, 0xffe08a, 10);
+        for (var rx2 = 0; rx2 < 3; rx2++) for (var rz2 = 0; rz2 < 4; rz2++) {
+          var tx2 = side * (2.4 + rx2 * 2.45), tz2 = zb + 2.7 + rz2 * 2.55;
+          if (rz2 === 3 && rx2 === 2) continue;
+          if (rz2 === 0 && rx2 === 2) continue;
+          if (rz2 === 3 && side === -1) continue; // 大厅门在左前（本房朝西，门在 local x=-5.9），留出门口通道
+          if (rz2 === 2 && side === -1 && rx2 === 2) continue;
+          R.table(tx2, tz2, 1.1, 0.8, 0.74, TCOL[(rx2 + rz2 + (tz2 > 0 ? 2 : 0)) % TCOL.length], 0x7d838a, true);
+          B.cyl(0.16, 0.13, 0.04, tx2 - 0.2, fy + 0.78, tz2, 0xffffff, 10); B.cyl(0.14, 0.12, 0.05, tx2 + 0.22, fy + 0.79, tz2 + 0.05, 0xffe08a, 10);
+          if ((rx2 + rz2) % 2 === 0) { B.box(0.26, 0.04, 0.2, tx2 + 0.1, fy + 0.8, tz2 - 0.14, 0xd85a4a); B.cyl(0.035, 0.035, 0.12, tx2 - 0.05, fy + 0.84, tz2 + 0.16, 0x8a5a34, 6); }
         }
       }
       // 调料/纸巾/饮水台（右后）
-      R.counterX(3.4, 6.2, zb + 1.1, 0.95, 0x9a7850, 0xf2e6d0, 0.6);
-      for (var ds = 0; ds < 4; ds++) { R.dB.cyl(0.08, 0.07, 0.18, 3.9 + ds * 0.56, fy + 1.04, zb + 1.1, [0xd85a4a, 0x4a7a3a, 0x8a5a2a, 0xf2ead8][ds], 8); }
-      R.sign('调料 · 纸巾 · 饮用水 自取', 4.8, 2.0, zb + 0.25, 0, 2.6, 0.42, { bg: '#7a461f', fg: '#fff2dd', size: 36 });
-      R.dB.box(0.45, 1.05, 0.45, 5.9, fy + 0.52, -3.2, 0xeef2f4); R.dB.cyl(0.16, 0.16, 0.42, 5.9, fy + 1.28, -3.2, 0x8fd4f0, 10); R.bar(5.9, -3.2, 0.5, 0.5, 1.05, 'mall_prop');
-      // 餐盘回收车（左后）
+      R.counterX(3.4, 6.6, zb + 1.2, 0.95, 0x9a7850, 0xf2e6d0, 0.62);
+      for (var ds = 0; ds < 4; ds++) B.cyl(0.08, 0.07, 0.18, 3.9 + ds * 0.56, fy + 1.04, zb + 1.2, [0xd85a4a, 0x4a7a3a, 0x8a5a2a, 0xf2ead8][ds], 8);
+      for (var tb = 0; tb < 3; tb++) B.box(0.3, 0.12, 0.22, 6.0, fy + 1.01, zb + 1.2 - 0.26 + (tb % 2) * 0.1, [0xf2f2ee, 0xffe08a, 0xe8f0f4][tb]);
+      R.sign('调料 · 纸巾 · 饮用水 自取', 5.0, 2.0, zb + 0.25, 0, 2.8, 0.42, { bg: '#7a461f', fg: '#fff2dd', size: 36 });
+      B.box(0.45, 1.05, 0.45, 6.5, fy + 0.52, -3.4, 0xeef2f4); B.cyl(0.16, 0.16, 0.42, 6.5, fy + 1.28, -3.4, 0x8fd4f0, 10); R.bar(6.5, -3.4, 0.5, 0.5, 1.05, 'mall_prop');
+      // 餐盘回收车（左后）+ 洗手池
       for (var cr = 0; cr < 2; cr++) {
-        var cx2 = -5.8 + cr * 1.3;
-        R.dB.box(1.0, 0.82, 0.72, cx2, fy + 0.46, zb + 1.4, 0x9aa6ae); R.bar(cx2, zb + 1.4, 1.0, 0.74, 0.9, 'mall_prop');
-        for (var tp = 0; tp < 4; tp++) R.dB.box(0.36, 0.03, 0.28, cx2 - 0.08, fy + 0.92 + tp * 0.035, zb + 1.4, 0xf2f2ee);
+        var cx2 = -6.4 + cr * 1.3;
+        B.box(1.0, 0.82, 0.72, cx2, fy + 0.46, zb + 1.5, 0x9aa6ae); R.bar(cx2, zb + 1.5, 1.0, 0.74, 0.9, 'mall_prop');
+        for (var tp = 0; tp < 4; tp++) B.box(0.36, 0.03, 0.28, cx2 - 0.08, fy + 0.92 + tp * 0.035, zb + 1.5, 0xf2f2ee);
+        for (var wl2 = 0; wl2 < 4; wl2++) B.cyl(0.06, 0.06, 0.05, cx2 + (wl2 % 2 ? 0.36 : -0.36), fy + 0.07, zb + 1.5 + (wl2 < 2 ? 0.24 : -0.24), 0x3a4048, 8);
       }
-      R.sign('餐盘回收处', -5.15, 1.7, zb + 0.25, 0, 2.4, 0.42, { bg: '#2f4a3a', fg: '#e8ffe8', size: 38 });
-      R.plant(-6.4, 5.0, 1.3); R.plant(6.4, 5.0, 1.2); R.plant(-6.5, -5.0, 1.1);
-      R.talk('tray', -5.15, zb + 2.5, '把餐盘放上回收车', '把空餐盘轻轻放上回收车，阿姨朝你点了点头。');
+      R.sign('餐盘回收处', -5.75, 1.7, zb + 0.25, 0, 2.6, 0.42, { bg: '#2f4a3a', fg: '#e8ffe8', size: 38 });
+      // 绿植 + 纸灯笼吊饰
+      R.plant(-7.6, zb + 1.2, 1.3); R.plant(7.8, zb + 1.2, 1.3); R.plant(-7.8, 6.6, 1.2); R.plant(7.8, 6.6, 1.2);
+      for (var ln2 = 0; ln2 < 6; ln2++) {
+        var lx2 = -6.0 + ln2 * 2.4, lz2 = -1.2 + (ln2 % 2) * 2.2;
+        B.cyl(0.015, 0.015, 0.9, lx2, fy + 3.78, lz2, 0x8a5a34, 5);
+        G.sph(0.24, lx2, fy + 3.2, lz2, [0xff8a5a, 0xffd66b, 0xff6a6a, 0xffb06a][ln2 % 4], 1.15);
+      }
+      R.talk('tray', -5.75, zb + 2.6, '把餐盘放上回收车', '把空餐盘轻轻放上回收车，阿姨朝你点了点头。');
     },
     // ---------- 后厨 · 员工通道（大） ----------
     kitchen: function (R, fy, r) {
@@ -1855,12 +2060,12 @@
       R.plant(-6.4, 5.0, 1.3); R.plant(6.3, -4.9, 1.2);
       R.shop('mall_food_light', 1.8, 4.2, '点一份轻食沙拉', '欢迎光临轻食吧！沙拉现拌，橙汁现榨，清爽没负担。', '轻食店员');
     },
-    // ---------- 丰年惠市 · 生鲜果蔬区（大 W1 4F） ----------
+    // ---------- 河马先生 · 生鲜果蔬区（大 W1 4F） ----------
     superfresh: function (R, fy) {
       var w = R.w, d = R.d, zb = R.zb;
       R.dB.box(w - 0.6, 0.02, d - 0.6, 0, fy + 0.012, 0, 0xdde6dd);
       for (var ix = -3; ix <= 3; ix++) R.dB.box(0.03, 0.012, d - 0.7, ix * 2.0, fy + 0.024, 0, 0xc6d4c6);
-      R.sign('丰年惠市 · 生鲜果蔬 FRESH MARKET', 0, 3.08, zb + 0.25, 0, 7.2, 0.8, { bg: '#245730', fg: '#eaffe6', size: 50 });
+      R.sign('河马先生 · 生鲜果蔬 FRESH MARKET', 0, 3.08, zb + 0.25, 0, 7.2, 0.8, { bg: '#245730', fg: '#eaffe6', size: 50 });
       // 后墙冷柜（奶品/果汁）玻璃门 + 层架
       R.dB.box(9.0, 2.3, 0.5, 0, fy + 1.18, zb + 0.55, 0xe8eef0);
       R.bar(0, zb + 0.55, 9.0, 0.54, 2.3, 'mall_shelf');
@@ -1908,14 +2113,14 @@
         R.dB.box(0.04, 0.5, 0.04, scx, fy + 0.92, scz - 0.36, 0xb9c6ce);
       }
       R.bar(-5.4, 4.6, 2.0, 0.9, 0.95, 'mall_prop');
-      R.shop('mall_supermarket', 0.0, 2.9, '选购生鲜果蔬 · 去收银台结账', '欢迎光临丰年惠市生鲜区！果蔬都是今早刚上架的，可以挑好到前面收银台结账。', '生鲜区店员');
+      R.shop('mall_samclub', 0.0, 2.9, '选购生鲜果蔬 · 去收银台结账', '欢迎光临河马先生生鲜区！果蔬都是今早刚上架的，可以挑好到前面收银台结账。', '生鲜区店员');
     },
-    // ---------- 丰年惠市 · 零食百货区（大 W2 4F） ----------
+    // ---------- 河马先生 · 零食百货区（大 W2 4F） ----------
     supergoods: function (R, fy) {
       var w = R.w, d = R.d, zb = R.zb;
       R.dB.box(w - 0.6, 0.02, d - 0.6, 0, fy + 0.012, 0, 0xe4e6dd);
       for (var ix = -3; ix <= 3; ix++) R.dB.box(0.03, 0.012, d - 0.7, ix * 2.0, fy + 0.024, 0, 0xcdd2c6);
-      R.sign('丰年惠市 · 零食百货 SUPERMARKET', 0, 3.08, zb + 0.25, 0, 7.2, 0.8, { bg: '#245730', fg: '#eaffe6', size: 50 });
+      R.sign('河马先生 · 零食百货 SUPERMARKET', 0, 3.08, zb + 0.25, 0, 7.2, 0.8, { bg: '#245730', fg: '#eaffe6', size: 50 });
       R.sign('零食 · 饮料 · 日用 · 粮油 · 猫粮猫砂', 0, 2.42, zb + 0.25, 0, 5.0, 0.42, { bg: '#2f6b3a', fg: '#eaffe6', size: 36 });
       // 中央双面货架组 ×4 列（中央通道 x ±1.5，列间通道 1.2）
       var colsPos = [-5.2, -2.9, 2.9, 5.2];
@@ -1968,7 +2173,7 @@
         R.dB.box(0.04, 0.5, 0.04, scx, fy + 0.92, scz - 0.36, 0xb9c6ce);
       }
       R.bar(-5.4, 4.8, 2.0, 0.9, 0.95, 'mall_prop');
-      R.shop('mall_supermarket', 2.4, 3.4, '逛超市 · 去收银台结账', '欢迎光临丰年惠市！零食饮料日用品都在架上，挑完到前面收银台结账。', '收银员小禾');
+      R.shop('mall_samclub', 2.4, 3.4, '逛超市 · 去收银台结账', '欢迎光临河马先生！零食饮料日用品都在架上，挑完到前面收银台结账。', '收银员小禾');
     },
     // ---------- 宠物生活馆 ----------
     pet: function (R, fy) {
@@ -2126,97 +2331,252 @@
       R.shop('mall_gift', -1.0, 1.5, '挑钟表礼品和纪念品', '欢迎光临钟表礼品！挂钟、闹钟都能修也能买，小礼品包装免费。', '钟表匠');
     },
     // ---------- 星光电玩城 ----------
-    arcade: function (R, fy) {
-      var w = R.w, d = R.d, zb = R.zb;
-      R.dB.box(w - 0.5, 0.02, d - 0.5, 0, fy + 0.012, 0, 0x24203a);
-      for (var gx = -3; gx <= 3; gx++) R.dB.box(0.03, 0.012, d - 0.6, gx * 1.0, fy + 0.024, 0, 0x3a2f5e);
-      R.sign('星光电玩城 · STARRY ARCADE', 0, 3.08, zb + 0.25, 0, 4.0, 0.58, { bg: '#2c1f55', fg: '#ffd66b', size: 46 });
-      R.dG.box(3.4, 0.08, 0.05, 0, fy + 2.72, zb + 0.28, 0x59e6ff);
-      R.dG.box(3.4, 0.08, 0.05, 0, fy + 2.3, zb + 0.28, 0xff7ad6);
-      // 机台：左右两侧各一排（面向中间走道）
-      var CAB = [0x3a2a6a, 0x6a2a5a, 0x1f4a7a, 0x2a6a5a], SC = [0xff5e9a, 0x5fe6ff, 0xffd45e, 0x8aff7a, 0xc08aff];
-      // 街机屏幕：三种风格的像素画面（星空 / 砖块 / 像素小人 / 分数 / 血条），比一块纯色板有内容得多
-      var scrTex = [];
-      for (var sv = 0; sv < 3; sv++) {
-        var cvv = document.createElement('canvas'); cvv.width = 128; cvv.height = 152;
-        (function (ctx, idx) {
-          var rr = XF.util.rng(1300 + idx * 71);
-          var base = ['#0a0620', '#06161f', '#1a0618'][idx];
-          ctx.fillStyle = base; ctx.fillRect(0, 0, 128, 152);
-          for (var i = 0; i < 34; i++) { ctx.fillStyle = 'rgba(255,255,255,' + (0.18 + rr() * 0.55).toFixed(2) + ')'; ctx.fillRect((rr() * 128) | 0, (rr() * 96) | 0, 2, 2); }
-          // 分数 / 血条
-          ctx.fillStyle = '#5fe6ff'; ctx.fillRect(6, 6, 44, 5);
-          ctx.fillStyle = '#ff5e9a'; ctx.fillRect(6, 14, 26, 4);
-          ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px monospace'; ctx.fillText('1UP  ' + (1200 + idx * 730), 6, 32);
-          ctx.fillStyle = '#ffd45e'; ctx.fillText('HI  9999', 70, 32);
-          // 地砖 / 平台
-          ctx.fillStyle = ['#2f6a4a', '#5a3a7a', '#3a5a8a'][idx];
-          ctx.fillRect(0, 120, 128, 32);
-          ctx.fillStyle = ['#3f8a5a', '#7a4a9a', '#4a6aaa'][idx];
-          for (var bx2 = 0; bx2 < 128; bx2 += 16) ctx.fillRect(bx2 + 2, 114, 12, 6);
-          // 像素小人（8×8 方块拼）
-          var px = 26 + idx * 18, py = 88;
-          ctx.fillStyle = '#ffd9a0'; ctx.fillRect(px + 3, py, 8, 7);
-          ctx.fillStyle = '#5fe6ff'; ctx.fillRect(px, py + 8, 14, 10);
-          ctx.fillStyle = '#ffffff'; ctx.fillRect(px + 3, py + 10, 8, 4);
-          ctx.fillStyle = '#2a2a3a'; ctx.fillRect(px + 1, py + 19, 5, 8); ctx.fillRect(px + 8, py + 19, 5, 8);
-          // 敌人
-          var ex = 84 - idx * 12, ey = 92 + (idx % 2) * 10;
-          ctx.fillStyle = ['#ff5e9a', '#8aff7a', '#ffd45e'][idx]; ctx.fillRect(ex, ey, 12, 9);
-          ctx.fillStyle = '#0a0620'; ctx.fillRect(ex + 3, ey + 3, 2, 2); ctx.fillRect(ex + 8, ey + 3, 2, 2);
-          // 子弹 / 星星
-          ctx.fillStyle = '#ffffff'; ctx.fillRect(px + 16, py + 12, 10, 2);
-          // 扫描线
-          ctx.fillStyle = 'rgba(0,0,0,.22)';
-          for (var sl = 0; sl < 152; sl += 3) ctx.fillRect(0, sl, 128, 1);
-        })(cvv.getContext('2d'), sv);
-        var t2 = new THREE.CanvasTexture(cvv); t2.magFilter = THREE.NearestFilter; t2.minFilter = THREE.LinearFilter;
-        scrTex.push(t2);
-      }
-      for (var side = -1; side <= 1; side += 2) {
-        for (var c = 0; c < 3; c++) {
-          var cx2 = side * (w / 2 - 0.95), cz2 = zb + 1.2 + c * 1.05, ryS = side > 0 ? -Math.PI / 2 : Math.PI / 2;
-          R.dB.box(0.9, 2.0, 0.78, cx2, fy + 1.0, cz2, CAB[(c + (side > 0 ? 1 : 0)) % 4]);
-          R.dB.box(0.94, 0.24, 0.82, cx2, fy + 2.02, cz2, 0x15122a);
-          R.dG.box(0.06, 0.62, 0.58, cx2 + side * 0.43, fy + 1.45, cz2, SC[(c + (side > 0 ? 2 : 0)) % SC.length]);
-          // 屏幕真画面（贴在彩色屏外面 1cm，避免共面闪烁）
-          var scr = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.6), new THREE.MeshBasicMaterial({ map: scrTex[(c + (side > 0 ? 1 : 0)) % 3], toneMapped: false }));
-          scr.position.set(cx2 + side * 0.465, fy + 1.45, cz2); scr.rotation.y = ryS; R.dgrp.add(scr);
-          R.dB.box(0.76, 0.12, 0.5, cx2 + side * 0.2, fy + 1.0, cz2, 0x15122a); // 操作台
-          // 摇杆：底座垫片 + 杆 + 球头 + 高光
-          R.dB.cyl(0.075, 0.075, 0.02, cx2 + side * 0.22, fy + 1.035, cz2 - 0.13, 0x0c0a16, 12);
-          R.dB.cyl(0.022, 0.026, 0.19, cx2 + side * 0.22, fy + 1.14, cz2 - 0.13, 0x1a1626, 8);
-          R.dB.sph(0.058, cx2 + side * 0.22, fy + 1.25, cz2 - 0.13, 0xff3f6a, 1);
-          R.dB.sph(0.024, cx2 + side * 0.245, fy + 1.28, cz2 - 0.155, 0xffb8c6, 1);
-          // 按钮：三种颜色 + 大 START
-          for (var bt = 0; bt < 3; bt++) {
-            R.dB.cyl(0.055, 0.055, 0.018, cx2 + side * 0.26, fy + 1.035, cz2 + 0.01 + bt * 0.12, 0x0c0a16, 12);
-            R.dB.cyl(0.042, 0.042, 0.045, cx2 + side * 0.26, fy + 1.06, cz2 + 0.01 + bt * 0.12, [0x5fe6ff, 0xffd45e, 0x8aff7a][bt], 10);
-          }
-          R.dB.cyl(0.05, 0.05, 0.03, cx2 + side * 0.16, fy + 1.06, cz2 + 0.2, 0xffe9a8, 10);
-          // 投币口 + 1UP 灯 + 顶部灯箱
-          R.dB.box(0.1, 0.16, 0.06, cx2 + side * 0.42, fy + 0.72, cz2 + 0.26, 0x2a2438);
-          R.dG.box(0.05, 0.02, 0.03, cx2 + side * 0.45, fy + 0.72, cz2 + 0.26, 0x5fe6ff);
-          R.dG.box(0.62, 0.14, 0.04, cx2 + side * 0.44, fy + 2.02, cz2, SC[(c + 3) % SC.length]);
-          R.dB.box(0.66, 0.03, 0.06, cx2 + side * 0.44, fy + 1.93, cz2, 0x2a2438);
-          R.bar(cx2, cz2, 0.92, 0.8, 2.0, 'mall_prop');
+arcade: function (R, fy) {
+      var w = R.w, d = R.d, zb = R.zb, zf = R.zf;
+      var B = R.dB, G = R.dG, GL = R.dGlass;
+      // 地面：深紫地毯 + 霓虹导引条 + 中庭星纹
+      B.box(w - 0.6, 0.02, d - 0.6, 0, fy + 0.012, 0, 0x241a3e);
+      B.box(2.6, 0.015, d - 1.0, 0, fy + 0.026, -0.2, 0x33245a);
+      for (var gz = -3; gz <= 3; gz++) B.box(2.2, 0.012, 0.06, 0, fy + 0.036, gz * 1.0, 0x4a3282);
+      G.box(0.06, 0.014, d - 1.2, -2.55, fy + 0.03, -0.2, 0x35e0ff); G.box(0.06, 0.014, d - 1.2, 2.25, fy + 0.03, -0.2, 0xff4fb0);
+      // 后墙：暗紫背景板 + 霓虹大字
+      B.box(w - 0.6, 3.74, 0.14, 0, fy + 1.96, zb + 0.2, 0x160f2c);
+      B.box(w - 0.6, 0.07, 0.18, 0, fy + 3.76, zb + 0.21, 0x35e0ff);
+      B.box(w - 0.6, 0.05, 0.18, 0, fy + 0.32, zb + 0.21, 0xff4fb0);
+      R.sign('星光电玩城 · STARLIGHT ARCADE', 0, 3.28, zb + 0.3, 0, 6.2, 0.72, { bg: '#1c1238', fg: '#7fe9ff', size: 52 });
+      R.sign('街机 · 跳舞机 · 赛车 · 投篮 · 打地鼠 · 兑币', 0, 2.7, zb + 0.3, 0, 5.2, 0.34, { bg: '#2a1c54', fg: '#ffd9f2', size: 34 });
+      // ---- 街机柜构建器（面向 ±x 的立式街机柜：机身+侧板彩绘+像素屏+操作台+投币门+顶灯箱）----
+      var PIX = [
+        ['001100', '011110', '110011', '111111', '101101', '100001'], // 外星小怪兽
+        ['010010', '111111', '101101', '111111', '010010', '100001'], // 幽灵
+        ['001000', '011100', '111110', '001000', '010100', '100010'], // 飞船
+        ['110011', '111111', '001100', '011110', '110011', '001100']  // 宝石
+      ];
+      function cabinet(x, z, f, idx, bodyCol, trimCol, label, bgc, fgc) {
+        // 底座 + 机身
+        B.box(0.54, 0.2, 0.78, x, fy + 0.1, z, 0x121218);
+        B.box(0.58, 1.5, 0.8, x, fy + 0.95, z, bodyCol);
+        // 两侧彩绘侧板 + 斜纹
+        for (var sd = -1; sd <= 1; sd += 2) {
+          B.box(0.52, 1.32, 0.03, x, fy + 1.0, z + sd * 0.41, trimCol);
+          B.box(0.4, 0.12, 0.02, x, fy + 1.52, z + sd * 0.43, 0x111118);
+          B.box(0.1, 0.14, 0.02, x, fy + 1.52, z + sd * 0.445, f > 0 ? 0x35e0ff : 0xff4fb0);
+          B.box(0.36, 0.2, 0.02, x - 0.02, fy + 0.62, z + sd * 0.43, f > 0 ? 0xff4fb0 : 0x35e0ff);
+          B.box(0.3, 0.05, 0.02, x, fy + 0.42, z + sd * 0.43, 0xffe066);
         }
+        // 屏幕（黑面板 + 发光屏 + 像素图案）
+        B.box(0.07, 0.56, 0.7, x + f * 0.275, fy + 1.36, z, 0x0c0c12);
+        G.box(0.02, 0.42, 0.56, x + f * 0.315, fy + 1.36, z, 0x0e2a4a);
+        var art = PIX[idx % PIX.length], ps = 0.082;
+        for (var r = 0; r < art.length; r++) for (var c2 = 0; c2 < art[r].length; c2++) {
+          if (art[r][c2] === '1') G.box(0.015, ps, ps, x + f * 0.332, fy + 1.36 + (2.5 - r) * ps, z + (c2 - 2.5) * ps, ((r + c2 + idx) % 3 === 0) ? 0xffe066 : (idx % 2 ? 0xff6ad0 : 0x6af0ff));
+        }
+        B.box(0.03, 0.1, 0.6, x + f * 0.33, fy + 1.08, z, 0x14141c);
+        // 操作台（斜台 + 摇杆 + 三颗按钮）
+        B.box(0.24, 0.07, 0.72, x + f * 0.4, fy + 1.0, z, 0x2a2a36);
+        B.box(0.05, 0.03, 0.6, x + f * 0.46, fy + 1.05, z, 0x3f3f52);
+        B.cyl(0.065, 0.075, 0.05, x + f * 0.42, fy + 1.08, z - 0.16, 0x14141c, 10);
+        B.cyl(0.022, 0.022, 0.14, x + f * 0.42, fy + 1.15, z - 0.16, 0xb9c6ce, 6);
+        B.sph(0.055, x + f * 0.42, fy + 1.24, z - 0.16, 0xff4a5a, 1);
+        for (var btn = 0; btn < 3; btn++) { B.cyl(0.052, 0.056, 0.05, x + f * 0.41, fy + 1.085, z + 0.02 + btn * 0.15, 0x1c1c26, 10); B.cyl(0.045, 0.045, 0.03, x + f * 0.41, fy + 1.11, z + 0.02 + btn * 0.15, [0xffe066, 0x6af0ff, 0x7cff7a][btn], 10); }
+        // 投币门（金属板 + 双投币口 + 退币钮）
+        B.box(0.03, 0.3, 0.32, x + f * 0.29, fy + 0.66, z, 0x9aa6ae);
+        B.box(0.02, 0.07, 0.05, x + f * 0.31, fy + 0.72, z - 0.08, 0x14141c); B.box(0.02, 0.07, 0.05, x + f * 0.31, fy + 0.72, z + 0.08, 0x14141c);
+        G.box(0.015, 0.025, 0.03, x + f * 0.325, fy + 0.74, z - 0.08, 0xff4a4a); G.box(0.015, 0.025, 0.03, x + f * 0.325, fy + 0.74, z + 0.08, 0xff4a4a);
+        B.box(0.025, 0.1, 0.2, x + f * 0.31, fy + 0.54, z, 0x2a3038);
+        // 顶部灯箱 + 灯带
+        B.box(0.6, 0.36, 0.84, x, fy + 1.92, z, 0x14141c);
+        G.box(0.02, 0.28, 0.72, x + f * 0.31, fy + 1.92, z, f > 0 ? 0xff4fb0 : 0x35e0ff);
+        R.sign(label, x + f * 0.325, 1.92, z, f > 0 ? Math.PI / 2 : -Math.PI / 2, 0.7, 0.24, { bg: bgc || '#1c1238', fg: fgc || '#ffe066', size: 34, tw: 256, th: 64 });
+        B.box(0.64, 0.05, 0.88, x, fy + 2.12, z, 0x0c0c12);
+        R.bar(x, z, 0.72, 0.86, 2.1, 'mall_prop');
       }
-      // 后墙：跳舞机 + 打地鼠 + 赛车机
-      R.dB.box(2.0, 2.2, 0.8, 0, fy + 1.1, zb + 0.65, 0x2a2a4a);
-      R.dG.box(1.5, 0.9, 0.06, 0, fy + 1.55, zb + 1.07, 0xff7ad6);
-      for (var ar = 0; ar < 4; ar++) R.dG.box(0.3, 0.06, 0.3, -0.6 + (ar % 2) * 1.2, fy + 0.4, zb + 1.2 + Math.floor(ar / 2) * 0.5, [0x5fe6ff, 0xffd45e, 0x8aff7a, 0xff5e9a][ar]);
-      R.bar(0, zb + 0.75, 2.0, 1.1, 2.2, 'mall_prop');
-      R.sign('跳舞机', 0, 2.3, zb + 1.09, 0, 1.2, 0.3, { bg: '#3a1f55', fg: '#ffe08a', size: 40 });
-      // 兑币/奖品台
-      R.counterX(1.5, 3.2, 1.35, 1.0, 0x5a3a8a, 0xf2e8ff, 0.56);
-      R.dG.box(0.26, 0.2, 0.02, 2.75, fy + 1.18, 1.4, 0xffd45e);
-      R.dB.box(0.34, 0.28, 0.06, 2.75, fy + 1.16, 1.35, 0x1f1a33);
-      // 奖品柜（奖品玩偶）
-      R.dB.box(1.6, 1.9, 0.42, 2.55, fy + 0.98, zb + 0.45, 0x3a2a5a); R.bar(2.55, zb + 0.45, 1.6, 0.46, 1.9, 'mall_shelf');
-      for (var pz = 0; pz < 2; pz++) for (var pi = 0; pi < 4; pi++) R.dB.sph(0.14, 1.95 + pi * 0.38, fy + 0.6 + pz * 0.6, zb + 0.5, [0xff8fb8, 0x8fd6ff, 0xffe08a, 0x9fe08a][(pi + pz) % 4], 1);
-      R.clerk({ color: 0x9a7ae0, hair: 'ponytail', hairColor: 0x2a1f44, acc: 'hairpin_yellow', accColor: 0xffd45e, name: '电玩城店员', scale: 1.04 }, 2.2, 1.9, Math.PI, '电玩城店员');
-      R.shop('mall_arcade', -1.6, 0.3, '换游戏币 · 买周边奖品', '欢迎来到星光电玩城！娃娃和周边奖品都能用方币兑换～', '电玩城店员');
+      // 左侧 4 台立式街机（面向 +x / 走道）
+      var LABELS = ['星际战机', '格斗之王', '像素忍者', '音速方块'];
+      var BODYS = [0x2a2a6a, 0x5a2a3a, 0x1f4a4a, 0x4a2a6a];
+      var TRIMS = [0x3f6ad8, 0xd85a8a, 0x35b0a0, 0x8a5ad8];
+      for (var ac = 0; ac < 4; ac++) cabinet(-w / 2 + 0.72, -2.76 + ac * 1.02, 1, ac, BODYS[ac], TRIMS[ac], LABELS[ac], '#1c1238', ['#7fe9ff', '#ff9ad9', '#8affc8', '#ffe066'][ac]);
+      // 右侧 2 台立式街机（面向 -x）
+      cabinet(w / 2 - 0.72, 1.2, -1, 1, 0x3a2a5a, 0xd85a8a, '音游达人', '#2a1c54', '#ff9ad9');
+      cabinet(w / 2 - 0.72, 2.22, -1, 0, 0x2a3a5a, 0x3f6ad8, '太空射手', '#1c1238', '#7fe9ff');
+      // ---- 右侧：赛车机（坐舱 + 方向盘 + 仪表屏 + 踏板 + 框架）----
+      (function () {
+        var rx = w / 2 - 0.95, rz = -2.3;
+        B.box(1.1, 0.12, 1.7, rx, fy + 0.06, rz, 0x181820);
+        G.box(0.06, 0.01, 1.5, rx - 0.48, fy + 0.125, rz, 0x35e0ff);
+        // 屏幕 + 机头（面向 -x）
+        B.box(0.36, 0.9, 1.1, rx + 0.25, fy + 1.36, rz - 0.2, 0x24243a);
+        B.box(0.08, 0.62, 1.0, rx + 0.04, fy + 1.52, rz - 0.2, 0x0c0c12);
+        G.box(0.02, 0.5, 0.88, rx, fy + 1.52, rz - 0.2, 0x123a5a);
+        for (var rl = 0; rl < 5; rl++) G.box(0.015, 0.03, 0.7, rx - 0.012, fy + 1.33 + rl * 0.1, rz - 0.2, rl % 2 ? 0xffe066 : 0x6af0ff);
+        G.box(0.015, 0.2, 0.16, rx - 0.016, fy + 1.56, rz - 0.2 + Math.sin(1) * 0.1, 0xff5e8a);
+        B.box(0.66, 0.36, 0.36, rx, fy + 1.0, rz + 0.42, 0x2a2a3e);
+        B.box(0.5, 0.06, 0.3, rx - 0.1, fy + 1.2, rz + 0.42, 0x14141c);
+        G.box(0.16, 0.02, 0.1, rx - 0.14, fy + 1.235, rz + 0.42, 0x6af0ff);
+        // 方向盘（倾斜）
+        B.cyl(0.17, 0.17, 0.05, rx - 0.34, fy + 0.98, rz, 0x181820, 16);
+        B.box(0.04, 0.05, 0.34, rx - 0.34, fy + 0.98, rz, 0x3a3a4e);
+        B.box(0.04, 0.3, 0.05, rx - 0.34, fy + 0.98, rz, 0x3a3a4e);
+        B.cyl(0.045, 0.045, 0.24, rx - 0.22, fy + 0.98, rz, 0x2a2a36, 8);
+        // 座椅（桶椅）
+        B.box(0.56, 0.14, 0.6, rx - 0.05, fy + 0.48, rz + 0.42, 0x23233a);
+        B.box(0.56, 0.7, 0.14, rx + 0.24, fy + 0.84, rz + 0.42, 0x23233a, 0.18, 0);
+        B.box(0.5, 0.1, 0.56, rx - 0.05, fy + 0.58, rz + 0.42, 0xd84a6a);
+        B.box(0.1, 0.58, 0.4, rx - 0.32, fy + 0.42, rz + 0.42, 0x23233a); B.box(0.1, 0.58, 0.4, rx + 0.22, fy + 0.42, rz + 0.42, 0x23233a);
+        // 踏板 + 防滚架
+        B.box(0.12, 0.04, 0.2, rx - 0.34, fy + 0.16, rz - 0.34, 0x9aa6ae, 0.4, 0); B.box(0.12, 0.04, 0.2, rx - 0.34, fy + 0.16, rz - 0.56, 0x9aa6ae, 0.4, 0);
+        B.box(0.06, 1.5, 0.06, rx - 0.42, fy + 1.3, rz - 0.86, 0x3a3a52); B.box(0.06, 1.5, 0.06, rx + 0.3, fy + 1.3, rz - 0.86, 0x3a3a52);
+        B.box(0.78, 0.06, 0.06, rx - 0.06, fy + 2.06, rz - 0.86, 0x3a3a52);
+        B.box(0.7, 0.3, 0.06, rx - 0.06, fy + 2.28, rz - 0.86, 0xff3f6a);
+        R.sign('极速狂飙 RACING', rx - 0.06, 2.28, rz - 0.82, Math.PI, 0.62, 0.24, { bg: '#3a0f22', fg: '#ffe066', size: 34, tw: 256, th: 64 });
+        G.box(0.68, 0.04, 0.06, rx - 0.06, fy + 2.12, rz - 0.83, 0xff4fb0);
+        R.bar(rx, rz, 1.14, 1.74, 1.2, 'mall_prop');
+      })();
+      // ---- 右侧：投篮机（机台 + 斜坡 + 篮板 + 篮筐 + 篮球 + 计分屏）----
+      (function () {
+        var bx = w / 2 - 0.9, bz = -1.05;
+        B.box(1.05, 0.95, 0.9, bx, fy + 0.48, bz, 0x2a3a6a);
+        B.box(1.09, 0.06, 0.94, bx, fy + 0.98, bz, 0xdfe6ea);
+        // 回球斜坡（向 -x 下坡）
+        B.box(0.72, 0.05, 0.66, bx - 0.42, fy + 0.78, bz, 0x4a8ad8);
+        B.box(0.6, 0.04, 0.62, bx - 0.02, fy + 0.98, bz, 0x35e0ff, -0.35, 0);
+        for (var bb = 0; bb < 3; bb++) B.sph(0.115, bx - 0.42 + bb * 0.2, fy + 0.9 + (bb % 2) * 0.12, bz + (bb - 1) * 0.2, 0xf0802a, 1);
+        // 立柱 + 篮板
+        B.box(0.08, 2.5, 0.08, bx + 0.38, fy + 1.9, bz - 0.2, 0x3a3a52); B.box(0.08, 2.5, 0.08, bx + 0.38, fy + 1.9, bz + 0.2, 0x3a3a52);
+        B.box(0.08, 0.9, 1.0, bx + 0.3, fy + 2.5, bz, 0xf2f6f8);
+        B.box(0.03, 0.34, 0.5, bx + 0.27, fy + 2.42, bz, 0xe0482a);
+        B.box(0.03, 0.2, 0.36, bx + 0.265, fy + 2.42, bz, 0xf2f6f8);
+        // 篮筐 + 网（发光管圈 + 白色网绳）
+        B.cyl(0.26, 0.26, 0.05, bx + 0.1, fy + 2.22, bz, 0xff8a3a, 12);
+        for (var nt = 0; nt < 8; nt++) { var an = nt / 8 * Math.PI * 2; B.cyl(0.012, 0.012, 0.36, bx + 0.1 + Math.cos(an) * 0.22, fy + 2.04, bz + Math.sin(an) * 0.22, 0xf2f6f8, 4); }
+        // 计分屏 + 灯牌
+        B.box(0.1, 0.42, 0.86, bx + 0.3, fy + 3.08, bz, 0x14141c);
+        G.box(0.03, 0.32, 0.74, bx + 0.24, fy + 3.08, bz, 0x1a3a5a);
+        R.sign('投篮机 · SCORE 128', bx + 0.225, 3.08, bz, -Math.PI / 2, 0.72, 0.24, { bg: '#12305a', fg: '#ffe066', size: 34, tw: 256, th: 64 });
+        R.bar(bx, bz, 1.1, 0.95, 1.0, 'mall_prop');
+      })();
+      // ---- 右侧：打地鼠机（台面式：5 洞 + 冒头地鼠 + 两把锤子 + 计分灯）----
+      (function () {
+        var mx = w / 2 - 0.8, mz = 0.35;
+        B.box(0.72, 0.82, 0.92, mx, fy + 0.41, mz, 0x3f6ad8);
+        B.box(0.76, 0.07, 0.96, mx, fy + 0.86, mz, 0x7fc45a);
+        B.box(0.7, 0.3, 0.74, mx, fy + 1.02, mz - 0.04, 0x58a04a, -0.35, 0);
+        var holes = [[-0.15, -0.26], [0.15, -0.26], [-0.15, 0.0], [0.15, 0.0], [0, 0.24]];
+        for (var h = 0; h < 5; h++) {
+          var hx = mx + holes[h][0], hz2 = mz + holes[h][1];
+          B.cyl(0.1, 0.1, 0.03, hx, fy + 1.06 - holes[h][1] * 0.35, hz2, 0x1c2216, 10);
+          if (h % 2 === 0) { B.cyl(0.07, 0.08, 0.14, hx, fy + 1.14 - holes[h][1] * 0.35, hz2, 0x9a6a3a, 10); B.sph(0.07, hx, fy + 1.24 - holes[h][1] * 0.35, hz2, 0xa8763f, 1); B.sph(0.025, hx - 0.025, fy + 1.27 - holes[h][1] * 0.35, hz2 + 0.055, 0x141414, 1); B.sph(0.025, hx + 0.025, fy + 1.27 - holes[h][1] * 0.35, hz2 + 0.055, 0x141414, 1); }
+        }
+        B.cyl(0.018, 0.018, 0.36, mx - 0.1, fy + 1.22, mz + 0.34, 0xc9a26a, 6); B.box(0.16, 0.08, 0.09, mx - 0.1, fy + 1.42, mz + 0.34, 0xd84a4a);
+        B.cyl(0.018, 0.018, 0.36, mx + 0.12, fy + 1.22, mz + 0.3, 0xc9a26a, 6); B.box(0.16, 0.08, 0.09, mx + 0.12, fy + 1.42, mz + 0.3, 0xd84a4a);
+        B.box(0.06, 0.44, 0.86, mx + 0.2, fy + 1.2, mz - 0.42, 0x14141c);
+        G.box(0.02, 0.34, 0.76, mx + 0.165, fy + 1.2, mz - 0.42, 0x123a5a);
+        R.sign('打地鼠 · HIT 07', mx + 0.15, 1.2, mz - 0.42, -Math.PI / 2, 0.7, 0.22, { bg: '#1a2a4a', fg: '#ffe066', size: 34, tw: 256, th: 64 });
+        R.bar(mx, mz, 0.8, 0.98, 1.05, 'mall_prop');
+      })();
+      // ---- 后墙中央：跳舞机（四色发光踏板 + 立式大屏 + 双音箱 + 扶手杆）----
+      (function () {
+        var dx = 0.15, dz = zb + 1.35;
+        B.box(1.9, 0.1, 1.9, dx, fy + 0.06, dz, 0x1a1a28);
+        B.box(1.78, 0.03, 1.78, dx, fy + 0.125, dz, 0x2a2a40);
+        G.box(1.82, 0.02, 0.05, dx, fy + 0.135, dz - 0.88, 0x35e0ff); G.box(1.82, 0.02, 0.05, dx, fy + 0.135, dz + 0.88, 0xff4fb0);
+        G.box(0.05, 0.02, 1.78, dx - 0.88, fy + 0.135, dz, 0x35e0ff); G.box(0.05, 0.02, 1.78, dx + 0.88, fy + 0.135, dz, 0xff4fb0);
+        var pads = [[-0.44, 0, 0xff4f8a, -Math.PI / 2], [0.44, 0, 0xffd23f, Math.PI / 2], [0, -0.44, 0x5eb0ff, 0], [0, 0.44, 0x6fe06a, Math.PI]];
+        for (var pd = 0; pd < 4; pd++) {
+          var px2 = dx + pads[pd][0], pz2 = dz + pads[pd][1], pcol = pads[pd][2], pr = pads[pd][3];
+          B.box(0.62, 0.035, 0.62, px2, fy + 0.16, pz2, 0x12121c);
+          G.box(0.54, 0.025, 0.54, px2, fy + 0.18, pz2, pcol);
+          // 箭头（箭杆 + 两条斜臂，绕 Y 旋转成方向）
+          var ca = Math.cos(pr), sa = Math.sin(pr);
+          B.box(0.08, 0.02, 0.24, px2 + sa * 0.06, fy + 0.2, pz2 + ca * 0.06, 0xffffff);
+          B.box(0.2, 0.02, 0.06, px2 + sa * (-0.06) + ca * (-0.1), fy + 0.2, pz2 + ca * (-0.06) - sa * (-0.1), 0xffffff, 0, pr + 0.8);
+          B.box(0.2, 0.02, 0.06, px2 + sa * (-0.06) + ca * (0.1), fy + 0.2, pz2 + ca * (-0.06) - sa * 0.1, 0xffffff, 0, pr - 0.8);
+        }
+        // 立式大屏框架
+        B.box(0.12, 3.2, 0.12, dx - 1.0, fy + 1.7, zb + 0.5, 0x20203a); B.box(0.12, 3.2, 0.12, dx + 1.0, fy + 1.7, zb + 0.5, 0x20203a);
+        B.box(2.3, 0.22, 0.16, dx, fy + 3.34, zb + 0.5, 0x20203a);
+        G.box(2.1, 0.05, 0.14, dx, fy + 3.2, zb + 0.52, 0xff4fb0);
+        B.box(1.8, 1.14, 0.12, dx, fy + 2.5, zb + 0.42, 0x0e0e18);
+        G.box(1.66, 1.0, 0.04, dx, fy + 2.5, zb + 0.5, 0x160e30);
+        var gcols = [0xff4f8a, 0xffd23f, 0x5eb0ff, 0x6fe06a];
+        for (var tr = 0; tr < 4; tr++) {
+          var tx3 = dx - 0.6 + tr * 0.4;
+          B.box(0.02, 1.0, 0.02, tx3, fy + 2.5, zb + 0.53, 0x2a2a48);
+          G.box(0.2, 0.07, 0.02, tx3, fy + 3.02, zb + 0.55, gcols[tr]); G.box(0.2, 0.07, 0.02, tx3, fy + 2.62, zb + 0.55, gcols[(tr + 1) % 4]); G.box(0.2, 0.07, 0.02, tx3, fy + 2.16, zb + 0.55, gcols[(tr + 2) % 4]);
+        }
+        R.sign('跳舞机 · DANCE', dx, 3.34, zb + 0.6, 0, 1.5, 0.3, { bg: '#2a1048', fg: '#7fe9ff', size: 40 });
+        // 双音箱（球面喇叭单元）
+        for (var spk = -1; spk <= 1; spk += 2) {
+          var sx4 = dx + spk * 1.42;
+          B.box(0.4, 1.6, 0.4, sx4, fy + 0.86, zb + 0.62, 0x1c1c2c);
+          G.box(0.3, 0.05, 0.02, sx4, fy + 1.62, zb + 0.83, spk < 0 ? 0x35e0ff : 0xff4fb0);
+          B.cyl(0.14, 0.14, 0.06, sx4, fy + 0.52, zb + 0.84, 0x0c0c12, 14); B.sph(0.09, sx4, fy + 0.52, zb + 0.87, 0x3a3a52, 1, 1, 0.5);
+          B.cyl(0.09, 0.09, 0.05, sx4, fy + 1.12, zb + 0.84, 0x0c0c12, 12); B.sph(0.055, sx4, fy + 1.12, zb + 0.87, 0x3a3a52, 1, 1, 0.5);
+        }
+        // 扶手杆（玩家身后）
+        B.box(1.7, 0.07, 0.07, dx, fy + 1.02, zb + 2.42, 0xb9c6ce);
+        B.box(0.07, 1.02, 0.07, dx - 0.78, fy + 0.51, zb + 2.42, 0x8a949c); B.box(0.07, 1.02, 0.07, dx + 0.78, fy + 0.51, zb + 2.42, 0x8a949c);
+        R.bar(dx, dz, 1.94, 1.94, 0.2, 'mall_prop');
+      })();
+      // ---- 后墙右：自助兑币机（圆角机身 + 灯牌 + 出币口 + 按钮）----
+      (function () {
+        var kx = 2.62, kz = zb + 0.75;
+        B.box(0.86, 0.14, 0.62, kx, fy + 0.07, kz, 0x12121c);
+        B.box(0.8, 1.56, 0.56, kx, fy + 0.9, kz, 0x2f6ad8);
+        B.box(0.7, 0.2, 0.6, kx, fy + 1.68, kz, 0x2350a8);
+        B.box(0.72, 1.1, 0.04, kx, fy + 1.02, kz + 0.29, 0xf4f8fb);
+        B.box(0.56, 0.36, 0.06, kx, fy + 1.36, kz + 0.32, 0x14141c); G.box(0.48, 0.28, 0.02, kx, fy + 1.36, kz + 0.36, 0x35e0ff);
+        B.box(0.86, 0.34, 0.62, kx, fy + 2.02, kz, 0x14141c); G.box(0.78, 0.24, 0.02, kx, fy + 2.02, kz + 0.32, 0xffb347);
+        R.sign('自助兑币 · 扫码 / 投币', kx, 2.02, kz + 0.34, 0, 0.8, 0.26, { bg: '#3a1f0a', fg: '#ffe066', size: 34, tw: 256, th: 64 });
+        B.box(0.08, 0.16, 0.08, kx - 0.22, fy + 0.98, kz + 0.32, 0x9aa6ae); B.box(0.08, 0.16, 0.08, kx - 0.02, fy + 0.98, kz + 0.32, 0x9aa6ae); G.box(0.03, 0.03, 0.02, kx - 0.22, fy + 1.02, kz + 0.37, 0xff4a4a); G.box(0.03, 0.03, 0.02, kx - 0.02, fy + 1.02, kz + 0.37, 0x7cff7a);
+        B.box(0.34, 0.14, 0.16, kx + 0.16, fy + 0.56, kz + 0.34, 0x14141c); G.box(0.16, 0.02, 0.06, kx + 0.16, fy + 0.64, kz + 0.38, 0xffb347);
+        for (var cl = 0; cl < 6; cl++) B.cyl(0.045, 0.045, 0.02, kx - 0.34 + cl * 0.14, fy + 0.86, kz + 0.32, cl % 2 ? 0xffd23f : 0xdfe6ea, 10);
+        R.bar(kx, kz, 0.9, 0.66, 2.0, 'mall_prop');
+      })();
+      // ---- 后墙左：奖品展示柜（玻璃 + 4 层奖品：玩偶 / 手办 / 模型）----
+      (function () {
+        var gx0 = -2.72, gz = zb + 0.56;
+        B.box(1.96, 2.1, 0.42, gx0, fy + 1.05, gz - 0.02, 0x3a2a6a);
+        GL.box(1.86, 1.82, 0.04, gx0, fy + 1.12, gz + 0.24, 0xdff3ff);
+        for (var lv2 = 0; lv2 < 4; lv2++) {
+          B.box(1.86, 0.05, 0.4, gx0, fy + 0.28 + lv2 * 0.46, gz + 0.04, 0xe9dcc2);
+          for (var pz3 = 0; pz3 < 5; pz3++) {
+            var px4 = gx0 - 0.72 + pz3 * 0.36, py4 = fy + 0.31 + lv2 * 0.46;
+            if ((lv2 + pz3) % 3 === 0) { // 毛绒玩偶
+              B.sph(0.085, px4, py4 + 0.12, gz + 0.06, [0xff8fb8, 0x7fe4ff, 0xffe08a, 0xb8e6c9, 0xc9a0e8][(lv2 + pz3) % 5], 1); B.sph(0.055, px4, py4 + 0.28, gz + 0.06, [0xff8fb8, 0x7fe4ff, 0xffe08a, 0xb8e6c9, 0xc9a0e8][(lv2 + pz3) % 5], 1);
+              B.sph(0.03, px4 - 0.06, py4 + 0.33, gz + 0.06, [0xff8fb8, 0x7fe4ff, 0xffe08a][(lv2 + pz3) % 3], 1); B.sph(0.03, px4 + 0.06, py4 + 0.33, gz + 0.06, [0xff8fb8, 0x7fe4ff, 0xffe08a][(lv2 + pz3) % 3], 1);
+              B.sph(0.014, px4 - 0.03, py4 + 0.29, gz + 0.1, 0x141414, 1); B.sph(0.014, px4 + 0.03, py4 + 0.29, gz + 0.1, 0x141414, 1);
+            } else if ((lv2 + pz3) % 3 === 1) { // 手办
+              B.box(0.14, 0.06, 0.12, px4, py4 + 0.03, gz + 0.06, 0x14141c); B.box(0.1, 0.16, 0.08, px4, py4 + 0.14, gz + 0.06, [0xd85a4a, 0x4a8ad8, 0x7fc97a, 0xf2b84b, 0xc9a0e8][(lv2 * 2 + pz3) % 5]); B.box(0.07, 0.07, 0.07, px4, py4 + 0.26, gz + 0.06, 0xffe0c8);
+            } else { // 盲盒小方盒
+              B.box(0.2, 0.22, 0.16, px4, py4 + 0.11, gz + 0.06, [0xf2b84b, 0x6fd3c7, 0xf08bb8, 0x8fa8e8][(pz3 + lv2) % 4]); B.box(0.21, 0.05, 0.17, px4, py4 + 0.2, gz + 0.06, 0xfff4da);
+            }
+          }
+          B.box(0.34, 0.12, 0.02, gx0 - 0.72 + ((lv2 * 2) % 5) * 0.36, py4 + 0.28, gz + 0.23, 0xffd23f);
+        }
+        B.box(1.96, 0.14, 0.44, gx0, fy + 2.14, gz, 0xff4fb0);
+        R.sign('兑奖区 · 彩票换好礼', gx0, 2.5, gz + 0.04, 0, 1.7, 0.32, { bg: '#2a1048', fg: '#ffe066', size: 38 });
+        R.bar(gx0, gz, 2.0, 0.5, 2.2, 'mall_shelf');
+      })();
+      // ---- 左前：扭蛋机 ×2（玻璃球仓 + 彩色扭蛋 + 旋钮 + 底座）----
+      for (var gt = 0; gt < 2; gt++) {
+        var gtx = -w / 2 + 0.66, gtz = 1.4 + gt * 0.82;
+        B.box(0.6, 0.5, 0.68, gtx, fy + 0.25, gtz, gt ? 0xff8fb8 : 0x6fd3c7);
+        B.cyl(0.26, 0.26, 0.52, gtx, fy + 0.82, gtz, 0xdff3ff, 14);
+        for (var gl = 0; gl < 8; gl++) B.sph(0.07, gtx + Math.cos(gl * 0.8) * 0.12, fy + 0.68 + (gl % 3) * 0.13, gtz + Math.sin(gl * 0.8) * 0.12, [0xff6a8a, 0xffd23f, 0x6af0ff, 0x7cff7a, 0xc99aff][gl % 5], 1);
+        B.cyl(0.28, 0.28, 0.1, gtx, fy + 1.13, gtz, 0xf2f6f8, 14);
+        B.cyl(0.06, 0.06, 0.08, gtx + 0.33, fy + 0.56, gtz, 0x9aa6ae, 10); B.box(0.06, 0.1, 0.14, gtx + 0.34, fy + 0.56, gtz, 0xdfe6ea);
+        B.box(0.12, 0.12, 0.2, gtx + 0.31, fy + 0.28, gtz, 0x14141c);
+        R.bar(gtx, gtz, 0.66, 0.74, 1.2, 'mall_prop');
+      }
+      // 店员 + 交互
+      R.clerk({ color: 0x8a5ad8, hair: 'twintails', hairColor: 0x2a1f44, acc: 'hairpin_yellow', accColor: 0xffd23f, name: '电玩城店员', scale: 1.06 }, 1.9, zb + 2.2, 0.2, '电玩城店员');
+      R.shop('mall_arcade', 2.2, zb + 1.7, '自助兑币 · 买周边奖品', '欢迎来到星光电玩城！兑币机在右手边，跳舞机、赛车、投篮、打地鼠都能玩，彩票还能换奖品～', '电玩城店员');
+      R.talk('dance', 0.15, zb + 3.1, '试玩跳舞机', '踩上发光踏板——“咚、咚、哒！”箭头随着节拍落下，屏幕亮起 PERFECT！');
+      R.talk('race', 1.5, -2.3, '坐进赛车机开一局', '方向盘握在手里一震，屏幕上的赛道呼啸后退，过弯时座椅都在晃。');
+      R.talk('bball', 1.2, -1.05, '投两球投篮机', '“唰”的一声空心入网，计分屏跳到 130，篮球顺斜坡咕噜噜滚回脚边。');
+      R.talk('mole', 1.6, 0.35, '玩一局打地鼠', '小锤子“啪”地敲下去，地鼠应声缩回洞里，计分灯闪了三下。');
+      R.talk('gacha', -w / 2 + 1.4, 1.8, '扭一颗扭蛋', '拧动旋钮，“咔哒”一声，一颗粉色扭蛋滚进取物口。');
     },
     // ---------- 桌游吧 · 卡牌屋 ----------
     boardgame: function (R, fy) {
@@ -2259,50 +2619,107 @@
       R.talk('play', -2.2, 1.65, '在桌游桌坐下玩一局', '掷出两个六！棋子一路冲过中央车站，这局赢得漂亮。');
     },
     // ---------- 抓娃娃机乐园 ----------
-    claw: function (R, fy) {
-      var w = R.w, d = R.d, zb = R.zb;
-      R.dB.box(w - 0.5, 0.02, d - 0.5, 0, fy + 0.012, 0, 0xf2d6e8);
-      for (var ix = -3; ix <= 3; ix++) R.dB.box(0.03, 0.012, d - 0.6, ix * 1.0, fy + 0.024, 0, 0xe2bfd8);
-      R.sign('抓娃娃机乐园 · CLAW MACHINE', 0, 3.08, zb + 0.25, 0, 3.9, 0.58, { bg: '#6b1f52', fg: '#ffe6fa', size: 44 });
-      R.dG.box(3.2, 0.08, 0.05, 0, fy + 2.72, zb + 0.28, 0xff7ad6);
-      // 娃娃机：后墙 4 台 + 两侧各 2 台
-      var MCOL = [0xff8fb8, 0x8fd6ff, 0xffe08a, 0xc9a0e8, 0x9fe08a], PL = [0xfff2ee, 0xf2b07a, 0x8fd6ff, 0xffd66b, 0xff9fb8, 0x9fe08a, 0xc9a0e8];
-      function clawMachine(cx2, cz2, ry2) {
-        // 底座（粉/蓝）+ 玻璃箱 + 玩偶堆 + 抓手 + 出货口
-        var mc = MCOL[(Math.abs(Math.round(cx2 * 3 + cz2 * 7)) % MCOL.length)];
-        R.dB.box(0.98, 0.86, 0.86, cx2, fy + 0.43, cz2, mc, 0, ry2);
-        R.dB.box(1.02, 0.14, 0.9, cx2, fy + 0.9, cz2, 0xffffff, 0, ry2);
-        R.dGlass.box(0.9, 0.92, 0.82, cx2, fy + 1.43, cz2, 0xdff3fb, 0, ry2);
-        R.dB.box(0.98, 0.16, 0.86, cx2, fy + 1.97, cz2, mc, 0, ry2);
-        R.dG.box(0.5, 0.14, 0.04, cx2, fy + 2.08, cz2 + 0.44, 0xfff0b0);
-        var s = Math.sin(ry2), c = Math.cos(ry2);
-        for (var p = 0; p < 6; p++) {
-          var ox = -0.26 + (p % 3) * 0.26, oz = -0.18 + Math.floor(p / 3) * 0.34;
-          R.dB.sph(0.12, cx2 + ox * c + oz * s, fy + 1.08 + (p % 2) * 0.08, cz2 - ox * s + oz * c, PL[p % PL.length], 1);
-        }
-        // 抓爪
-        R.dB.box(0.04, 0.34, 0.04, cx2, fy + 1.72, cz2, 0xbfc9cf);
-        R.dB.box(0.18, 0.04, 0.05, cx2, fy + 1.54, cz2, 0x9aa6ae);
-        R.dB.box(0.04, 0.16, 0.04, cx2 - 0.08, fy + 1.46, cz2, 0x9aa6ae, 0, 0.4); R.dB.box(0.04, 0.16, 0.04, cx2 + 0.08, fy + 1.46, cz2, 0x9aa6ae, 0, -0.4);
-        R.bar(cx2, cz2, 1.0, 0.9, 2.0, 'mall_prop');
+claw: function (R, fy) {
+      var w = R.w, d = R.d, zb = R.zb, zf = R.zf;
+      var B = R.dB, G = R.dG, GL = R.dGlass;
+      // 地面：粉紫格子 + 爱心导引
+      B.box(w - 0.6, 0.02, d - 0.6, 0, fy + 0.012, 0, 0x3a1f3a);
+      for (var cx0 = -3; cx0 <= 3; cx0++) B.box(0.9, 0.015, 0.9, cx0 * 1.05, fy + 0.026, 0.2, (cx0 % 2 === 0) ? 0x4a2850 : 0x2f1a36);
+      B.box(1.1, 0.012, d - 1.4, 0, fy + 0.04, -0.1, 0xd85a8a);
+      // 后墙
+      B.box(w - 0.6, 3.74, 0.14, 0, fy + 1.96, zb + 0.2, 0x2a1430);
+      B.box(w - 0.6, 0.07, 0.18, 0, fy + 3.76, zb + 0.21, 0xff8fb8);
+      R.sign('抓娃娃机乐园 · CLAW MACHINE', 0, 3.26, zb + 0.3, 0, 5.8, 0.7, { bg: '#3a1440', fg: '#ffd9f2', size: 52 });
+      R.sign('一币一抓 · 抓中就带走 · 廿七同款超好抓', 0, 2.66, zb + 0.3, 0, 4.8, 0.34, { bg: '#4a1c54', fg: '#ffe9f6', size: 34 });
+      // 娃娃机（面向 ±x，靠左右墙）
+      var PLUSH = [0xff8fb8, 0x7fe4ff, 0xffe08a, 0xb8e6c9, 0xc9a0e8, 0xffa04d, 0x8fa8e8, 0xff6a8a];
+      function plush(x, y, z, col, big) {
+        var s = big ? 1.2 : 1;
+        B.sph(0.085 * s, x, y + 0.09 * s, z, col, 1);
+        B.sph(0.07 * s, x, y + 0.23 * s, z, col, 1);
+        B.sph(0.035 * s, x - 0.065 * s, y + 0.29 * s, z, col, 1); B.sph(0.035 * s, x + 0.065 * s, y + 0.29 * s, z, col, 1);
+        B.sph(0.016 * s, x - 0.03 * s, y + 0.25 * s, z + 0.062 * s, 0x1a1a1a, 1); B.sph(0.016 * s, x + 0.03 * s, y + 0.25 * s, z + 0.062 * s, 0x1a1a1a, 1);
+        B.sph(0.035 * s, x - 0.09 * s, y + 0.13 * s, z + 0.04 * s, col, 1); B.sph(0.035 * s, x + 0.09 * s, y + 0.13 * s, z + 0.04 * s, col, 1);
       }
-      for (var b = 0; b < 3; b++) clawMachine(-1.9 + b * 1.9, zb + 0.85, 0);
-      clawMachine(w / 2 - 0.8, -0.4, -Math.PI / 2); clawMachine(w / 2 - 0.8, 0.9, -Math.PI / 2);
-      clawMachine(-w / 2 + 0.8, -0.4, Math.PI / 2); clawMachine(-w / 2 + 0.8, 0.9, Math.PI / 2);
-      // 兑币机
-      R.dB.box(0.7, 1.5, 0.5, 2.9, fy + 0.75, 1.95, 0x5a6ac8); R.bar(2.9, 1.95, 0.7, 0.5, 1.5, 'mall_prop');
-      R.dG.box(0.4, 0.24, 0.04, 2.9, fy + 1.15, 2.21, 0x8ff0ff);
-      R.counterX(-3.3, -1.7, 1.95, 1.0, 0xd06ab0, 0xfff2fa, 0.5);
-      R.clerk({ color: 0xf08bd0, hair: 'twintails', hairColor: 0x4a2a44, acc: 'bow', accColor: 0xffe08a, name: '娃娃机店员', scale: 1.02 }, -2.4, 2.38, Math.PI, '娃娃机店员');
-      R.shop('mall_arcade', -1.4, 1.3, '换币抓娃娃 · 买玩偶', '欢迎来到抓娃娃机乐园！抓到的娃娃也能直接兑换，廿七同款超好抓～', '娃娃机店员');
-      R.talk('claw', 0.0, 1.6, '试抓一次娃娃机', '投币——“叮！”抓爪晃悠悠地落下，差一点点就抓起来了，再试一次！');
+      function clawMachine(x, z, f, col, col2, ci) {
+        // 底座（正面投币口 + 取物口 + 摇杆按钮）
+        B.box(0.68, 0.9, 0.7, x, fy + 0.47, z, col);
+        B.box(0.06, 0.5, 0.56, x + f * 0.35, fy + 0.56, z, 0xfaf0f6);
+        B.box(0.03, 0.1, 0.2, x + f * 0.39, fy + 0.72, z - 0.1, 0x2a2a34); G.box(0.02, 0.03, 0.04, x + f * 0.4, fy + 0.72, z - 0.1, 0xff4a4a);
+        B.box(0.04, 0.24, 0.3, x + f * 0.385, fy + 0.34, z + 0.08, 0x1c1420);
+        B.box(0.06, 0.06, 0.32, x + f * 0.38, fy + 0.46, z + 0.08, col2);
+        // 摇杆 + 按钮
+        B.cyl(0.06, 0.07, 0.04, x + f * 0.3, fy + 0.94, z - 0.16, 0x1c1420, 10);
+        B.cyl(0.02, 0.02, 0.12, x + f * 0.3, fy + 1.0, z - 0.16, 0xb9c6ce, 6); B.sph(0.05, x + f * 0.3, fy + 1.08, z - 0.16, 0xff4a7a, 1);
+        B.cyl(0.11, 0.12, 0.05, x + f * 0.28, fy + 0.95, z + 0.16, 0x1c1420, 12); B.cyl(0.085, 0.085, 0.04, x + f * 0.28, fy + 0.98, z + 0.16, col2, 12);
+        // 玻璃仓 + 四立柱 + 顶盖灯箱
+        GL.box(0.62, 0.9, 0.62, x, fy + 1.42, z, 0xdff3ff);
+        for (var px = -1; px <= 1; px += 2) for (var pz = -1; pz <= 1; pz += 2) B.box(0.045, 0.94, 0.045, x + px * 0.32, fy + 1.42, z + pz * 0.32, col2);
+        B.box(0.72, 0.22, 0.72, x, fy + 1.98, z, col);
+        G.box(0.02, 0.14, 0.5, x + f * 0.37, fy + 1.98, z, 0xffe9f6);
+        B.box(0.74, 0.05, 0.74, x, fy + 2.12, z, col2);
+        // 仓内：玩偶堆 + 抓爪
+        var nP = 5 + (ci % 2);
+        for (var pl = 0; pl < nP; pl++) plush(x + Math.cos(pl * 1.3 + ci) * 0.16, fy + 1.0, z + Math.sin(pl * 1.3 + ci) * 0.16, PLUSH[(ci + pl) % PLUSH.length], pl === 0);
+        B.cyl(0.016, 0.016, 0.34, x - f * 0.04, fy + 1.78, z + 0.05, 0xbfc9cf, 6);
+        B.cyl(0.06, 0.06, 0.06, x - f * 0.04, fy + 1.6, z + 0.05, 0x9aa6ae, 8);
+        B.box(0.035, 0.18, 0.035, x - f * 0.04 - 0.07, fy + 1.5, z + 0.05, 0xbfc9cf, 0, 0, 0.45);
+        B.box(0.035, 0.18, 0.035, x - f * 0.04 + 0.07, fy + 1.5, z + 0.05, 0xbfc9cf, 0, 0, -0.45);
+        B.box(0.035, 0.18, 0.035, x - f * 0.04, fy + 1.5, z + 0.05 + 0.07, 0xbfc9cf, 0.45, 0, 0);
+        R.bar(x, z, 0.76, 0.78, 2.1, 'mall_prop');
+      }
+      var CCOL = [[0xff8fb8, 0xffe08a], [0x7fc4e8, 0xfff2d0], [0xc9a0e8, 0xffe9f6], [0xffa04d, 0xfff2d0], [0x6fd3c7, 0xfff6e0], [0xf2b84b, 0x8a4a2a]];
+      for (var i = 0; i < 3; i++) clawMachine(-w / 2 + 0.66, zb + 1.5 + i * 0.95, 1, CCOL[i][0], CCOL[i][1], i);
+      for (var j = 0; j < 3; j++) clawMachine(w / 2 - 0.66, zb + 1.5 + j * 0.95, -1, CCOL[3 + j][0], CCOL[3 + j][1], j + 3);
+      // 后墙两侧 2 台（面向 +z，靠奖池）
+      for (var k = 0; k < 2; k++) {
+        var bx2 = -0.9 + k * 1.85, bz2 = zb + 0.72, c3 = CCOL[(k + 1) % 6];
+        B.box(0.72, 0.9, 0.66, bx2, fy + 0.47, bz2, c3[0]);
+        B.box(0.56, 0.5, 0.06, bx2, fy + 0.56, bz2 + 0.34, 0xfaf0f6);
+        B.box(0.2, 0.1, 0.03, bx2 - 0.1, fy + 0.72, bz2 + 0.37, 0x2a2a34); G.box(0.04, 0.03, 0.02, bx2 - 0.1, fy + 0.72, bz2 + 0.39, 0xff4a4a);
+        B.box(0.3, 0.24, 0.04, bx2 + 0.08, fy + 0.34, bz2 + 0.36, 0x1c1420); B.box(0.32, 0.06, 0.06, bx2 + 0.08, fy + 0.46, bz2 + 0.37, c3[1]);
+        B.cyl(0.06, 0.07, 0.04, bx2 - 0.16, fy + 0.94, bz2 + 0.26, 0x1c1420, 10); B.cyl(0.02, 0.02, 0.12, bx2 - 0.16, fy + 1.0, bz2 + 0.26, 0xb9c6ce, 6); B.sph(0.05, bx2 - 0.16, fy + 1.08, bz2 + 0.26, 0xff4a7a, 1);
+        B.cyl(0.11, 0.12, 0.05, bx2 + 0.16, fy + 0.95, bz2 + 0.24, 0x1c1420, 12); B.cyl(0.085, 0.085, 0.04, bx2 + 0.16, fy + 0.98, bz2 + 0.24, c3[1], 12);
+        GL.box(0.62, 0.9, 0.62, bx2, fy + 1.42, bz2, 0xdff3ff);
+        for (var qx = -1; qx <= 1; qx += 2) for (var qz = -1; qz <= 1; qz += 2) B.box(0.045, 0.94, 0.045, bx2 + qx * 0.32, fy + 1.42, bz2 + qz * 0.32, c3[1]);
+        B.box(0.72, 0.22, 0.72, bx2, fy + 1.98, bz2, c3[0]);
+        G.box(0.5, 0.14, 0.02, bx2, fy + 1.98, bz2 + 0.37, 0xffe9f6);
+        B.box(0.74, 0.05, 0.74, bx2, fy + 2.12, bz2, c3[1]);
+        for (var pl2 = 0; pl2 < 5; pl2++) plush(bx2 + Math.cos(pl2 * 1.3 + k) * 0.16, fy + 1.0, bz2 + Math.sin(pl2 * 1.3 + k) * 0.16, PLUSH[(k * 2 + pl2) % PLUSH.length], pl2 === 0);
+        B.cyl(0.016, 0.016, 0.34, bx2, fy + 1.78, bz2, 0xbfc9cf, 6); B.cyl(0.06, 0.06, 0.06, bx2, fy + 1.6, bz2, 0x9aa6ae, 8);
+        B.box(0.035, 0.18, 0.035, bx2 - 0.07, fy + 1.5, bz2, 0xbfc9cf, 0, 0.45); B.box(0.035, 0.18, 0.035, bx2 + 0.07, fy + 1.5, bz2, 0xbfc9cf, 0, -0.45);
+        R.bar(bx2, bz2, 0.78, 0.7, 2.1, 'mall_prop');
+      }
+      // ---- 自助兑币机（详细机身）----
+      (function () {
+        var kx = 2.5, kz = zb + 0.72;
+        B.box(0.86, 0.14, 0.62, kx, fy + 0.07, kz, 0x1c1420);
+        B.box(0.8, 1.56, 0.56, kx, fy + 0.9, kz, 0xd84a8a);
+        B.box(0.7, 0.2, 0.6, kx, fy + 1.68, kz, 0xb03a70);
+        B.box(0.72, 1.1, 0.04, kx, fy + 1.02, kz + 0.29, 0xfff4fa);
+        B.box(0.56, 0.36, 0.06, kx, fy + 1.36, kz + 0.32, 0x1c1420); G.box(0.48, 0.28, 0.02, kx, fy + 1.36, kz + 0.36, 0xffd66b);
+        B.box(0.86, 0.34, 0.62, kx, fy + 2.02, kz, 0x1c1420); G.box(0.78, 0.24, 0.02, kx, fy + 2.02, kz + 0.32, 0xffb347);
+        R.sign('自助兑币 · 扫码 / 投币', kx, 2.02, kz + 0.34, 0, 0.8, 0.26, { bg: '#3a1424', fg: '#ffe066', size: 34, tw: 256, th: 64 });
+        B.box(0.08, 0.16, 0.08, kx - 0.22, fy + 0.98, kz + 0.32, 0x9aa6ae); B.box(0.08, 0.16, 0.08, kx - 0.02, fy + 0.98, kz + 0.32, 0x9aa6ae); G.box(0.03, 0.03, 0.02, kx - 0.22, fy + 1.02, kz + 0.37, 0xff4a4a); G.box(0.03, 0.03, 0.02, kx - 0.02, fy + 1.02, kz + 0.37, 0x7cff7a);
+        B.box(0.34, 0.14, 0.16, kx + 0.16, fy + 0.56, kz + 0.34, 0x1c1420); G.box(0.16, 0.02, 0.06, kx + 0.16, fy + 0.64, kz + 0.38, 0xffb347);
+        for (var cl = 0; cl < 6; cl++) B.cyl(0.045, 0.045, 0.02, kx - 0.34 + cl * 0.14, fy + 0.86, kz + 0.32, cl % 2 ? 0xffd23f : 0xdfe6ea, 10);
+        R.bar(kx, kz, 0.9, 0.66, 2.0, 'mall_prop');
+      })();
+      // 礼品兑换小架（右墙中段）+ 地垫 + 廿七同款大海报
+      B.box(2.0, 1.5, 0.36, 2.55, fy + 0.78, -0.6, 0x5a2a5a); GL.box(1.94, 0.5, 0.04, 2.7, fy + 1.28, -0.42, 0xdff3ff); R.bar(2.55, -0.6, 0.44, 0.9, 1.5, 'mall_prop');
+      R.sign('廿七同款 · 超好抓', -w / 2 + 1.1, 1.55, zb + 0.42, 0, 1.5, 0.62, { bg: '#ffe9f6', fg: '#d84a8a', size: 38, tw: 192, th: 96 });
+      // 店员 + 交互
+      R.clerk({ color: 0xff8fb8, hair: 'twintails', hairColor: 0x3a2333, acc: 'bow', accColor: 0xffd23f, name: '娃娃机店员', scale: 1.05 }, 1.4, 1.6, -0.5, '娃娃机店员');
+      R.shop('mall_arcade', -0.9, 1.4, '换币抓娃娃 · 买玩偶', '欢迎来到抓娃娃机乐园！兑币机在右手边，抓到的娃娃也能直接兑换，廿七同款超好抓～', '娃娃机店员');
+      R.talk('claw', 0.0, 2.2, '试抓一次娃娃机', '投币——“叮！”抓爪晃悠悠地落下，差一点点就抓起来了，再试一次！');
+      R.talk('prize', 1.6, 2.6, '看看兑奖规则', '集齐 5 只同款玩偶可以换一只超大号廿七抱枕，兑奖处就在收银台旁边。');
     },
-    // ---------- 云端影城 · 卖品部 ----------
+    // ---------- 千达影城 · 卖品部 ----------
     popcorn: function (R, fy) {
       var w = R.w, d = R.d, zb = R.zb;
       R.dB.box(w - 0.5, 0.02, d - 0.5, 0, fy + 0.012, 0, 0xc83a3a);
       for (var ix = -3; ix <= 3; ix++) R.dB.box(0.06, 0.012, d - 0.6, ix * 1.0, fy + 0.024, 0, 0xe8d8b8);
-      R.sign('云端影城 · 卖品部 POPCORN', 0, 3.08, zb + 0.25, 0, 3.9, 0.58, { bg: '#5e1f1f', fg: '#ffe9d9', size: 46 });
+      R.sign('千达影城 · 卖品部 POPCORN', 0, 3.08, zb + 0.25, 0, 3.9, 0.58, { bg: '#5e1f1f', fg: '#ffe9d9', size: 46 });
       // 爆米花机（发光暖黄，后中）
       R.dB.box(1.5, 1.9, 0.75, -1.9, fy + 0.95, zb + 0.62, 0xc83a3a);
       R.dB.box(1.56, 0.12, 0.8, -1.9, fy + 1.94, zb + 0.62, 0xfff0c8);
@@ -2328,14 +2745,14 @@
       // 糖果架（左墙）
       R.shelfZ(-2.1, -0.3, -w / 2 + 0.5, 1.9, [0xff8fb8, 0xffe08a, 0x8fd6ff, 0x9fe08a, 0xffa04d], 1, 4);
       R.clerk({ color: 0xe85d5d, hair: 'ponytail', hairColor: 0x3a1f1f, acc: 'cap', accColor: 0xfff0c8, name: '卖品部店员', scale: 1.04 }, 0.5, 1.3, Math.PI, '卖品部店员');
-      R.shop('mall_cinema', 0.4, 1.8, '买爆米花可乐 · 电影票', '欢迎光临云端影城卖品部！焦糖爆米花刚出炉，套餐更划算～', '卖品部店员');
+      R.shop('mall_cinema', 0.4, 1.8, '买爆米花可乐 · 电影票', '欢迎光临千达影城卖品部！焦糖爆米花刚出炉，套餐更划算～', '卖品部店员');
     },
-    // ---------- 云端影城 · 售票处 ----------
+    // ---------- 千达影城 · 售票处 ----------
     ticket: function (R, fy) {
       var w = R.w, d = R.d, zb = R.zb;
       R.dB.box(w - 0.5, 0.02, d - 0.5, 0, fy + 0.012, 0, 0x2f335e);
       for (var ix = -4; ix <= 4; ix++) R.dB.box(0.05, 0.012, d - 0.6, ix * 0.9, fy + 0.024, 0, 0x4a4f88);
-      R.sign('云端影城 · 售票处 TICKETS', 0, 3.08, zb + 0.25, 0, 3.9, 0.58, { bg: '#1f1f46', fg: '#ffe9b8', size: 48 });
+      R.sign('千达影城 · 售票处 TICKETS', 0, 3.08, zb + 0.25, 0, 3.9, 0.58, { bg: '#1f1f46', fg: '#ffe9b8', size: 48 });
       R.sign('今日热映：《方岛奇遇》《环岛线》《云端来信》', 0, 2.5, zb + 0.26, 0, 3.6, 0.4, { bg: '#2a2a5a', fg: '#eaeaff', size: 34 });
       // 后墙三块排片灯箱
       for (var po = 0; po < 3; po++) {
@@ -2361,95 +2778,224 @@
       // 隔离柱
       for (var q = 0; q < 3; q++) { var qx = -2.3 + q * 1.2, qz = 1.95; R.dB.cyl(0.04, 0.05, 0.95, qx, fy + 0.47, qz, 0xd9b03a, 8); R.dB.cyl(0.16, 0.18, 0.04, qx, fy + 0.02, qz, 0x9a7a20, 10); R.bar(qx, qz, 0.3, 0.3, 0.95, 'mall_prop'); }
       R.dB.box(2.4, 0.03, 0.03, -1.7, fy + 0.86, 1.95, 0xc83a4a); R.dB.box(1.0, 0.03, 0.03, 1.0, fy + 0.86, 1.95, 0xc83a4a);
-      R.shop('mall_cinema', -1.6, 0.2, '买电影票和观影套餐', '欢迎光临云端影城售票处！《方岛奇遇》19:30 场还有好位置。', '售票员');
+      R.shop('mall_cinema', -1.6, 0.2, '买电影票和观影套餐', '欢迎光临千达影城售票处！《方岛奇遇》19:30 场还有好位置。', '售票员');
       R.talk('times', 0.3, 0.3, '看看今日排片表', '今日排片：《方岛奇遇》19:30 · 《环岛线》20:00 · 《云端来信》21:00，2 号厅和 1 号厅在走廊对面。');
     },
-    // ---------- 云端影城 · 放映厅（大） ----------
-    cinemaHall: function (R, fy, r) {
-      var w = R.w, d = R.d, zb = R.zb;
+    // ---------- 千达影城 · 放映厅（大） ----------
+cinemaHall: function (R, fy, r) {
+      var w = R.w, d = R.d, zb = R.zb, zf = R.zf;
+      var B = R.dB, G = R.dG;
       var hallNo = r.id === 'e1' ? 2 : 1;
-      // 深色地毯 + 台阶灯带
-      R.dB.box(w - 0.6, 0.02, d - 0.6, 0, fy + 0.012, 0, 0x2a2038);
-      for (var gx = -4; gx <= 4; gx++) R.dB.box(0.04, 0.012, d - 0.6, gx * 1.5, fy + 0.024, 0, 0x3f3050);
-      // 银幕（后墙）
-      R.dB.box(11.2, 5.0, 0.24, 0, fy + 2.9, zb + 0.38, 0x0e0e18);
-      R.dG.box(10.2, 4.2, 0.08, 0, fy + 2.85, zb + 0.52, 0xdcefff);
-      R.sign('正在热映 · 方岛奇遇', 0, 3.2, zb + 0.58, 0, 6.4, 1.2, { bg: '#1f3a5a', fg: '#fff6d8', size: 64 });
-      R.sign('CLOUD CINEMA · ' + hallNo + ' 号厅', 0, 1.55, zb + 0.58, 0, 4.6, 0.5, { bg: '#22304a', fg: '#ffe9b8', size: 40 });
-      // 舞台 + 两侧壁灯
-      R.dB.box(11.4, 0.22, 1.6, 0, fy + 0.11, zb + 1.4, 0x3a2f4e);
-      R.bar(0, zb + 1.4, 11.4, 1.6, 0.22, 'mall_stage');
-      for (var sl = 0; sl < 2; sl++) {
-        var sx = sl ? w / 2 - 0.7 : -w / 2 + 0.7;
-        for (var lz = 0; lz < 5; lz++) R.dG.box(0.06, 0.1, 0.5, sx, fy + 2.4, zb + 2.2 + lz * 1.9, 0xffd9a0);
-        R.sign(sl ? '安全出口 →' : '← 安全出口', sx + (sl ? -0.45 : 0.45), 2.9, zb + 1.2, sl ? -Math.PI / 2 : Math.PI / 2, 1.2, 0.3, { bg: '#1f6a4a', fg: '#d8ffe8', size: 36 });
+      var sw = Math.min(w - 3.2, 12.5), sh = 4.5, shY = 2.95;
+      // 深紫地毯 + 中轴过道星星点灯
+      B.box(w - 0.6, 0.02, d - 0.6, 0, fy + 0.012, 0, 0x241a34);
+      B.box(1.5, 0.015, d - 1.2, 0, fy + 0.026, 0, 0x3a2438);
+      for (var zz = -5; zz <= 5; zz += 1) B.sph(0.05, 0, fy + 0.04, zz * 0.9, 0xffd9a0, 1, 1, 0.3);
+      // 两侧声学吸音墙板（竖条交替）
+      for (var wp = 0; wp < 22; wp++) {
+        var pz = zb + 0.6 + wp * 0.68, pc = (wp % 2) ? 0x2c1c3c : 0x3a2848;
+        B.box(0.12, 4.6, 0.6, -w / 2 + 0.3, fy + 2.3, pz, pc); B.box(0.12, 4.6, 0.6, w / 2 - 0.3, fy + 2.3, pz, pc);
       }
-      // 座椅：左右两区各 8 列 × 7 排，中间与两侧留过道
+      B.box(w - 0.6, 0.1, 0.16, 0, fy + 4.62, -w / 2 + 0 + 0, 0x4a3460);
+      // 银幕（后墙）：金边画框 + 发光银幕 + 两侧立柱音箱 + 中置音箱
+      B.box(sw + 1.0, sh + 1.0, 0.26, 0, fy + shY, zb + 0.34, 0x120e1c);
+      B.box(sw + 0.7, 0.12, 0.3, 0, fy + shY + sh / 2 + 0.42, zb + 0.36, 0xc9a04a);
+      B.box(sw + 0.7, 0.12, 0.3, 0, fy + shY - sh / 2 - 0.42, zb + 0.36, 0xc9a04a);
+      G.box(sw, sh, 0.06, 0, fy + shY, zb + 0.5, 0xdff1ff);
+      G.box(sw - 0.6, 0.05, 0.02, 0, fy + shY + 1.7, zb + 0.54, 0x9fd0ff);
+      for (var sp = -1; sp <= 1; sp += 2) {
+        var sx = sp * (sw / 2 + 1.05);
+        B.box(0.6, 2.6, 0.5, sx, fy + 1.7, zb + 0.7, 0x1a1424);
+        for (var un = 0; un < 3; un++) { B.cyl(0.17, 0.17, 0.06, sx, fy + 1.0 + un * 0.7, zb + 0.96, 0x0c0a14, 14); B.sph(0.1, sx, fy + 1.0 + un * 0.7, zb + 0.99, 0x3a3448, 1, 1, 0.5); }
+        B.box(0.66, 0.08, 0.56, sx, fy + 3.04, zb + 0.7, 0xc9a04a);
+      }
+      B.box(2.4, 0.62, 0.42, 0, fy + 0.95, zb + 0.72, 0x1a1424); B.box(2.2, 0.5, 0.04, 0, fy + 0.95, zb + 0.95, 0x2a2438);
+      // 舞台 + 阶梯灯带
+      B.box(sw + 0.8, 0.24, 1.7, 0, fy + 0.12, zb + 1.5, 0x3a2a4e);
+      G.box(sw + 0.6, 0.05, 0.06, 0, fy + 0.25, zb + 2.36, 0xffc978);
+      R.bar(0, zb + 1.5, sw + 0.8, 1.7, 0.24, 'mall_stage');
+      R.sign('正在热映 · 方岛奇遇记', 0, 3.25, zb + 0.58, 0, 6.6, 1.05, { bg: '#16294a', fg: '#fff6d8', size: 60 });
+      R.sign('千达影城 · ' + hallNo + ' 号厅 · DOLBY 全景声', 0, 1.62, zb + 0.58, 0, 5.6, 0.44, { bg: '#2a1c3c', fg: '#ffe0a0', size: 36 });
+      // 座椅：左右两区各 9 座 × 8 排（排距 1.05，中央 1.6m 过道 + 两侧 1.4m 过道）
       var seatCol = 0x8a2f3f, seatTop = 0xa83f50;
-      for (var row = 0; row < 7; row++) {
-        var rz = zb + 3.6 + row * 1.05;
-        if (rz > 4.2) break;
+      for (var row = 0; row < 8; row++) {
+        var rz = zb + 3.5 + row * 1.05;
+        if (rz > zf - 1.6) break;
         for (var side = -1; side <= 1; side += 2) {
-          var startX = side * 1.5;
-          for (var c = 0; c < 8; c++) {
-            var sx2 = startX + side * (0.3 + c * 0.64);
-            R.dB.box(0.5, 0.5, 0.46, sx2, fy + 0.29, rz, seatCol);
-            R.dB.box(0.5, 0.72, 0.12, sx2, fy + 0.66, rz + 0.26, seatCol);
-            R.dB.box(0.52, 0.12, 0.28, sx2, fy + 0.86, rz + 0.26, seatTop);
-            R.dB.box(0.56, 0.08, 0.6, sx2, fy + 0.56, rz - 0.02, 0x6b202e); // 扶手
+          for (var c = 0; c < 9; c++) {
+            var sx2 = side * (1.35 + c * 0.66);
+            B.box(0.5, 0.36, 0.46, sx2, fy + 0.3, rz, seatCol);
+            B.box(0.5, 0.72, 0.12, sx2, fy + 0.68, rz + 0.27, seatCol, 0.12, 0);
+            B.box(0.52, 0.14, 0.26, sx2, fy + 0.98, rz + 0.27, seatTop);
+            B.box(0.07, 0.56, 0.52, sx2 + 0.29, fy + 0.56, rz + 0.02, 0x5a1c28);
+            if (c === 0 || c === 8) B.box(0.07, 0.56, 0.52, sx2 - 0.29 * 1, fy + 0.56, rz + 0.02, 0x5a1c28);
+            B.box(0.3, 0.05, 0.04, sx2, fy + 0.52, rz - 0.24, 0x3a1420);
           }
-          R.bar(startX + side * 2.86, rz, 5.3, 0.62, 0.95, 'mall_seat');
+          // 排前一级台阶沿 + 过道地脚灯
+          B.box(6.2, 0.1, 0.12, side * 3.98, fy + 0.05, rz + 0.52, 0x2f2240);
+          G.box(0.34, 0.03, 0.05, side * 0.78, fy + 0.09, rz + 0.55, 0xffc978);
+          R.bar(side * 3.98, rz, 6.2, 0.62, 0.95, 'mall_seat');
         }
-        // 台阶灯带（过道两侧）
-        R.dG.box(0.05, 0.04, 0.3, -1.1, fy + 0.06 + row * 0.0, rz + 0.5, 0x8a7a5a);
-        R.dG.box(0.05, 0.04, 0.3, 1.1, fy + 0.06, rz + 0.5, 0x8a7a5a);
       }
-      R.sign('' + hallNo + ' 号厅 · 请对号入座', 0, 2.6, R.zf - 0.14, Math.PI, 2.6, 0.44, { bg: '#1a1a2e', fg: '#ffe9b8', size: 38 });
-      R.talk('seat', 0, 2.8, '在放映厅找个座位坐下', '你在中间排坐了下来，银幕亮起——映前广告正要开始。');
+      // 侧壁灯（暖光壁灯，每侧 5 盏）
+      for (var sl = 0; sl < 2; sl++) {
+        var sx3 = sl ? w / 2 - 0.42 : -w / 2 + 0.42;
+        for (var lz = 0; lz < 5; lz++) {
+          var lzz = zb + 2.4 + lz * 2.35;
+          B.box(0.1, 0.34, 0.2, sx3, fy + 2.7, lzz, 0x1a1424);
+          G.box(0.07, 0.26, 0.14, sx3 + (sl ? -0.06 : 0.06), fy + 2.7, lzz, 0xffd9a0);
+        }
+        R.sign(sl ? '安全出口 →' : '← 安全出口', sx3 * 0.82, 3.15, zb + 1.5, sl ? -0.5 : 0.5, 1.3, 0.32, { bg: '#1f6a4a', fg: '#d8ffe8', size: 36 });
+        G.box(0.05, 0.3, 1.1, sx3, fy + 0.16, zf - 1.6, 0x35d87a);
+      }
+      // 入口（前墙门洞）：红丝绒门帘两片 + 门楣厅号牌
+      var dx = 5.9;
+      B.box(1.5, 2.5, 0.1, dx - 0.95, fy + 1.3, zf - 0.16, 0x6a1526);
+      B.box(1.5, 2.5, 0.1, dx + 0.95, fy + 1.3, zf - 0.16, 0x6a1526);
+      B.box(0.3, 2.5, 0.1, dx - 0.2, fy + 1.3, zf - 0.2, 0x8a1f34);
+      B.box(0.3, 2.5, 0.1, dx + 0.2, fy + 1.3, zf - 0.2, 0x8a1f34);
+      B.box(2.2, 0.12, 0.16, dx, fy + 2.66, zf - 0.2, 0xc9a04a);
+      R.sign(hallNo + ' 号厅 · 请对号入座', dx, 2.86, zf - 0.22, Math.PI, 1.9, 0.36, { bg: '#1a1a2e', fg: '#ffe9b8', size: 38 });
+      R.sign('' + hallNo + ' 号厅 · 请对号入座', 0, 2.6, zf - 0.16, Math.PI, 2.6, 0.44, { bg: '#1a1a2e', fg: '#ffe9b8', size: 38 });
+      R.talk('seat', 0, 2.8, '在放映厅找个座位坐下', '你在中间排坐了下来，银幕亮起——映前广告正要开始，环绕声从四面八方涌来。');
     },
-    // ---------- 云端影城 · 候影大厅（大） ----------
-    cinemalounge: function (R, fy) {
-      var w = R.w, d = R.d, zb = R.zb;
-      R.dB.box(w - 0.6, 0.02, d - 0.6, 0, fy + 0.012, 0, 0x2a2f55);
-      for (var ix = -4; ix <= 4; ix++) R.dB.box(0.04, 0.012, d - 0.7, ix * 1.5, fy + 0.024, 0, 0x3d4378);
-      R.sign('云端影城 · 候影大厅 CLOUD CINEMA', 0, 3.1, zb + 0.25, 0, 6.8, 0.8, { bg: '#1f1f46', fg: '#ffedc4', size: 50 });
-      // 后墙海报灯箱 4 张
-      var PO = [['方岛奇遇', 0x3f6ac8], ['环岛线', 0xc84a7a], ['云端来信', 0x3a9a8a], ['廿七·太空猫', 0x7a4ac8]];
-      for (var p = 0; p < 4; p++) {
-        var px = -4.5 + p * 3.0;
-        R.dB.box(1.6, 2.2, 0.12, px, fy + 1.6, zb + 0.4, 0x0e0e1e);
-        R.dG.box(1.44, 2.02, 0.04, px, fy + 1.6, zb + 0.48, PO[p][1]);
-        R.sign(PO[p][0], px, 1.98, zb + 0.52, 0, 1.3, 0.5, { bg: '#0e0e1e', fg: '#ffffff', size: 44 });
-        R.sign('热映中', px, 0.82, zb + 0.52, 0, 0.9, 0.22, { bg: '#c84a2a', fg: '#fff2d8', size: 40 });
+    // ---------- 千达影城 · 候影大厅（大） ----------
+cinemalounge: function (R, fy) {
+      var w = R.w, d = R.d, zb = R.zb, zf = R.zf;
+      var B = R.dB, G = R.dG, GL = R.dGlass;
+      // 北京红地毯 + 金色星光大道 + 星纹
+      B.box(w - 0.6, 0.02, d - 0.6, 0, fy + 0.012, 0, 0x5a1626);
+      B.box(3.0, 0.014, d - 0.8, 0, fy + 0.024, 0, 0x8a2032);
+      B.box(0.16, 0.016, d - 0.8, -1.4, fy + 0.03, 0, 0xd8b04a); B.box(0.16, 0.016, d - 0.8, 1.4, fy + 0.03, 0, 0xd8b04a);
+      for (var st = 0; st < 12; st++) { var starZ = -8.5 + st * 1.45; B.box(0.34, 0.012, 0.34, 0, fy + 0.036, starZ, 0xd8b04a, 0, Math.PI / 4); B.box(0.2, 0.014, 0.2, 0, fy + 0.04, starZ, 0xa8263c, 0, Math.PI / 4); }
+      B.box(w - 0.6, 0.014, 1.1, 0, fy + 0.022, zf - 0.95, 0x2a1c2e);
+      // 后墙：藏红护墙板 + 金色踢脚/顶线 + 电影胶片浮雕带
+      B.box(w - 0.6, 4.6, 0.18, 0, fy + 2.36, zb + 0.22, 0x3a1222);
+      B.box(w - 0.6, 0.1, 0.22, 0, fy + 4.66, zb + 0.24, 0xd8b04a);
+      B.box(w - 0.6, 0.14, 0.24, 0, fy + 0.32, zb + 0.25, 0x6a2030);
+      for (var fp = 0; fp < 26; fp++) {
+        var fx = -16.5 + fp * 1.3;
+        B.box(0.7, 0.5, 0.04, fx, fy + 3.9, zb + 0.33, 0x24101c);
+        for (var fh = 0; fh < 3; fh++) B.box(0.08, 0.08, 0.03, fx - 0.26 + fh * 0.26, fy + 4.08, zb + 0.36, 0x3a1222);
+        for (var fh2 = 0; fh2 < 3; fh2++) B.box(0.08, 0.08, 0.03, fx - 0.26 + fh2 * 0.26, fy + 3.72, zb + 0.36, 0x3a1222);
+        if (fp % 4 === 1) B.box(0.5, 0.2, 0.03, fx, fy + 3.9, zb + 0.36, [0xf2c14e, 0xe06a7a, 0x6ab0e0, 0x8ad08a][fp % 4]);
       }
-      // 巨幅立牌（大厅中部偏左）
-      R.dB.box(1.1, 1.4, 0.24, -4.4, fy + 0.7, 0.2, 0x3a3f7a); R.dB.cyl(0.28, 0.32, 0.9, -4.4, fy + 1.85, 0.2, 0x8fd6ff, 12);
-      R.dB.sph(0.34, -4.4, fy + 2.55, 0.2, 0xffe0b8, 1); R.dB.box(0.16, 0.1, 0.06, -4.52, fy + 2.6, 0.5, 0x1c1c2e); R.dB.box(0.16, 0.1, 0.06, -4.28, fy + 2.6, 0.5, 0x1c1c2e);
-      R.dB.box(0.5, 0.28, 0.06, -4.4, fy + 1.95, 0.42, 0x123c54);
-      R.bar(-4.4, 0.2, 1.2, 0.4, 2.9, 'mall_prop');
-      // 沙发休息区（右侧）
-      R.sofa(3.6, -2.6, 2.6, 1, 0x8a3f5a); R.sofa(3.6, -1.2, 2.6, -1, 0x8a3f5a);
-      R.sofa(3.6, 0.6, 2.6, 1, 0x7a3f6a); R.sofa(3.6, 2.0, 2.6, -1, 0x7a3f6a);
-      R.box(3.6, -0.3, 1.2, 0.42, 0.9, 0x4a4f88, 'mall_table'); R.dB.box(1.26, 0.05, 0.96, 3.6, fy + 0.45, -0.3, 0xd9d2ff);
-      R.dB.cyl(0.07, 0.06, 0.14, 3.2, fy + 0.54, -0.3, 0xffffff, 8); R.dB.cyl(0.09, 0.07, 0.2, 4.0, fy + 0.57, -0.25, 0xd85a4a, 8); // 可乐 + 爆米花桶
-      // 自动取票机
-      for (var k = 0; k < 2; k++) {
-        var kx = -5.2 + k * 1.2, kz = 3.6;
-        R.dB.box(0.84, 1.8, 0.62, kx, fy + 0.9, kz, 0x3f4a8a);
-        R.dG.box(0.56, 0.4, 0.04, kx, fy + 1.32, kz + 0.33, 0x8fd6ff);
-        R.bar(kx, kz, 0.86, 0.64, 1.8, 'mall_prop');
+      // 大招牌 + 金色星星
+      B.box(13.4, 1.5, 0.2, 0, fy + 4.9, zb + 0.34, 0x1c0c16);
+      G.box(13.0, 1.2, 0.03, 0, fy + 4.9, zb + 0.46, 0x3a1426);
+      R.sign('千达影城 · WANDA CINEMA', 0, 4.94, zb + 0.5, 0, 12.2, 1.0, { bg: '#2a0e1c', fg: '#ffe08a', size: 86 });
+      for (var sp2 = 0; sp2 < 5; sp2++) { B.box(0.36, 0.05, 0.05, -6.9 + sp2 * 0.62, fy + 5.6, zb + 0.4, 0xffd66b, 0, Math.PI / 4); B.box(0.36, 0.05, 0.05, 6.9 - sp2 * 0.62, fy + 5.6, zb + 0.4, 0xffd66b, 0, Math.PI / 4); }
+      // 1 号厅 / 2 号厅 入口门廊（左 / 右）
+      function portal(px, no, title) {
+        B.box(3.0, 3.0, 0.3, px, fy + 1.5, zb + 0.42, 0xd8b04a);
+        B.box(2.5, 2.76, 0.34, px, fy + 1.38, zb + 0.46, 0x140a12);
+        B.box(0.34, 2.6, 0.1, px - 0.95, fy + 1.3, zb + 0.66, 0x8a1f34); B.box(0.34, 2.6, 0.1, px + 0.95, fy + 1.3, zb + 0.66, 0x8a1f34);
+        GL.box(1.3, 2.2, 0.03, px, fy + 1.2, zb + 0.45, 0x2a1626);
+        B.box(3.4, 0.8, 0.4, px, fy + 3.36, zb + 0.5, 0x1c0c16);
+        G.box(3.2, 0.66, 0.03, px, fy + 3.36, zb + 0.72, 0x5a1626);
+        R.sign(no + ' 号厅 · ' + title, px, 3.36, zb + 0.76, 0, 2.8, 0.46, { bg: '#2a0e1c', fg: '#ffe08a', size: 44 });
+        B.box(0.06, 0.34, 0.06, px, fy + 2.86, zb + 0.66, 0xd8b04a); G.box(0.14, 0.14, 0.06, px, fy + 2.68, zb + 0.68, 0xffe08a);
       }
-      R.sign('自助取票', -4.6, 2.15, kz + 0.34, 0, 1.6, 0.32, { bg: '#2a2a5a', fg: '#ffe9b8', size: 40 });
-      // 隔离柱（通往影厅方向）
-      for (var q = 0; q < 4; q++) {
-        var qx = -1.6 + q * 1.0, qz = 4.2;
-        R.dB.cyl(0.04, 0.05, 0.92, qx, fy + 0.46, qz, 0xd9b03a, 8); R.dB.cyl(0.16, 0.18, 0.04, qx, fy + 0.02, qz, 0x8a6a20, 10);
-        R.bar(qx, qz, 0.3, 0.3, 0.92, 'mall_prop');
+      portal(-6.8, 1, '方岛奇遇记');
+      portal(6.8, 2, '云端王国·风之旅');
+      // 中央：海报柱 + 卡座星墙
+      B.box(4.6, 2.0, 0.3, 0, fy + 1.3, zb + 0.46, 0x1c0c16);
+      G.box(4.3, 1.7, 0.04, 0, fy + 1.3, zb + 0.62, 0xf2d8a8);
+      R.sign('今日热映', 0, 1.3, zb + 0.66, 0, 3.4, 1.2, { bg: '#7a1f2e', fg: '#fff2d0', size: 64 });
+      // 右侧墙：6 张电影海报灯箱
+      var POST = [
+        ['方岛奇遇记', '#1f4a8a', '#ffe08a'], ['风之旅人', '#c97a3a', '#fff2d0'], ['廿七的奇妙冒险', '#8a5ad8', '#ffe9f6'], ['天空王国', '#3aa0c9', '#fffbe0'], ['小方的暑假', '#4a9a5a', '#fff4b8'], ['云端王国·终章', '#5a2a6a', '#ffd9a0']
+      ];
+      for (var ps = 0; ps < 6; ps++) {
+        var pz2 = 6.6 - ps * 2.7, py2 = fy + 2.1, pcol = POST[ps][1];
+        B.box(0.16, 2.4, 1.7, w / 2 - 0.42, py2, pz2, 0x1c0c16);
+        G.box(0.04, 2.14, 1.44, w / 2 - 0.53, py2, pz2, new THREE.Color(pcol).getHex());
+        B.box(0.05, 0.5, 1.2, w / 2 - 0.56, py2 + 0.45, pz2, 0xffe9c0);
+        B.box(0.05, 0.3, 0.6, w / 2 - 0.57, py2 - 0.3, pz2 - 0.2, 0x2a1626);
+        G.box(0.05, 0.08, 1.5, w / 2 - 0.57, py2 + 1.1, pz2, 0xfff0c8);
+        R.sign(POST[ps][0], w / 2 - 0.6, 0.96, pz2, -Math.PI / 2 + Math.PI, 1.3, 0.34, { bg: '#24101c', fg: POST[ps][2], size: 38 });
+        G.box(0.05, 0.06, 1.5, w / 2 - 0.58, py2 - 1.14, pz2, 0xffd66b);
       }
-      R.dB.box(2.4, 0.03, 0.03, -1.1, fy + 0.84, 4.2, 0xc83a4a);
-      R.plant(-6.4, 5.0, 1.3); R.plant(6.2, -5.0, 1.2); R.plant(6.3, 5.0, 1.1);
-      R.sign('1 号厅 / 2 号厅 · 请在走廊两侧入场', 0, 2.3, R.zf - 0.14, Math.PI, 3.4, 0.42, { bg: '#2a2a5a', fg: '#ffe9c8', size: 36 });
-      R.talk('poster', 0.0, zb + 2.2, '看海报墙', '《方岛奇遇》是今年最火的片子，海报上的小方站在中央车站前。');
+      // 左侧墙：3 台自助取票机（落地屏 + 出票口 + 指示灯）
+      for (var tm = 0; tm < 3; tm++) {
+        var tz = 6.4 - tm * 1.35, tx = -w / 2 + 0.62;
+        B.box(0.62, 0.1, 0.64, tx, fy + 0.05, tz, 0x14141c);
+        B.box(0.56, 1.3, 0.58, tx, fy + 0.76, tz, 0x2a2a3a);
+        B.box(0.64, 0.7, 0.64, tx + 0.04, fy + 1.52, tz, 0x1c1c2a, 0, 0);
+        G.box(0.03, 0.56, 0.52, tx + 0.37, fy + 1.54, tz, 0x35a0e0);
+        R.sign(tm === 1 ? '取票 / 购票' : '自助取票', tx + 0.39, 1.72, tz, Math.PI / 2, 0.5, 0.18, { bg: '#0e2a44', fg: '#c8ecff', size: 30, tw: 192, th: 48 });
+        B.box(0.05, 0.12, 0.3, tx + 0.3, fy + 1.16, tz, 0x0e0e16); G.box(0.03, 0.05, 0.22, tx + 0.33, fy + 1.16, tz, 0xffe08a);
+        B.box(0.1, 0.08, 0.2, tx + 0.26, fy + 1.04, tz, 0xdfe6ea);
+        G.box(0.03, 0.05, 0.05, tx + 0.29, fy + 0.5, tz, 0x7cff7a);
+        R.bar(tx, tz, 0.66, 0.7, 1.8, 'mall_prop');
+      }
+      // 售票/卖品柜台（右前）：爆米花机 + 饮料机 + 糖果架 + POS
+      R.counterX(-3.4, 4.6, 6.9, 1.0, 0xd8b04a, 0x24101c, 0.5, 'mall_prop');
+      R.sign('售票 · 卖品', 0.6, 1.55, 6.9, Math.PI, 2.6, 0.44, { bg: '#2a0e1c', fg: '#ffe08a', size: 44 });
+      // 爆米花机
+      B.box(0.9, 0.5, 0.6, -2.5, fy + 1.25, 6.9, 0xc92a3a); B.box(0.92, 0.1, 0.62, -2.5, fy + 1.54, 6.9, 0xdfe6ea);
+      GL.box(0.74, 0.6, 0.46, -2.5, fy + 1.86, 6.9, 0xfff4d8);
+      for (var pk = 0; pk < 14; pk++) B.sph(0.07, -2.5 + Math.sin(pk * 2.1) * 0.26, fy + 1.62 + (pk % 3) * 0.1, 6.9 + Math.cos(pk * 1.7) * 0.12, 0xffe9a8, 1);
+      G.box(0.62, 0.05, 0.36, -2.5, fy + 2.19, 6.9, 0xffd66b);
+      // 饮料机
+      for (var dr = 0; dr < 2; dr++) {
+        var ddx = 1.8 + dr * 1.1;
+        B.box(0.62, 0.85, 0.56, ddx, fy + 1.44, 6.9, 0x2a2a3a);
+        G.box(0.54, 0.72, 0.04, ddx, fy + 1.44, 6.62, dr ? 0xe04a3a : 0x3a9ae0);
+        B.box(0.16, 0.2, 0.2, ddx, fy + 1.12, 6.72, 0xbfc9cf); B.box(0.3, 0.03, 0.22, ddx, fy + 1.02, 6.78, 0x9aa6ae);
+        for (var cup = 0; cup < 3; cup++) B.cyl(0.045, 0.055, 0.32, ddx - 0.26, fy + 1.16, 6.78 - cup * 0.14, cup === 1 ? 0xf2d8a8 : 0xdfe6ea, 8);
+      }
+      // 糖果零食架 + POS 双屏
+      B.box(1.7, 0.52, 0.34, -0.7, fy + 1.28, 6.88, 0xf2d8a8); B.box(1.76, 0.05, 0.38, -0.7, fy + 1.56, 6.88, 0x8a1f34);
+      for (var cnd = 0; cnd < 10; cnd++) B.box(0.12, 0.2, 0.24, -1.4 + cnd * 0.155, fy + 1.66, 6.88, [0xff6a8a, 0xffd23f, 0x6af0ff, 0x7cff7a, 0xffa04d][cnd % 5]);
+      B.box(0.5, 0.36, 0.08, 3.3, fy + 1.24, 6.72, 0x14141c); G.box(0.42, 0.28, 0.02, 3.3, fy + 1.24, 6.66, 0x35e0a0);
+      B.box(0.06, 0.2, 0.06, 3.3, fy + 1.02, 6.72, 0x2a2a36); B.box(0.42, 0.3, 0.16, 3.3, fy + 0.94, 6.9, 0x2a2a36);
+      R.clerk({ color: 0xd8b04a, hair: 'bun', hairColor: 0x2a1f1a, acc: 'ribbon', accColor: 0x8a1f34, name: '卖品员小千', scale: 1.05 }, 0.9, 7.75, 0, '卖品员');
+      R.clerk({ color: 0xd8b04a, hair: 'bun', hairColor: 0x3a2333, acc: 'ribbon', accColor: 0x8a1f34, name: '卖品员小达', scale: 1.05 }, -1.8, 7.75, 0, '卖品员');
+      // 检票闸机 ×3（中央通道）
+      for (var gt2 = 0; gt2 < 3; gt2++) {
+        var gxz = -1.5 + gt2 * 1.5, gz2 = 1.6;
+        B.box(0.3, 1.0, 0.9, gxz, fy + 0.5, gz2, 0x2a2a36);
+        B.box(0.34, 0.08, 0.94, gxz, fy + 1.04, gz2, 0xd8b04a);
+        G.box(0.04, 0.2, 0.5, gxz + 0.16, fy + 1.18, gz2 - 0.1, 0x35e0a0);
+        B.box(0.04, 0.44, 0.2, gxz + 0.15, fy + 0.72, gz2 + 0.3, 0x35a0e0);
+        G.box(0.02, 0.1, 0.12, gxz + 0.17, fy + 0.76, gz2 + 0.3, 0x9fe8ff);
+        B.box(0.06, 0.5, 0.7, gxz + 0.24, fy + 0.72, gz2 - 0.05, GL ? 0xbfe8ff : 0xbfe8ff, 0, 0);
+        R.sign('检票口 ' + (gt2 + 1), gxz, 1.5, gz2 - 0.3, 0, 0.8, 0.22, { bg: '#1c0c16', fg: '#ffe08a', size: 32, tw: 192, th: 56 });
+        R.bar(gxz, gz2, 0.36, 0.95, 1.05, 'mall_prop');
+      }
+      R.clerk({ color: 0x8a1f34, hair: 'ponytail', hairColor: 0x2a1f1a, acc: 'cap', accColor: 0x24101c, name: '检票员小影', scale: 1.06 }, 2.9, 1.5, Math.PI, '检票员');
+      R.talk('gate', 2.9, 2.6, '把票递给检票员', '检票员小影接过票，“啪”地打了个孔：“1 号厅直走左转，2 号厅右转，祝您观影愉快！”');
+      R.talk('poster', w / 2 - 1.4, 2.0, '看今日海报', '海报灯箱一张比一张亮：《方岛奇遇记》《风之旅人》《廿七的奇妙冒险》……今晚排得满满当当。');
+      R.talk('pick', -w / 2 + 1.6, 5.6, '在取票机取票', '取票机“吱”地吐出一张热乎乎的票，上面印着：千达影城 · 今日场次。');
+      R.shop('mall_cinema', 1.0, 5.4, '买爆米花套餐 · 电影票', '欢迎光临千达影城！爆米花刚出锅，大桶焦糖味的最受欢迎，电影票检票口在里边～', '卖品员小千');
+      // 卡座休息区（左后）：3 组沙发卡座 + 茶几 + 绿植
+      for (var bt = 0; bt < 3; bt++) {
+        var bx3 = -13.5 + bt * 4.4, bz3 = -5.4;
+        R.sofa(bx3, bz3 - 1.3, 3.0, 0, 0x8a2032); R.sofa(bx3, bz3 + 1.3, 3.0, Math.PI, 0x8a2032);
+        R.table(bx3, bz3, 1.8, 0.8, 0.46, 0x24101c, 0xd8b04a, 0);
+        for (var cu = 0; cu < 3; cu++) B.cyl(0.045, 0.04, 0.14, bx3 - 0.5 + cu * 0.5, fy + 0.55, bz3 + 0.1, cu % 2 ? 0xf2d8a8 : 0xc92a3a, 8);
+        R.plant(bx3 - 2.1, bz3 - 0.9, 1.1);
+      }
+      // 中庭吊灯（金色环 + 散发暖光球）
+      B.cyl(1.8, 1.8, 0.1, 0, fy + 4.4, 0, 0x2a1c2e, 20);
+      G.cyl(1.7, 1.7, 0.08, 0, fy + 4.32, 0, 0xffe6a8, 20);
+      for (var cl2 = 0; cl2 < 10; cl2++) { var ca = cl2 / 10 * Math.PI * 2; B.sph(0.16, Math.cos(ca) * 1.45, fy + 4.05 - (cl2 % 2) * 0.28, Math.sin(ca) * 1.45, 0xfff2c8, 1); B.cyl(0.03, 0.03, 0.5, Math.cos(ca) * 1.45, fy + 4.2, Math.sin(ca) * 1.45, 0xd8b04a, 5); }
+      B.cyl(0.2, 0.24, 0.06, 0, fy + 4.54, 0, 0xd8b04a, 12);
+      // 今日排片立牌（入口右侧）
+      (function () {
+        var sx5 = 5.6, sz5 = 4.2;
+        B.cyl(0.28, 0.3, 0.08, sx5, fy + 0.04, sz5, 0x24101c, 14); B.cyl(0.05, 0.05, 1.4, sx5, fy + 0.74, sz5, 0xd8b04a, 8);
+        B.box(1.5, 1.1, 0.1, sx5, fy + 1.66, sz5, 0x2a0e1c);
+        R.sign('今日排片', sx5, 1.98, sz5 + 0.057, 0, 1.4, 0.25, { bg: '#2a0e1c', fg: '#ffe08a', size: 36, tw: 256, th: 56 });
+        R.sign('1号厅 方岛奇遇记 14:30 · 2号厅 风之旅人 15:00 · 1号厅 廿七的奇妙冒险 16:10', sx5, 1.6, sz5 + 0.057, 0, 1.42, 0.72, { bg: '#3a1426', fg: '#fff0d0', size: 22, tw: 640, th: 96 });
+        R.bar(sx5, sz5, 1.55, 0.24, 1.8, 'mall_prop');
+        R.talk('sched', sx5 - 1.1, sz5 + 0.3, '查看今日排片', '《方岛奇遇记》14:30 与 16:10，《风之旅人》15:00，《廿七的奇妙冒险》16:10——每场都还剩不少好座位。');
+      })();
+      // 绿植点缀
+      R.plant(-w / 2 + 1.2, -w / 2 + 1.2, 1.3); R.plant(w / 2 - 1.2, -w / 2 + 1.2, 1.3);
+      R.plant(-5.2, 3.5, 1.2); R.plant(10.5, -7.0, 1.2);
+      R.sign('千达影城 · 欢迎光临', 0, 3.1, zf - 0.2, Math.PI, 5.6, 0.6, { bg: '#2a0e1c', fg: '#ffe08a', size: 52 });
     },
     // ---------- 花艺生活馆（1F 西侧大店，14.8×12.5） ----------
     flower: function (R, fy) {
@@ -2461,12 +3007,12 @@
       // 入口迎宾花环拱门（贴地不挡路）
       for (var ga = 0; ga <= 10; ga++) {
         var aa = ga / 10 * Math.PI;
-        var gx = Math.cos(aa) * 1.55, gy = fy + Math.sin(aa) * 2.35 + 0.02;
+        var gx = -5.9 + Math.cos(aa) * 1.42, gy = fy + Math.sin(aa) * 2.35 + 0.02;
         R.dB.sph(0.17, gx, gy + 0.06, zf - 0.55, 0x3f8a48, 1, 1, 1);
         if (ga % 2 === 0) R.dB.sph(0.12, gx * 1.03, gy + 0.2, zf - 0.5, FC[ga % FC.length], 1, 1, 1);
       }
-      R.dB.cyl(0.05, 0.06, 2.35, -1.55, fy + 1.175, zf - 0.55, 0x6b5236, 8);
-      R.dB.cyl(0.05, 0.06, 2.35, 1.55, fy + 1.175, zf - 0.55, 0x6b5236, 8);
+      R.dB.cyl(0.05, 0.06, 2.35, -5.9 - 1.42, fy + 1.175, zf - 0.55, 0x6b5236, 8);
+      R.dB.cyl(0.05, 0.06, 2.35, -5.9 + 1.42, fy + 1.175, zf - 0.55, 0x6b5236, 8);
       // 后墙绿底招牌区
       R.dB.box(7.0, 1.55, 0.1, 0, fy + 3.0, zb + 0.22, 0x24563a);
       R.dB.box(7.15, 0.09, 0.14, 0, fy + 3.8, zb + 0.24, 0xd9b56a);
@@ -2645,6 +3191,405 @@
       R.dB.sph(0.2, 1.62, fy + 0.42, 2.28, 0x4f9a52, 0.8, 1, 1);
       R.dB.sph(0.13, 1.46, fy + 0.34, 2.24, 0x62b062, 1.2, 0.8, 0.8);
       R.talk('wash', 0, -0.2, '洗个手', '感应水龙头哗啦啦出水，洗手液是淡淡的柠檬味，边上还有烘手机。');
+    },
+// ---------- 海中捞火锅（3F 西翼大店 36×20：等位区 / 明档厨房 / 小料台 / 方桌四宫格 / 捞面表演 / 收银迎宾） ----------
+    hotpot: function (R, fy, r) {
+      var w = R.w, d = R.d, zb = R.zb, zf = R.zf;
+      var B = R.dB, G = R.dG, GL = R.dGlass;
+      // 地面：深红棕地砖 + 暗金缝线
+      B.box(w - 0.6, 0.02, d - 0.6, 0, fy + 0.012, 0, 0x552a21);
+      for (var gx = -8; gx <= 8; gx++) B.box(0.03, 0.012, d - 0.7, gx * 2.1, fy + 0.024, 0, 0x6b382c);
+      for (var gz = -4; gz <= 4; gz++) B.box(w - 0.7, 0.012, 0.03, 0, fy + 0.024, gz * 2.2, 0x6b382c);
+      // 后墙：暗红木饰面 + 金色腰线 + 大字招牌
+      B.box(w - 0.8, 3.72, 0.16, 0, fy + 1.95, zb + 0.2, 0x6b1d18);
+      B.box(w - 0.8, 0.09, 0.2, 0, fy + 3.76, zb + 0.22, 0xd9a441);
+      B.box(w - 0.8, 0.09, 0.2, 0, fy + 2.28, zb + 0.22, 0xd9a441);
+      R.sign('海中捞火锅 · HAIDILAO HOTPOT', 2, 3.26, zb + 0.33, 0, 12.5, 1.0, { bg: '#7a1a14', fg: '#ffe6b0', size: 66, tw: 1024, th: 96 });
+      R.sign('番茄锅 · 牛油麻辣 · 菌汤三拼 · 师傅现场捞面 · 24 小时营业', 2, 2.6, zb + 0.33, 0, 10.4, 0.44, { bg: '#8f2620', fg: '#ffe9c8', size: 36 });
+      // ---- 明档厨房（后墙左段 x -14..-3.4）----
+      R.sign('明档厨房 · 鲜切现涮', -8.7, 2.02, zb + 0.33, 0, 3.8, 0.5, { bg: '#4a120e', fg: '#ffe6b0', size: 44 });
+      B.box(10.6, 0.06, 0.04, -8.7, fy + 2.42, zb + 0.34, 0xffe0a0);
+      G.box(10.2, 0.5, 0.03, -8.7, fy + 3.08, zb + 0.35, 0xff8a3a);
+      R.counterX(-13.9, -3.5, zb + 1.2, 0.98, 0xbfc9cf, 0xe6eef2, 0.74);
+      for (var p = 0; p < 4; p++) {
+        var px = -12.6 + p * 2.45;
+        B.cyl(0.42, 0.34, 0.4, px, fy + 1.2, zb + 1.2, 0x8a949c, 14);
+        B.cyl(0.46, 0.46, 0.06, px, fy + 1.43, zb + 1.2, 0x6a747c, 14);
+        B.cyl(0.3, 0.3, 0.04, px, fy + 1.465, zb + 1.2, [0xd8572a, 0xc9a26a, 0xc9402a, 0x8a5a34][p], 12);
+        B.cyl(0.035, 0.035, 0.55, px + 0.3, fy + 1.52, zb + 1.2, 0x9a7a54, 6);
+        G.box(0.5, 0.05, 0.02, px, fy + 1.05, zb + 1.58, 0xff8a3a);
+        // 肉卷 / 毛肚 / 菜篮备菜盘
+        var tray = [[0xd85a5a, 0xf7c6c0], [0x3a2a22, 0x5a4034], [0x5a9a3a, 0x7fc45a], [0xf2ead0, 0xe8dcc0]][p];
+        B.cyl(0.3, 0.26, 0.05, px - 0.02, fy + 1.0, zb + 1.62, 0xf8f6f0, 12);
+        B.cyl(0.24, 0.24, 0.045, px - 0.02, fy + 1.03, zb + 1.62, tray[0], 10);
+        for (var sl = 0; sl < 4; sl++) B.box(0.3, 0.02, 0.07, px - 0.02, fy + 1.06 + sl * 0.012, zb + 1.56 + sl * 0.04, tray[1]);
+      }
+      R.clerk({ color: 0xf2f2ee, hair: 'short', hairColor: 0x222222, acc: 'cap', accColor: 0xffffff, name: '主厨阿捞', scale: 1.12 }, -8.0, zb + 2.28, 0, '主厨阿捞');
+      // 挂勺 / 漏勺架
+      B.box(3.2, 0.08, 0.1, -8.4, fy + 2.72, zb + 0.44, 0x9aa4ab);
+      for (var ld = 0; ld < 6; ld++) { B.cyl(0.015, 0.015, 0.62, -9.7 + ld * 0.52, fy + 2.4, zb + 0.5, 0xbfc9cf, 5); B.cyl(0.11, 0.08, 0.06, -9.7 + ld * 0.52, fy + 2.08, zb + 0.5, 0x9fb0ba, 8); }
+      // ---- 小料台（后墙中段 x -2..8.6）----
+      R.sign('小料台 · 自选 12 种调料', 3.3, 2.02, zb + 0.33, 0, 5.2, 0.5, { bg: '#4a120e', fg: '#ffe6b0', size: 44 });
+      R.counterX(-2.2, 8.8, zb + 1.2, 0.96, 0x8a5a3a, 0xfaf2e2, 0.76);
+      var SC2 = [0xd9b06a, 0x8a4a2a, 0x5a8a3a, 0xe85a3a, 0xf2ead0, 0x3a2a22, 0xc9d8a0, 0xd85a6a, 0xe8c07a, 0x7a4a2a, 0xf2d8a0, 0x9a3a2a];
+      for (var s2 = 0; s2 < 12; s2++) {
+        var sx2 = -1.6 + s2 * 0.88;
+        B.cyl(0.17, 0.13, 0.12, sx2, fy + 1.06, zb + 1.2, 0xf8f6f0, 12);
+        B.cyl(0.13, 0.13, 0.02, sx2, fy + 1.13, zb + 1.2, SC2[s2], 12);
+        B.box(0.05, 0.03, 0.36, sx2 + 0.15, fy + 1.1, zb + 1.06, 0xc9a26a);
+      }
+      // 防飞沫玻璃 + 果盘 / 小食碟 / 碗摞
+      GL.box(10.6, 0.44, 0.04, 3.3, fy + 1.42, zb + 1.56, 0xdff3fb);
+      B.box(10.7, 0.05, 0.08, 3.3, fy + 1.68, zb + 1.56, 0xbfc9cf);
+      for (var fw = 0; fw < 3; fw++) {
+        B.cyl(0.26, 0.22, 0.08, 6.8 + fw * 0.62, fy + 1.05, zb + 1.2, 0xf8f6f0, 12);
+        for (var fc = 0; fc < 6; fc++) B.sph(0.09, 6.8 + fw * 0.62 + Math.cos(fc * 1.05) * 0.13, fy + 1.13, zb + 1.2 + Math.sin(fc * 1.05) * 0.13, [0xf08a5a, 0x7fc45a, 0xf2c84a, 0xd84a3a][(fw + fc) % 4], 1);
+      }
+      for (var bw = 0; bw < 3; bw++) for (var bl = 0; bl < 6; bl++) B.cyl(0.1, 0.075, 0.05, -1.9, fy + 1.07 + bl * 0.045, zb + 1.05 + bw * 0.22, 0xf8f6f0, 10);
+      R.clerk({ color: 0xd84a3a, hair: 'bun', hairColor: 0x2a1a14, acc: 'cap', accColor: 0xfff2e0, name: '小料台阿姨', scale: 1.04 }, 2.2, zb + 2.28, 0, '小料台阿姨');
+      // ---- 饮料 / 酸梅汤冰柜（后墙右段 x 9.6..15.6）----
+      R.sign('酸梅汤 · 豆浆 · 小零食 自取', 12.4, 2.02, zb + 0.33, 0, 4.0, 0.42, { bg: '#4a120e', fg: '#ffe6b0', size: 38 });
+      for (var fr = 0; fr < 2; fr++) {
+        var fx = 11.2 + fr * 1.6;
+        B.box(1.5, 2.1, 0.74, fx, fy + 1.05, zb + 0.66, 0x9fb4c0);
+        GL.box(1.34, 1.5, 0.06, fx, fy + 1.24, zb + 1.05, 0xe0f4fb);
+        for (var lv = 0; lv < 3; lv++) for (var b2 = 0; b2 < 4; b2++) bgBottle(B, fx - 0.45 + b2 * 0.3, fy + 0.52 + lv * 0.5, zb + 1.0, PAL_DRINK[(lv + b2 + fr) % PAL_DRINK.length], 0.85);
+        B.box(0.05, 0.5, 0.05, fx + 0.62, fy + 1.24, zb + 1.09, 0xdfe6ea);
+        R.bar(fx, zb + 0.66, 1.56, 0.8, 2.1, 'mall_shelf');
+      }
+      B.box(0.6, 0.5, 0.36, 12.4, fy + 1.1, zb + 0.62, 0xd9a441); B.cyl(0.2, 0.16, 0.4, 12.4, fy + 1.5, zb + 0.62, 0x8a3a2a, 12);
+      // ---- 餐桌区：方桌 + 四宫格锅底 + 菜品盘 + 方凳 ----
+      var TCOL = [0x8a4a2c, 0x6a3a24, 0x7a3f28];
+      var colsX = [-8.7, -5.7, -2.7, 2.7, 5.7, 8.7, 11.7, 14.6];
+      var rowsZ = [-6.7, -3.9, -1.1, 1.7];
+      var pls = [[-0.42, -0.28, 0xd85a5a, 0xe86a6a], [0.4, -0.3, 0x3a2a22, 0x2a1c16], [0.44, 0.28, 0xf2b6b0, 0xf7c6c0], [-0.4, 0.3, 0x5a9a3a, 0x6fbf5a]];
+      var STS = [[-0.95, 0], [0.95, 0], [0, -0.95], [0, 0.95]];
+      for (var ci = 0; ci < colsX.length; ci++) for (var ri = 0; ri < rowsZ.length; ri++) {
+        var tx = colsX[ci], tz = rowsZ[ri];
+        if (ci === 1 && ri === 0) continue; // 通往明档的走道口
+        if (ci >= 5 && ri === 3) continue; // 右侧留给表演台
+        var tcol = TCOL[(ci + ri) % TCOL.length];
+        B.box(1.16, 0.08, 1.16, tx, fy + 0.76, tz, tcol);
+        B.box(0.14, 0.72, 0.14, tx, fy + 0.37, tz, 0x4a2a1a);
+        B.box(0.5, 0.06, 0.5, tx, fy + 0.03, tz, 0x3a2216);
+        R.bar(tx, tz, 1.26, 1.26, 0.82, 'mall_table');
+        // 电磁炉 + 四宫格锅
+        B.cyl(0.27, 0.27, 0.03, tx, fy + 0.815, tz, 0x1c1c20, 16);
+        B.cyl(0.3, 0.26, 0.16, tx, fy + 0.9, tz, 0x2f3036, 16);
+        B.cyl(0.29, 0.29, 0.03, tx, fy + 0.985, tz, [0xd8572a, 0xc23a22, 0x9a7a4a, 0xd8572a][(ci + ri) % 4], 16);
+        B.box(0.56, 0.035, 0.04, tx, fy + 0.992, tz, 0xd0d4d8);
+        B.box(0.04, 0.035, 0.56, tx, fy + 0.992, tz, 0xd0d4d8);
+        B.box(0.1, 0.05, 0.1, tx - 0.33, fy + 0.92, tz, 0x2f3036); B.box(0.1, 0.05, 0.1, tx + 0.33, fy + 0.92, tz, 0x2f3036);
+        B.sph(0.04, tx - 0.13, fy + 1.0, tz + 0.11, 0x5a8a3a, 1); B.sph(0.035, tx + 0.15, fy + 1.0, tz - 0.09, 0x8a1a12, 1);
+        // 菜品盘
+        for (var pi = 0; pi < 4; pi++) {
+          var plx = tx + pls[pi][0], plz = tz + pls[pi][1];
+          B.cyl(0.2, 0.16, 0.04, plx, fy + 0.82, plz, 0xf8f6f0, 12);
+          B.cyl(0.155, 0.155, 0.03, plx, fy + 0.85, plz, pls[pi][2], 10);
+          if (pi === 0) B.box(0.24, 0.025, 0.1, plx, fy + 0.872, plz, pls[pi][3]);
+          else if (pi === 1) B.box(0.22, 0.03, 0.16, plx, fy + 0.87, plz, pls[pi][3]);
+          else if (pi === 2) B.sph(0.075, plx, fy + 0.88, plz, pls[pi][3], 0.7);
+          else B.sph(0.075, plx, fy + 0.885, plz, pls[pi][3], 0.8);
+        }
+        // 蘸料碗 / 筷子 / 饮料杯
+        B.cyl(0.08, 0.06, 0.06, tx - 0.3, fy + 0.83, tz - 0.52, 0xf8f6f0, 10);
+        B.cyl(0.06, 0.06, 0.02, tx - 0.3, fy + 0.865, tz - 0.52, (ci + ri) % 2 ? 0xc9a26a : 0xd85a3a, 10);
+        B.box(0.03, 0.015, 0.3, tx + 0.24, fy + 0.815, tz - 0.53, 0x8a5a3a);
+        B.cyl(0.05, 0.04, 0.14, tx + 0.32, fy + 0.87, tz + 0.52, (ci + ri) % 3 === 0 ? 0xd84a3a : 0x8fd4f0, 8);
+        // 四张方凳
+        for (var s4 = 0; s4 < 4; s4++) {
+          var stx = tx + STS[s4][0], stz = tz + STS[s4][1];
+          B.cyl(0.2, 0.17, 0.44, stx, fy + 0.23, stz, 0x8a3a26, 10);
+          B.cyl(0.21, 0.21, 0.05, stx, fy + 0.47, stz, 0xd9a05a, 10);
+        }
+      }
+      // ---- 等位区（左前）：长椅 + 小吃台 + 叫号屏 ----
+      R.sofa(-15.6, 3.6, 2.6, 1, 0xc84a32); R.sofa(-15.6, 5.2, 2.6, -1, 0xc84a32); R.sofa(-15.6, 6.8, 2.6, 1, 0xb8402a);
+      R.box(-13.2, 5.2, 1.1, 0.5, 1.5, 0x8a3a26, 'mall_table'); B.box(1.16, 0.05, 1.56, -13.2, fy + 0.52, 5.2, 0xd9a05a);
+      B.cyl(0.2, 0.18, 0.3, -13.2, fy + 0.7, 5.0, 0xf2c84a, 12); B.cyl(0.18, 0.15, 0.26, -13.05, fy + 0.68, 5.42, 0xd85a4a, 12);
+      B.cyl(0.07, 0.07, 0.26, -13.42, fy + 0.68, 5.38, 0x8a5a34, 10); B.cyl(0.05, 0.05, 0.34, -13.42, fy + 0.74, 5.38, 0xc9a26a, 8);
+      for (var cp = 0; cp < 4; cp++) B.cyl(0.045, 0.035, 0.08, -13.54 + cp * 0.1, fy + 0.6, 5.26, 0xf8f6f0, 8);
+      // 叫号屏（立式）
+      B.box(0.5, 0.08, 0.4, -11.4, fy + 0.04, 4.2, 0x2f3036);
+      B.cyl(0.05, 0.05, 1.2, -11.4, fy + 0.66, 4.2, 0x9aa4ab, 8);
+      B.box(1.3, 0.7, 0.1, -11.4, fy + 1.58, 4.2, 0x1c222a);
+      G.box(1.16, 0.54, 0.03, -11.4, fy + 1.6, 4.26, 0xff7a3a);
+      R.sign('A018 · 前方等候 3 桌', -11.4, 1.62, 4.29, 0, 1.1, 0.5, { bg: '#2a1a14', fg: '#ffe08a', size: 46, tw: 384, th: 128 });
+      R.bar(-11.4, 4.2, 1.36, 0.5, 1.95, 'mall_prop');
+      R.sign('等位区 · 免费小吃与酸梅汤', -15.4, 2.95, 5.2, Math.PI / 2, 3.4, 0.5, { bg: '#6b1d18', fg: '#ffe6b0', size: 40 });
+      // ---- 迎宾台 / 收银（右前）----
+      R.counterX(6.4, 9.8, 7.7, 1.06, 0x7a241c, 0xfaf0e0, 0.7);
+      B.box(0.5, 0.34, 0.08, 7.4, fy + 1.25, 7.58, 0x1c222a); G.box(0.4, 0.24, 0.02, 7.4, fy + 1.27, 7.63, 0x7fe4ff);
+      B.box(0.56, 0.44, 0.06, 8.8, fy + 1.32, 7.7, 0x8a1f1a); G.box(0.46, 0.3, 0.02, 8.8, fy + 1.34, 7.74, 0xffe08a);
+      for (var nb = 0; nb < 5; nb++) B.box(0.16, 0.22, 0.03, 8.1 + nb * 0.14, fy + 1.2, 7.9, [0xffd23f, 0xff8fb8, 0x7fe4ff, 0x8aff7a, 0xffe08a][nb]);
+      B.box(0.24, 0.14, 0.24, 6.8, fy + 1.16, 7.66, 0xd9a441); for (var cd = 0; cd < 4; cd++) B.cyl(0.05, 0.04, 0.03, 6.74 + (cd % 2) * 0.12, fy + 1.25 + Math.floor(cd / 2) * 0.03, 7.66 + (cd % 2) * 0.1, [0xd84a3a, 0x8a4a2a, 0xf2c84a, 0xd85a8a][cd], 8);
+      R.clerk({ color: 0xc8402a, hair: 'ponytail', hairColor: 0x2a1a14, acc: 'bow', accColor: 0xffe08a, name: '迎宾小海', scale: 1.08 }, 8.1, 8.55, Math.PI, '迎宾小海');
+      R.sign('迎宾台 · 取号 / 结账', 8.1, 2.42, 7.9, 0, 3.4, 0.46, { bg: '#6b1d18', fg: '#ffe6b0', size: 40 });
+      // 立式菜单牌（入口右侧）
+      R.box(4.6, 8.4, 0.7, 0.06, 0.42, 0x8a1f1a, 'mall_prop');
+      B.cyl(0.04, 0.04, 1.3, 4.6, fy + 0.72, 8.4, 0x9a7a54, 6);
+      R.sign('今日锅底', 4.6, 1.62, 8.42, 0, 0.66, 0.78, { bg: '#faf0dc', fg: '#7a1a14', size: 40, tw: 128, th: 160 });
+      // ---- 捞面表演台（右侧）----
+      R.box(13.4, 4.6, 1.9, 0.26, 1.9, 0x6b1d18, 'mall_prop'); B.box(2.0, 0.05, 2.0, 13.4, fy + 0.28, 4.6, 0xd9a441);
+      R.clerk({ color: 0xf2f2ee, hair: 'short', hairColor: 0x222222, acc: 'cap', accColor: 0xd9a441, name: '捞面师傅', scale: 1.14 }, 13.4, 4.6, 0, '捞面师傅');
+      for (var nd = 0; nd < 7; nd++) {
+        var na = nd * 0.9;
+        B.cyl(0.035, 0.035, 0.5, 13.4 + Math.cos(na) * 0.95, fy + 1.42 + Math.sin(na * 2) * 0.08, 4.6 + Math.sin(na) * 0.95, 0xfaf2dc, 6);
+      }
+      B.cyl(0.3, 0.24, 0.2, 13.4, fy + 1.36, 4.6, 0x8a949c, 12); B.cyl(0.22, 0.22, 0.03, 13.4, fy + 1.47, 4.6, 0xd8572a, 10);
+      R.sign('捞面表演 18:30 / 20:00', 13.4, 2.9, 4.6, Math.PI / 2, 3.0, 0.46, { bg: '#6b1d18', fg: '#ffe08a', size: 40 });
+      // ---- 服务员 ×2 ----
+      R.clerk({ color: 0xc8402a, hair: 'bun', hairColor: 0x2a1a14, acc: 'cap', accColor: 0xfff2e0, name: '服务员阿中', scale: 1.02 }, -5.7, -5.2, 0.3, '服务员阿中');
+      R.clerk({ color: 0xc8402a, hair: 'short', hairColor: 0x1a1a1a, acc: 'cap', accColor: 0xfff2e0, name: '服务员小捞', scale: 1.02 }, 5.7, 0.4, -0.4, '服务员小捞');
+      // 绿植
+      R.plant(-17.0, zb + 1.0, 1.5); R.plant(16.8, zb + 1.0, 1.4); R.plant(15.8, 8.8, 1.3); R.plant(-9.6, 8.8, 1.2);
+      // 交互
+      var sp = R.tx(7.4, 6.6);
+      spot(R.def, 'mt_' + R.key + '_shop', sp[0], sp[1], 2.5, '取号等位 · 点锅底', function () { XF.ui.shop.openShop('mall_hotpot', null, { title: r.name, clerkLine: '欢迎光临海中捞火锅！等位区有酸梅汤和小零食，边吃边等～番茄锅配虾滑、捞面表演都别错过。', clerkName: '迎宾小海' }); }, { y: fy + 0.9 });
+      R.talk('sauce', 3.3, zb + 2.3, '调一碗蘸料', '芝麻酱两勺、香油一勺，再撒上蒜泥、葱花和小米辣……碗里调得喷香。');
+      R.talk('waiting', -14.0, 5.2, '在等位区吃点小零食', '等位区的酸梅汤、爆米花和小麻花随便吃，叫号屏显示还差 3 桌。');
+      R.talk('noodle', 13.4, 5.9, '看捞面表演', '师傅手腕一抖，面条像彩带一样绕着火锅炉转了三圈，稳稳落进锅里。');
+    },
+    // ---------- 河马先生 · 仓储主卖场（4F 西翼大店 36×20：托盘货架 / 大冷柜 / 试吃台 / 烤鸡档 / 收银线 / 自助收银 / 会员服务台） ----------
+    samclub: function (R, fy, r) {
+      var w = R.w, d = R.d, zb = R.zb, zf = R.zf;
+      var B = R.dB, G = R.dG, GL = R.dGlass;
+      var KRAFT = [0xc9a878, 0xb98e5f, 0xd9b98a, 0xa8825a];
+      var COLZ = [0xd85a4a, 0x4a8ac0, 0xf2b84b, 0x7fc97a, 0xc9a0e8, 0xff8f5a];
+      // 地面：水泥灰地坪 + 伸缩缝 + 黄色通道线
+      B.box(w - 0.6, 0.02, d - 0.6, 0, fy + 0.012, 0, 0xa9afac);
+      for (var gx = -8; gx <= 8; gx++) B.box(0.025, 0.012, d - 0.7, gx * 2.2, fy + 0.024, 0, 0x959b98);
+      for (var gz = -4; gz <= 4; gz++) B.box(w - 0.7, 0.012, 0.025, 0, fy + 0.024, gz * 2.4, 0x959b98);
+      var aisleX = [-9.9, -5.8, 2.1, 6.0, 9.6, 12.9];
+      for (var ai = 0; ai < aisleX.length; ai++) {
+        B.box(0.09, 0.014, 11.0, aisleX[ai] - 0.72, fy + 0.03, -2.2, 0xf0c22e);
+        B.box(0.09, 0.014, 11.0, aisleX[ai] + 0.72, fy + 0.03, -2.2, 0xf0c22e);
+      }
+      // 后墙：蓝底招牌墙 + 大字招牌
+      B.box(w - 0.8, 3.72, 0.16, 0, fy + 1.95, zb + 0.2, 0x0f4a6a);
+      B.box(w - 0.8, 0.1, 0.2, 0, fy + 3.78, zb + 0.22, 0xffd23f);
+      R.sign('河马先生 · MR. HIPPO CLUB', 0, 3.24, zb + 0.33, 0, 12.0, 0.98, { bg: '#0d4a66', fg: '#ffe66b', size: 68, tw: 1024, th: 96 });
+      R.sign('会员制仓储超市 · 整箱更划算 · 试吃管够 · 会员卡全球通用', 0, 2.52, zb + 0.33, 0, 10.8, 0.44, { bg: '#125a7a', fg: '#eaf8ff', size: 36 });
+      // 货架层高
+      var rackY = [fy + 0.35, fy + 1.55, fy + 2.75];
+      // 工具：木托盘 + 2×2 整箱堆
+      function cartons(x, y, z, nx, nz, c1, c2) {
+        for (var i = 0; i < nx; i++) for (var j = 0; j < nz; j++) {
+          var bx2 = x + (i - (nx - 1) / 2) * 0.5, bz2 = z + (j - (nz - 1) / 2) * 0.5;
+          var c = (i + j) % 3 === 0 ? c2 : c1;
+          B.box(0.46, 0.36, 0.46, bx2, y + 0.18, bz2, c);
+          B.box(0.47, 0.05, 0.47, bx2, y + 0.31, bz2, (i + j) % 2 ? 0xfff4da : 0xf2e2c0);
+          if ((i + j + nx) % 2 === 0) B.box(0.44, 0.34, 0.44, bx2, y + 0.36 + 0.17, bz2, (i * 2 + j) % 3 === 0 ? c2 : c1);
+        }
+      }
+      function pallet(x, y, z, c1, c2, swap2) {
+        var pw = swap2 ? 1.3 : 1.1, pd = swap2 ? 1.1 : 1.3;
+        B.box(pw, 0.12, pd, x, y + 0.06, z, 0xc9a26a);
+        B.box(pw * 0.9, 0.05, pd * 0.9, x, y + 0.02, z, 0x8a6a42);
+        B.box(pw, 0.04, 0.1, x - pw * 0.32, y + 0.06, z - pd * 0.4, 0x8a6a42); B.box(pw, 0.04, 0.1, x + pw * 0.32, y + 0.06, z + pd * 0.4, 0x8a6a42);
+        cartons(x, y + 0.12, z, 2, 2, c1, c2);
+      }
+      // ---- 后墙左段：重型托盘货架（5 跨 × 3 层，蓝立柱橙横梁）----
+      for (var bay = 0; bay < 5; bay++) {
+        var bx0 = -17.2 + bay * 2.55;
+        B.box(0.1, 3.55, 0.1, bx0, fy + 1.78, zb + 0.95, 0x2a5a9a); B.box(0.1, 3.55, 0.1, bx0, fy + 1.78, zb + 2.05, 0x2a5a9a);
+        B.box(0.05, 0.05, 1.2, bx0, fy + 2.9, zb + 1.5, 0x2a5a9a);
+        for (var lv = 0; lv < 3; lv++) {
+          var by = rackY[lv];
+          B.box(2.46, 0.12, 0.08, bx0 + 1.27, by + 0.42, zb + 0.95, 0xf07020);
+          B.box(2.46, 0.12, 0.08, bx0 + 1.27, by + 0.42, zb + 2.05, 0xf07020);
+          B.box(2.44, 0.05, 1.12, bx0 + 1.27, by + 0.35, zb + 1.5, 0xd8d2c2);
+          var cc = [KRAFT[(bay + lv) % 4], COLZ[(bay * 2 + lv) % 6]];
+          pallet(bx0 + 0.66, by + 0.38, zb + 1.5, cc[0], cc[1], false);
+          pallet(bx0 + 1.88, by + 0.38, zb + 1.5, cc[0], cc[1], false);
+        }
+        R.bar(bx0 + 1.27, zb + 1.5, 2.55, 1.24, 3.2, 'mall_shelf');
+      }
+      R.sign('整箱更划算 · 会员批量价', -10.8, 3.02, zb + 0.36, 0, 5.6, 0.44, { bg: '#0d4a66', fg: '#ffe66b', size: 40 });
+      // ---- 后墙右段：冷库卷帘门 / 员工通道 / 灭火器 ----
+      function rollDoor(x, ww, label, col, bgc) {
+        B.box(ww + 0.5, 3.15, 0.16, x, fy + 1.52, zb + 0.3, 0x5a666e);
+        B.box(ww, 2.7, 0.1, x, fy + 1.36, zb + 0.4, col);
+        for (var r2 = 0; r2 < 7; r2++) B.box(ww - 0.06, 0.03, 0.04, x, fy + 0.3 + r2 * 0.36, zb + 0.46, 0x2f3a42);
+        for (var hy = 0; hy < 8; hy++) B.box(0.16, 0.22, 0.04, x - ww / 2 + 0.16 + hy * (ww - 0.32) / 7, fy + 2.82, zb + 0.47, hy % 2 ? 0xf2c230 : 0x2a2a2a);
+        B.box(ww + 0.16, 0.12, 0.2, x, fy + 2.92, zb + 0.42, 0xd9a441);
+        R.sign(label, x, 2.58, zb + 0.5, 0, ww * 0.86, 0.42, { bg: bgc || '#123c54', fg: '#eaf8ff', size: 42 });
+        R.bar(x, zb + 0.45, ww + 0.3, 0.3, 3.0, 'mall_wall');
+      }
+      rollDoor(-1.4, 2.6, '冷库 · 闲人免进', 0x9fb0bc, '#123c54');
+      rollDoor(2.5, 2.2, '员工通道 · STAFF ONLY', 0x8a99a4, '#2c3a44');
+      B.box(0.72, 0.9, 0.26, 5.0, fy + 1.12, zb + 0.34, 0xd83a2a); B.box(0.56, 0.16, 0.04, 5.0, fy + 1.24, zb + 0.48, 0xffffff);
+      B.box(0.06, 0.06, 0.06, 5.0, fy + 1.64, zb + 0.36, 0x2a2a2a);
+      // ---- 河马烤鸡 · 烘焙熟食档口（后墙右段 x 6.6..14.6）----
+      R.sign('河马烤鸡 · 现烤现卖 ¥39.8', 10.6, 3.0, zb + 0.44, 0, 5.6, 0.58, { bg: '#b8401f', fg: '#fff2d0', size: 50 });
+      R.sign('瑞士卷 · 麻薯 · 华夫饼 · 烤鸡腿 新鲜出炉', 10.6, 2.48, zb + 0.44, 0, 5.4, 0.36, { bg: '#c85a2a', fg: '#fff2d0', size: 34 });
+      R.counterX(6.8, 14.4, zb + 1.3, 1.05, 0xd9cbb4, 0xfff8ec, 0.76);
+      GL.box(6.0, 1.0, 0.06, 10.6, fy + 1.64, zb + 1.68, 0xfff0d0);
+      B.box(6.14, 0.08, 0.52, 10.6, fy + 1.1, zb + 1.36, 0xbfc9cf);
+      B.box(6.14, 0.08, 0.52, 10.6, fy + 1.44, zb + 1.36, 0xbfc9cf);
+      B.box(6.1, 0.1, 0.8, 10.6, fy + 2.16, zb + 1.36, 0x8a6a4a);
+      G.box(5.8, 0.05, 0.05, 10.6, fy + 2.1, zb + 1.74, 0xffb040);
+      for (var ck = 0; ck < 6; ck++) {
+        var ckx = 8.1 + ck * 1.0;
+        B.cyl(0.36, 0.36, 0.03, ckx, fy + 1.15, zb + 1.36, 0x4a4f55, 14);
+        for (var cj = 0; cj < 2; cj++) {
+          B.sph(0.19, ckx - 0.17 + cj * 0.34, fy + 1.35, zb + 1.34 + (cj % 2) * 0.14, 0xd9862a, 0.82, 1.15, 0.9);
+          B.sph(0.06, ckx - 0.2 + cj * 0.4, fy + 1.45, zb + 1.42, 0xf2c26a, 0.8);
+        }
+        if (ck < 5) { B.cyl(0.3, 0.3, 0.03, ckx + 0.5, fy + 1.47, zb + 1.36, 0x4a4f55, 14); for (var mf = 0; mf < 5; mf++) bgBread(B, ckx + 0.3 + (mf % 3) * 0.16, fy + 1.5, zb + 1.3 + Math.floor(mf / 3) * 0.14, [0xf2d8a0, 0xe8c07a, 0xd9a86a][mf % 3], 0.9); }
+      }
+      for (var cr2 = 0; cr2 < 3; cr2++) { B.box(0.42, 0.06, 0.28, 13.6, fy + 1.1 + (cr2 % 2) * 0.05, zb + 1.22 + cr2 * 0.14, 0xd0d6da); for (var rl = 0; rl < 3; rl++) B.cyl(0.075, 0.075, 0.14, 13.46 + rl * 0.14, fy + 1.17, zb + 1.22 + cr2 * 0.14, [0xf7e8d0, 0xf2b8c8, 0xe8d2a8][rl], 10); }
+      R.clerk({ color: 0xf2efe6, hair: 'bun', hairColor: 0x3a2a1a, acc: 'cap', accColor: 0xb8401f, name: '烤鸡师傅', scale: 1.1 }, 9.4, zb + 2.4, 0, '烤鸡师傅');
+      // ---- 左墙：冷冻食品玻璃门冰柜 ×5 ----
+      for (var fz = 0; fz < 5; fz++) {
+        var fx0 = -w / 2 + 0.7, fz0 = -8.5 + fz * 2.0;
+        B.box(1.0, 2.1, 1.9, fx0, fy + 1.05, fz0, 0xe8eef2);
+        GL.box(0.05, 1.55, 1.7, fx0 + 0.53, fy + 1.22, fz0, 0xd6eefb);
+        B.box(0.08, 0.12, 1.8, fx0 + 0.5, fy + 2.04, fz0, 0x9fb4bc); B.box(0.08, 0.12, 1.8, fx0 + 0.5, fy + 0.3, fz0, 0x9fb4bc);
+        B.box(0.05, 0.05, 0.08, fx0 + 0.58, fy + 1.3, fz0 + 0.82, 0xdfe6ea);
+        B.box(0.05, 0.05, 0.08, fx0 + 0.58, fy + 1.3, fz0 - 0.82, 0xdfe6ea);
+        for (var fl = 0; fl < 5; fl++) for (var fb = 0; fb < 3; fb++) bgBox(B, fx0 + 0.32, fy + 0.42 + fl * 0.32, fz0 - 0.6 + fb * 0.6, [0xf7c6d9, 0x9fd8ef, 0xffe08a, 0xb8e6c9, 0xff8f6b, 0xc9a0e8][(fl + fb + fz) % 6], 1.05);
+        R.bar(fx0, fz0, 1.06, 1.94, 2.1, 'mall_shelf');
+      }
+      R.sign('冷冻食品 · 冰淇淋 · 速冻水饺', -w / 2 + 1.3, 2.78, -4.5, Math.PI / 2, 4.0, 0.46, { bg: '#125a7a', fg: '#eaf8ff', size: 40 });
+      // ---- 中央双面重型货架排 ×5（两侧各放托盘整箱）----
+      var rackXs = [-7.6, -4.0, 4.2, 7.8, 11.4];
+      for (var rx2 = 0; rx2 < rackXs.length; rx2++) {
+        var rx = rackXs[rx2], zA = -8.2, zB = 1.9;
+        for (var up = 0; up <= 4; up++) {
+          var uz = zA + (zB - zA) * up / 4;
+          B.box(0.1, 3.3, 0.1, rx - 0.5, fy + 1.65, uz, 0x2a5a9a); B.box(0.1, 3.3, 0.1, rx + 0.5, fy + 1.65, uz, 0x2a5a9a);
+        }
+        for (var lv2 = 0; lv2 < 3; lv2++) {
+          var ry2 = rackY[lv2];
+          B.box(0.08, 0.12, zB - zA, rx - 0.5, ry2 + 0.42, (zA + zB) / 2, 0xf07020); B.box(0.08, 0.12, zB - zA, rx + 0.5, ry2 + 0.42, (zA + zB) / 2, 0xf07020);
+          B.box(1.1, 0.05, zB - zA, rx, ry2 + 0.35, (zA + zB) / 2, 0xd8d2c2);
+          for (var seg2 = 0; seg2 < 4; seg2++) {
+            var pz2 = zA + 1.34 + seg2 * 2.5;
+            var base2 = rx2 * 3 + lv2 * 2 + seg2;
+            var cA = KRAFT[base2 % 4], cB = COLZ[base2 % 6];
+            pallet(rx - 0.58, ry2 + 0.38, pz2, cA, cB, true);
+            if ((seg2 + lv2) % 3 !== 2) pallet(rx + 0.58, ry2 + 0.38, pz2, cA, cB, true);
+          }
+        }
+        R.bar(rx, (zA + zB) / 2, 1.3, zB - zA, 3.3, 'mall_shelf');
+      }
+      // 通道上空双面吊牌
+      var aNames = ['冷冻食品', '粮油调味 · 整箱装', '零食饮料 · 大包装', '家清日用 · 纸品', '母婴 · 宠物', '烘焙 · 熟食'];
+      for (var ad = 0; ad < aisleX.length; ad++) {
+        var axx = aisleX[ad];
+        B.cyl(0.025, 0.025, 0.55, axx - 1.0, fy + 3.78, -1.6, 0x8a949c, 5); B.cyl(0.025, 0.025, 0.55, axx + 1.0, fy + 3.78, -1.6, 0x8a949c, 5);
+        B.box(2.3, 0.56, 0.08, axx, fy + 3.22, -1.6, 0x0f4a9a);
+        R.sign(aNames[ad], axx, 3.22, -1.55, 0, 2.1, 0.46, { bg: '#0f4a9a', fg: '#ffffff', size: 42 });
+        R.sign(aNames[ad], axx, 3.22, -1.65, Math.PI, 2.1, 0.46, { bg: '#0f4a9a', fg: '#ffffff', size: 42 });
+      }
+      // ---- 整箱堆头（中央通道 & 前区，会员价黄牌）----
+      var stacks = [[2.1, -3.4, 0xd8402a, 0xf2e2c0, '可乐整箱'], [2.1, 1.4, 0x4a8ac0, 0xd9e8f2, '矿泉水整箱'], [0.2, 5.6, 0xf2b84b, 0xfff4da, '薯片礼包'], [4.2, 5.6, 0x7fc97a, 0xe8f4dc, '抽纸整箱'], [-13.6, 5.8, 0xc9a0e8, 0xf2e8fa, '洗衣液箱装'], [-9.9, 4.4, 0xf07a2a, 0xfff2d6, '橙汁整箱']];
+      for (var st2 = 0; st2 < stacks.length; st2++) {
+        var sx3 = stacks[st2][0], sz3 = stacks[st2][1];
+        pallet(sx3, fy + 0.02, sz3, stacks[st2][2], stacks[st2][3], false);
+        R.bar(sx3, sz3, 1.3, 1.3, 0.92, 'mall_crate');
+        B.cyl(0.03, 0.03, 1.5, sx3, fy + 0.9, sz3 + 0.72, 0x8a949c, 6);
+        B.box(0.78, 0.42, 0.04, sx3, fy + 1.66, sz3 + 0.72, 0xffd23f);
+        R.sign(stacks[st2][4], sx3, 1.62, sz3 + 0.75, 0, 0.72, 0.34, { bg: '#ffd23f', fg: '#6a2a00', size: 40 });
+        R.sign('会员价', sx3, 1.82, sz3 + 0.75, 0, 0.5, 0.18, { bg: '#d83a2a', fg: '#fff2d0', size: 34 });
+      }
+      // ---- 试吃台 ×2（烤鸡 / 麻薯）----
+      var tastings = [[-1.2, 3.6, '试吃员阿姨', 0xf08bb8, 0], [9.3, 4.6, '试吃员小哥', 0x58b6e6, 1]];
+      for (var ts2 = 0; ts2 < 2; ts2++) {
+        var txx = tastings[ts2][0], tzz = tastings[ts2][1], tmode = tastings[ts2][4];
+        R.counterX(txx - 1.05, txx + 1.05, tzz, 0.96, 0xf2ede2, 0xfffaf0, 0.72);
+        for (var tp2 = 0; tp2 < 4; tp2++) {
+          B.box(0.42, 0.03, 0.3, txx - 0.72 + tp2 * 0.48, fy + 0.985, tzz, 0xd0d6da);
+          for (var tb2 = 0; tb2 < 3; tb2++) {
+            var bx3 = txx - 0.82 + tp2 * 0.48 + tb2 * 0.1, bz3 = tzz - 0.05 + (tb2 % 2) * 0.1;
+            if (!tmode) B.sph(0.055, bx3, fy + 1.04, bz3, 0xd9862a, 0.8, 1.1, 0.9);
+            else B.box(0.09, 0.05, 0.09, bx3, fy + 1.025, bz3, [0xf2e6c8, 0xe8c07a, 0xd9a05a][(tp2 + tb2) % 3]);
+          }
+        }
+        B.cyl(0.06, 0.05, 0.12, txx + 0.86, fy + 1.02, tzz, 0xf8f6f0, 8);
+        for (var pk2 = 0; pk2 < 5; pk2++) B.cyl(0.008, 0.008, 0.16, txx + 0.86 + (pk2 % 2) * 0.03, fy + 1.12, tzz + (pk2 - 2) * 0.015, 0xe8d2a8, 4);
+        B.box(0.38, 0.28, 0.28, txx - 0.75, fy + 1.1, tzz - 0.16, tmode ? 0xf2d8a0 : 0xd85a4a);
+        R.dGlass.box(2.0, 0.36, 0.04, txx, fy + 1.32, tzz + 0.32, 0xe8f8ff);
+        B.cyl(0.02, 0.02, 1.4, txx - 0.95, fy + 1.7, tzz - 0.40, 0x8a949c, 5); B.cyl(0.02, 0.02, 1.4, txx + 0.95, fy + 1.7, tzz - 0.40, 0x8a949c, 5);
+        B.box(2.3, 0.44, 0.06, txx, fy + 2.38, tzz - 0.40, 0xb8401f);
+        R.sign(tmode ? '免费试吃 · 瑞士卷 / 麻薯' : '免费试吃 · 河马烤鸡', txx, 2.38, tzz - 0.36, 0, 2.1, 0.38, { bg: '#b8401f', fg: '#fff2d0', size: 40 });
+        R.clerk({ color: tastings[ts2][3], hair: tmode ? 'short' : 'bun', hairColor: 0x3a2a20, acc: 'cap', accColor: 0xffffff, name: tastings[ts2][2], scale: 1.06 }, txx, tzz - 0.9, 0, tastings[ts2][2]);
+        R.bar(txx, tzz, 2.16, 0.84, 0.96, 'mall_counter');
+      }
+      // ---- 收银线：4 条人工通道（输送带 + 双屏收银机 + 装袋台 + 编号吊牌）----
+      var lanes = [6.2, 8.0, 9.8, 11.6], lz = 6.6;
+      for (var ln = 0; ln < lanes.length; ln++) {
+        var lx0 = lanes[ln];
+        B.box(0.86, 0.86, 2.3, lx0, fy + 0.43, lz + 0.3, 0xdfe3e6);
+        B.box(0.9, 0.06, 2.34, lx0, fy + 0.89, lz + 0.3, 0x9aa4ab);
+        B.box(0.62, 0.03, 1.4, lx0, fy + 0.93, lz - 0.15, 0x3a4048);
+        for (var blt = 0; blt < 7; blt++) B.box(0.66, 0.02, 0.03, lx0, fy + 0.95, lz - 0.8 + blt * 0.21, 0x5a6068);
+        B.box(0.86, 0.94, 0.62, lx0, fy + 0.47, lz + 1.62, 0xcfd5da);
+        B.box(0.5, 0.1, 0.42, lx0 + 0.06, fy + 1.0, lz + 1.0, 0x2f3640);
+        B.cyl(0.04, 0.04, 0.36, lx0 + 0.06, fy + 1.22, lz + 1.0, 0x2f3640, 8);
+        B.box(0.46, 0.32, 0.05, lx0 + 0.06, fy + 1.55, lz + 1.0, 0x1c222a);
+        G.box(0.4, 0.25, 0.02, lx0 + 0.06, fy + 1.55, lz + 1.035, 0x7fe4ff);
+        B.box(0.34, 0.24, 0.05, lx0 + 0.06, fy + 1.5, lz + 0.94, 0x1c222a);
+        G.box(0.26, 0.16, 0.02, lx0 + 0.06, fy + 1.5, lz + 0.915, 0x8ff0c0);
+        B.box(0.3, 0.08, 0.22, lx0 - 0.14, fy + 0.97, lz + 0.76, 0x2a3038); G.box(0.2, 0.02, 0.1, lx0 - 0.14, fy + 1.015, lz + 0.76, 0xff5e5e);
+        B.box(0.16, 0.2, 0.1, lx0 - 0.3, fy + 1.06, lz + 1.12, 0x3a4048);
+        // 购物袋 + 已扫商品
+        bgBag(B, lx0 - 0.16, fy + 0.96, lz + 1.6, [0xffffff, 0xf2e2c0][ln % 2], 0.95); bgBag(B, lx0 + 0.18, fy + 0.96, lz + 1.66, 0xffffff, 0.9);
+        bgBox(B, lx0, fy + 0.95, lz - 0.3, COLZ[ln], 1.1); bgCan(B, lx0 + 0.1, fy + 0.95, lz - 0.56, COLZ[(ln + 2) % 6], 1.1);
+        R.bar(lx0, lz + 0.5, 0.94, 3.0, 1.0, 'mall_counter');
+        R._counters.push({ x0: lx0 - 0.47, x1: lx0 + 0.47, z0: lz - 0.9, z1: lz + 1.96 });
+        // 编号吊牌
+        B.cyl(0.02, 0.02, 0.5, lx0 - 0.3, fy + 3.7, lz + 0.6, 0x8a949c, 5); B.cyl(0.02, 0.02, 0.5, lx0 + 0.3, fy + 3.7, lz + 0.6, 0x9fb0ba, 5);
+        B.box(0.66, 0.52, 0.08, lx0, fy + 3.24, lz + 0.6, 0x0f4a6a);
+        R.sign((ln + 1) + ' 号', lx0, 3.24, lz + 0.65, 0, 0.58, 0.44, { bg: '#0f4a6a', fg: '#ffe66b', size: 64, tw: 128, th: 96 });
+        R.sign((ln + 1) + ' 号', lx0, 3.24, lz + 0.55, Math.PI, 0.58, 0.44, { bg: '#0f4a6a', fg: '#ffe66b', size: 64, tw: 128, th: 96 });
+        if (ln === 0 || ln === 2) R.clerk({ color: 0x2f8a52, hair: ln === 0 ? 'ponytail' : 'bun', hairColor: 0x2a1f1a, acc: 'cap', accColor: 0xffd23f, name: ln === 0 ? '收银员小姆' : '收银员阿会', scale: 1.06 }, lx0, lz - 1.25, 0, ln === 0 ? '收银员小姆' : '收银员阿会');
+      }
+      R.sign('收银线 CHECKOUT · 请提前打开会员码', 8.9, 2.1, lz + 1.98, Math.PI, 4.6, 0.46, { bg: '#0d4a66', fg: '#ffe66b', size: 40 });
+      // ---- 自助收银机 ×2 ----
+      for (var sc3 = 0; sc3 < 2; sc3++) {
+        var kx2 = 0.3 + sc3 * 1.4, kz2 = 8.5;
+        B.box(0.74, 1.02, 0.52, kx2, fy + 0.51, kz2, 0x2f6a8a);
+        B.box(0.76, 0.05, 0.54, kx2, fy + 1.04, kz2, 0xdfe6ea);
+        B.box(0.46, 0.5, 0.08, kx2, fy + 1.42, kz2 - 0.06, 0x1c2a34);
+        G.box(0.4, 0.38, 0.02, kx2, fy + 1.42, kz2 - 0.01, 0x7fe4ff);
+        B.box(0.2, 0.12, 0.2, kx2 + 0.18, fy + 1.16, kz2 - 0.14, 0x2a3038);
+        B.box(0.32, 0.06, 0.18, kx2 - 0.1, fy + 1.09, kz2, 0xbfc9cf);
+        G.box(0.06, 0.03, 0.06, kx2 - 0.1, fy + 1.13, kz2, 0xff5e5e);
+        B.box(0.52, 0.2, 0.04, kx2, fy + 1.92, kz2 - 0.04, 0x0f4a6a);
+        R.sign(sc3 ? '自助收银 ②' : '自助收银 ①', kx2, 1.92, kz2 - 0.02, Math.PI, 0.5, 0.2, { bg: '#0f4a6a', fg: '#eaf8ff', size: 38, tw: 256, th: 72 });
+        B.cyl(0.03, 0.03, 0.9, kx2 + 0.38, fy + 0.45, kz2 + 0.12, 0x9aa4ab, 6);
+        R.bar(kx2, kz2, 0.8, 0.56, 1.6, 'mall_prop');
+      }
+      R.sign('自助收银 · 扫码即付', 1.0, 2.38, 8.44, Math.PI, 2.6, 0.44, { bg: '#0d4a66', fg: '#eaf8ff', size: 40 });
+      // ---- 会员服务台（前区左侧）----
+      R.counterX(-7.4, -3.6, 8.5, 1.05, 0x0f4a6a, 0xfff6e0, 0.7);
+      B.box(0.46, 0.34, 0.06, -5.6, fy + 1.24, 8.42, 0x1c222a); G.box(0.38, 0.24, 0.02, -5.6, fy + 1.26, 8.46, 0x8ff0c0);
+      for (var b4 = 0; b4 < 6; b4++) B.box(0.16, 0.24, 0.04, -6.9 + b4 * 0.2, fy + 1.2, 8.52, [0xffd23f, 0xff8fb8, 0x7fe4ff, 0x8aff7a, 0xffe08a, 0xc9a0e8][b4]);
+      B.cyl(0.04, 0.04, 0.3, -4.4, fy + 1.2, 8.4, 0x2a3038, 6); B.cyl(0.05, 0.07, 0.12, -4.4, fy + 1.4, 8.4, 0xd84a3a, 8);
+      R.sign('会员服务台 · 办卡 / 续费 / 积分兑换', -5.5, 2.42, 8.22, 0, 3.6, 0.48, { bg: '#0d4a66', fg: '#ffe66b', size: 40 });
+      R.clerk({ color: 0xf2c14e, hair: 'bun', hairColor: 0x3a2a1a, acc: 'hairpin_yellow', accColor: 0xffd23f, name: '会员顾问', scale: 1.06 }, -5.5, 9.1, Math.PI, '会员顾问');
+      // ---- 购物车列 ×6（前区最左）+ 购物篮摞 ----
+      for (var ct2 = 0; ct2 < 6; ct2++) {
+        var cx3 = -13.0 + ct2 * 0.54, cz3 = 8.4;
+        B.box(0.46, 0.06, 0.88, cx3, fy + 0.56, cz3, 0xb9c6ce); B.box(0.46, 0.06, 0.88, cx3, fy + 0.2, cz3, 0xb9c6ce);
+        B.box(0.03, 0.42, 0.03, cx3 - 0.2, fy + 0.38, cz3 - 0.38, 0xb9c6ce); B.box(0.03, 0.42, 0.03, cx3 + 0.2, fy + 0.38, cz3 - 0.38, 0xb9c6ce);
+        B.box(0.03, 0.42, 0.03, cx3 - 0.2, fy + 0.38, cz3 + 0.38, 0xb9c6ce); B.box(0.03, 0.42, 0.03, cx3 + 0.2, fy + 0.38, cz3 + 0.38, 0xb9c6ce);
+        for (var wl3 = 0; wl3 < 4; wl3++) B.cyl(0.06, 0.06, 0.045, cx3 + (wl3 % 2 ? 0.2 : -0.2), fy + 0.07, cz3 + (wl3 < 2 ? 0.32 : -0.32), 0x3a4048, 8);
+        B.box(0.04, 0.56, 0.04, cx3, fy + 0.88, cz3 - 0.4, 0xb9c6ce); B.box(0.42, 0.04, 0.04, cx3, fy + 1.16, cz3 - 0.4, 0xd85a4a);
+      }
+      R.bar(-11.65, 8.4, 3.3, 0.95, 1.1, 'mall_prop');
+      R.sign('购物车 · 请由此取用', -11.6, 2.2, 7.7, 0, 2.6, 0.42, { bg: '#0d4a66', fg: '#eaf8ff', size: 40 });
+      for (var bs2 = 0; bs2 < 4; bs2++) { B.box(0.52, 0.3, 0.36, -15.6, fy + 0.16 + bs2 * 0.2, 8.3, 0xd83a2a); B.box(0.1, 0.2, 0.03, -15.6, fy + 0.3 + bs2 * 0.2, 8.48, 0x2a2a2a); }
+      R.bar(-15.6, 8.3, 0.58, 0.42, 0.95, 'mall_prop');
+      // ---- 交互 ----
+      var sp2 = R.tx(-5.0, 7.8);
+      spot(R.def, 'mt_' + R.key + '_shop', sp2[0], sp2[1], 2.5, '逛河马先生 · 办会员卡', function () { XF.ui.shop.openShop('mall_samclub', null, { title: r.name, clerkLine: '欢迎光临河马先生会员店！现烤烤鸡、瑞士卷和大包装零食都是招牌，试吃台今天有烤鸡和麻薯～', clerkName: '会员顾问' }); }, { y: fy + 0.9 });
+      R.talk('taste', -1.2, 5.0, '尝一口试吃台的烤鸡', '热乎乎的烤鸡切块，皮脆肉嫩，汁水在嘴里爆开——忍不住想拿一整只。');
+      R.talk('taste2', 9.3, 6.0, '尝一口麻薯试吃', '刚出炉的麻薯外脆里糯，还带着奶香，试吃员小哥又递来半块。');
+      R.talk('chicken', 10.6, zb + 3.0, '看看刚出炉的烤鸡', '保温柜里一排烤鸡油亮亮的，标价 ¥39.8，旁边还摆着刚切好的瑞士卷。');
+      R.talk('carts', -11.6, 7.4, '推一辆购物车', '金属车轮“哗啦”一声滚出来，购物车比普通超市的大一圈，能装下一整箱可乐。');
     }
   };
 
@@ -2673,6 +3618,11 @@
         signPlane(g, '秘密基地 · 严禁大人入内', 0, 1.8, -1.86, 0, 2.6, 0.5, { bg: '#3a2f22', fg: '#ffe2a8', size: 40 });
         // 挂灯串
         for (var lb = 0; lb < 5; lb++) { var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: [0xffd27a, 0x8fe0ff, 0xff9a9a, 0xb8ff9a, 0xffd27a][lb] })); bulb.position.set(-1.8 + lb * 0.9, 2.1, -1.2); g.add(bulb); }
+        // R23：暖黄墙脚灯带 + 角落盆栽 + 墙面小搁板（贴墙，不堵出口与坐垫）
+        decoStrip(g, 0, 0.16, -1.84, 3.4, 0xffd98a);
+        decoPlant(g, -2.35, 0, -1.5, 0.8);
+        decoShelf(g, 1.85, 1.5, -1.84, 1.3, 0x8a6a44);
+        decoRug(g, 0, 0.55, 2.6, 1.4, 0x6a5a86);
         spot(def, 'base_exit', 0, 1.5, 1.6, '回到客厅', 'base_exit');
         addLight(g, 0, 1.9, 0, 0xffdfa8, 0.8, 8);
       }
@@ -2721,6 +3671,10 @@
         signPlane(g, '今日特价 · 关东煮 5 折', 4.1, 2.35, 2.28, Math.PI, 2.6, 0.5, { bg: '#c8452f', fg: '#fff6e0', size: 36 });
         // 门口欢迎垫 + 收银台/货架交互
         bx(g, 2.0, 0.02, 1.0, 0, 0.015, 3.4, std(0x5a7a9a, 0.9), false);
+        // R23：门口角落盆栽 + 侧墙挂画 + 货架上方墨绿灯带（贴墙，不堵门口走道）
+        decoPlant(g, -4.6, 0, 2.6, 0.85);
+        picture(g, '今日鲜食', '新鲜到店', 5.4, 1.9, 0.4, Math.PI / 2, 1.3, 0.9, '#1f6a5a');
+        decoStrip(g, 0, 2.15, -3.84, 6.4, 0x2f8a6e);
         spot(def, 'clerk', 2.6, 2.7, 2.0, '和店员说话 / 买东西', 'talk_shop');
         spot(def, 'shelf', -1.1, -1.2, 2.0, '看看货架', 'shop');
         spot(def, 'oden', 3.4, 2.6, 1.8, '关东煮（来一串）', 'oden');
@@ -2766,6 +3720,10 @@
         for (var cl = 0; cl < 3; cl++) bx(g, 0.66, 1.1, 0.04, 2.55 + cl * 0.68, 1.45, -3.03, std(0xb02a1e, 0.9));
         // 饮品冰柜
         bx(g, 1.0, 1.9, 2.0, 4.2, 0.95, -0.6, std(0xcfe6f2, 0.25, 0.3)); collBox(4.2, -0.6, 1.1, 2.1, 0, 1.9, 'fridge2');
+        // R23：角落盆栽 + 左墙挂画 + 出餐台暖光灯带（贴墙，不堵点餐位与门口）
+        decoPlant(g, -4.4, 0, -2.6, 0.85);
+        picture(g, '招牌咖喱', '现炸鸡腿', -4.9, 1.9, 0.6, Math.PI / 2, 1.4, 1.0, '#8a2f1e');
+        decoStrip(g, 0, 1.5, -3.86, 6.2, 0xffc87a);
         spot(def, 'order', 0, -1.9, 2.0, '点餐（咖喱炸鸡饭）', 'talk_shop');
         spot(def, 'exit', 0, 3.3, 1.7, '离开比多饭', 'exit');
         addLight(g, 0, 2.5, 0, 0xfff0d0, 1.0, 15);
@@ -2811,6 +3769,10 @@
         bx(g, 0.5, 1.8, 2.0, 5.7, 0.9, 1.8, std(0x9a7b5b, 0.7)); collBox(5.7, 1.8, 0.6, 2.1, 0, 1.8, 'shelf3');
         // 空调
         bx(g, 1.2, 0.4, 0.3, 4.6, 2.75, -4.7, std(0xf0f0f0, 0.6));
+        // R23：后角绿植 + 书柜顶小盆栽 + 黑板上方暖光灯带（贴墙，不堵课桌与讲台）
+        decoPlant(g, -5.3, 0, -4.2, 0.9);
+        decoPlant(g, 5.7, 1.82, 1.8, 0.55);
+        decoStrip(g, 0, 3.05, -4.92, 5.6, 0xfff0c8);
         spot(def, 'teacher', 0, -3.0, 2.2, '上课 / 和老师说话', 'talk_teacher');
         spot(def, 'class_seat', -1.2, 1.3, 1.9, '坐到座位上', 'sit_seat');
         spot(def, 'exit', 0, 4.2, 1.8, '走出教室', 'exit');
@@ -2845,6 +3807,12 @@
         for (var ac = 0; ac < 12; ac++) bx(g, 0.06, 0.3, 0.22, 5.1, 0.4 + Math.floor(ac / 4) * 0.55, -3.3 + (ac % 4) * 0.7, std([0x4ac0e0, 0xe86a7a, 0xe0c05a, 0x7ad09a][ac % 4], 0.5), false);
         // 收银台
         bx(g, 2.4, 1.0, 0.8, 3.4, 0.5, 3.2, std(0x3a4654, 0.4), true); collBox(3.4, 3.2, 2.5, 0.9, 0, 1.0, 'cash');
+        // R23：背墙青/品红霓虹灯带 + 左墙全息发光面板 + 角落盆栽（贴墙，不堵展台与收银台）
+        decoStrip(g, -3.5, 2.65, -4.4, 2.2, 0x37d8ff);
+        decoStrip(g, 3.5, 2.65, -4.4, 2.2, 0xff5ad0);
+        bx(g, 0.08, 1.5, 2.2, -5.42, 1.7, 0.4, new THREE.MeshBasicMaterial({ color: 0x1c4a66, transparent: true, opacity: 0.55 }), false);
+        decoStrip(g, -5.38, 2.35, 0.4, 1.8, 0x6be8ff, Math.PI / 2);
+        decoPlant(g, -5.2, 0, -3.6, 0.85);
         spot(def, 'phone_z50', 0, -0.4, 2.4, '看看方芯 Z50', 'talk_shop');
         spot(def, 'exit', 0, 3.9, 1.8, '离开手机店', 'exit');
         addLight(g, 0, 2.9, 0, 0xdff2ff, 1.0, 16);
@@ -2881,6 +3849,15 @@
           var pl = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.32), new THREE.MeshBasicMaterial({ map: XF.world.mats.textTexture(t, { w: 384, h: 96, bg: '#16303e', fg: '#d8f2ff', size: 44 }), toneMapped: false }));
           pl.position.set(Math.sin(a) * 6.3, 1.35, Math.cos(a) * 6.3); pl.rotation.y = -a; g.add(pl);
         });
+        // R23：顶盘环形冷光灯带 + 信息柱两侧全息屏 + 窗边盆栽（贴环，不堵望远镜与观景位）
+        for (var rg = 0; rg < 12; rg++) {
+          var rga = rg / 12 * Math.PI * 2;
+          bx(g, 0.5, 0.05, 0.05, Math.cos(rga) * 6.4, 4.55, Math.sin(rga) * 6.4, new THREE.MeshBasicMaterial({ color: 0xbfe6ff }), false);
+        }
+        var holo1 = bx(g, 0.9, 1.2, 0.06, -1.15, 1.6, 0.35, new THREE.MeshBasicMaterial({ color: 0x2a6a88, transparent: true, opacity: 0.5 }), false); holo1.rotation.y = Math.PI / 3;
+        var holo2 = bx(g, 0.9, 1.2, 0.06, 1.15, 1.6, 0.35, new THREE.MeshBasicMaterial({ color: 0x2a6a88, transparent: true, opacity: 0.5 }), false); holo2.rotation.y = -Math.PI / 3;
+        decoPlant(g, Math.cos(Math.PI / 3) * 6.3, 0, Math.sin(Math.PI / 3) * 6.3, 0.8);
+        decoPlant(g, Math.cos(Math.PI * 4 / 3) * 6.3, 0, Math.sin(Math.PI * 4 / 3) * 6.3, 0.8);
         spot(def, 'window', 0, -5.0, 2.2, '俯瞰方岛', 'look_view');
         spot(def, 'exit', 0, 5.2, 1.8, '乘电梯下楼', 'exit');
         addLight(g, 0, 4.2, 0, 0xdff0ff, 0.9, 15);
@@ -2915,6 +3892,11 @@
           bx(g, 0.1, 0.72, 0.1, tx, 0.36, tz, std(0x7a8690, 0.4, 0.5));
           bx(g, 0.45, 0.06, 0.45, tx - 0.6, 0.46, tz, std(0xb98a5a, 0.6)); bx(g, 0.45, 0.06, 0.45, tx + 0.6, 0.46, tz, std(0xb98a5a, 0.6));
         }
+        // R23：窗侧角落盆栽 + 左墙挂画 + 售饭窗口上方暖光灯带（贴墙，不堵餐桌与取餐位）
+        decoPlant(g, -6.4, 0, 3.6, 0.9);
+        decoPlant(g, 6.4, 0, 3.6, 0.9);
+        picture(g, '渔家套餐', '今日海味', -6.9, 1.9, -1.5, Math.PI / 2, 1.5, 1.0, '#1e5a6a');
+        decoStrip(g, 0, 2.15, -4.86, 8.0, 0xffe0b0);
         spot(def, 'track_window', -2.6, -3.0, 2.0, '买海藻煎饼', 'talk_shop');
         def._clerkLine = '「今天有海藻煎饼、贝类汤面、渔家套餐，想吃哪个？」';
         addClerk(g, def, { color: 0x3f92cc, hair: 'short', hairColor: 0x164563, acc: 'cap', accColor: 0xf4f0e6, name: '食堂阿姨', scale: 1.08 }, 5.65, -4.02, 1.15, '食堂阿姨');
@@ -2992,6 +3974,10 @@
         addLight(g, -2.5, 2.2, -2.4, 0xfff2d8, 0.38, 10);
         // 实体店员（收银台后）
         addClerk(g, def, CLERK_OPT.generic, CLERK_POS.generic[0], CLERK_POS.generic[1], CLERK_POS.generic[2], '店员');
+        // R23：左墙挂画 + 右后角盆栽 + 背墙暖色灯带（贴墙，不堵冷柜、展台与收银台）
+        picture(g, '今日好物', '精选上架', -5.9, 1.9, 0.8, Math.PI / 2, 1.4, 1.0, '#183b50');
+        decoPlant(g, 4.4, 0, -3.4, 0.85);
+        decoStrip(g, 0, 2.15, -4.1, 5.2, 0xffd9a8);
         // 室内交互点：货架 / 店员 都打开真正的购买界面
         spot(def, 'gs_shelf', -1.2, -1.6, 2.4, '看看货架 · 挑点东西买', function () {
           var inf = I.genericInfo || { name: '商铺', kind: 'retail' };
@@ -3144,6 +4130,9 @@
           collBox(-5.2, -0.5, 0.7, 0.7, 0, 0.95, 'shop_table');
           cyl(g, 0.1, 0.08, 0.07, -5.2, 0.99, -0.5, std(0xf6f2e8, 0.4), 10);
           bx(g, 0.32, 0.26, 0.32, -5.3, 0.5, 1.2, std(0x8a5a3a, 0.8), true);
+          // R23：吧台下方暖光灯带 + 右后角小盆栽（贴墙，不堵展示台、桌椅与吧台）
+          decoStrip(g, 1.6, 1.02, -3.3, 4.2, 0xffdfae);
+          decoPlant(g, 4.6, 0, -3.0, 0.8);
         } },
       { kind: 'market', title: '栖霞果蔬铺', floor: 0xdcc7a2, wall: 0xf1efe2, skirt: 0x9aa07a, accent: 0x58a06a, bg: '#1f4a2c', lamp: 0xfff2d0,
         shelfLabel: '挑点新鲜水果', sx: -3.0, sz: -0.6, cx: 0.9, cz: 1.6,
@@ -3271,6 +4260,9 @@
           collBox(0.2, 0.6, 1.9, 1.1, 0, 0.62, 'shop_display');
           for (var di = 0; di < 4; di++) gStock(g, [0x4bb7c9, 0xf4a8b8, 0x8fd9b8, 0xfad27a], -0.42 + di * 0.4, 0.62, 0.6, di + 2, 0.95);
           addLight(g, 0, 2.8, 0.2, 0xf4fbff, 0.9, 17);
+          // R23：药柜上方洁净蓝白灯带 + 右后角绿植（贴墙，不堵宠物角、展台与收银台）
+          decoStrip(g, 0, 2.15, -3.6, 7.0, 0x9fe8f2);
+          decoPlant(g, 4.4, 0, -3.2, 0.8);
         } },
       { kind: 'study', title: '方岛书店与自习室', floor: 0xa77c54, wall: 0xf1e8d8, skirt: 0x6b4a32, accent: 0x2f7d7a, bg: '#1f3a3c', lamp: 0xffeccc,
         shelfLabel: '翻翻书架上的书', sx: -1.6, sz: -1.6, cx: 3.2, cz: -0.6,
@@ -3317,6 +4309,10 @@
           bx(g, 1.08, 0.07, 2.5, 4.9, 0.97, 2.0, std(0xcda679, 0.7), false);
           collBox(4.9, 2.0, 1.1, 2.5, 0, 1.05, 'shop_counter');
           bx(g, 0.34, 0.26, 0.34, 4.85, 1.14, 1.2, std(0x33404d, 0.5), true);
+          // R23：左前角绿植 + 书墙顶暖光灯带 + 右墙小挂画（贴墙，不堵自习桌与收银台）
+          decoPlant(g, -5.2, 0, 2.6, 0.85);
+          decoStrip(g, 0, 2.5, -3.8, 9.0, 0xffe8b8);
+          picture(g, '窗边阅读', '安静自习', 5.9, 1.9, 2.0, Math.PI / 2, 1.3, 0.9, '#1f3a3c');
         } },
       { kind: 'flower', title: '栖霞花店', floor: 0xc9b593, wall: 0xf6f1e4, skirt: 0x86a07a, accent: 0xe06f9a, bg: '#2a5a3c', lamp: 0xfff4e0,
         shelfLabel: '闻闻今天的鲜花', sx: -2.4, sz: -0.6, cx: 2.6, cz: 1.0,
@@ -3357,6 +4353,10 @@
           bx(g, 1.08, 0.07, 2.7, 4.95, 0.97, 1.4, std(0xf6efe1, 0.6), false);
           collBox(4.95, 1.4, 1.1, 2.7, 0, 1.05, 'shop_counter');
           bx(g, 0.4, 0.32, 0.36, 4.9, 1.16, 0.7, std(0x33404d, 0.5), true);
+          // R23：后角绿植 + 背墙暖光灯带 + 左墙小挂画（贴墙，不堵花架、花桌与收银台）
+          decoPlant(g, 4.4, 0, -3.2, 0.85);
+          decoStrip(g, 0, 2.15, -3.3, 8.0, 0xffe0c0);
+          picture(g, '一束鲜花', '当日新鲜', -5.9, 1.9, 1.6, Math.PI / 2, 1.3, 0.9, '#2a5a3c');
         } }
     ];
     SHOPS.forEach(function (cfg) {
@@ -3389,7 +4389,7 @@
     });
     // 分配独立坐标原点
     I.defs.forEach(function (d, i) {
-      d.origin = { x: 6000 + (i % 4) * 150, z: 6000 + Math.floor(i / 4) * 150 };
+      if (!d.origin) d.origin = { x: 6000 + (i % 4) * 150, z: 6000 + Math.floor(i / 4) * 150 };
       d.spots = d.spots || [];
       I.list[d.id] = d;
     });

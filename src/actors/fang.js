@@ -42,10 +42,35 @@
 
   var BODY_W = 0.86, BODY_H = 0.86, BODY_D = 0.86, LIFT = 0.02;
 
+  // ===== R20 硬规矩（写进 README 4.2 铁律一）：所有方族人身体永远是浅蓝色，只允许深浅微差；
+  //       会变的只有制服/衣服颜色（outfit）。非蓝色输入一律当制服颜色穿到身上，身体仍保持浅蓝。 =====
+  var R20_BLUE_DEFAULT = 0x3cdbf5;
+  function r20BlueInfo(hex) {
+    var c = new THREE.Color(hex), hsl = { h: 0, s: 0, l: 0 };
+    c.getHSL(hsl);
+    var hd = hsl.h * 360;
+    return { h: hd, s: hsl.s, l: hsl.l, blue: (hd >= 172 && hd <= 222 && hsl.s >= 0.24) };
+  }
+  function r20BodyBlue(hex) {
+    if (hex === undefined || hex === null) return R20_BLUE_DEFAULT;
+    var q = r20BlueInfo(hex);
+    if (!q.blue) return R20_BLUE_DEFAULT;
+    if (q.h >= 184 && q.h <= 206 && q.s >= 0.45 && q.l >= 0.46 && q.l <= 0.66) return hex; // 已是规范浅蓝，原样保留
+    var l = Math.max(0.48, Math.min(0.65, 0.52 + (q.l - 0.45) * 0.45));
+    var s = Math.max(0.58, Math.min(0.9, q.s));
+    var h = 186 + ((q.h - 185) % 8 + 8) % 8; // 锁在 186°~193° 青蓝区间
+    var o = new THREE.Color(); o.setHSL(h / 360, s, l);
+    return o.getHex();
+  }
+
   function FangActor(opts) {
     opts = opts || {};
+    if (opts.color !== undefined && opts.color !== null && !r20BlueInfo(opts.color).blue) {
+      if (opts.outfit === undefined || opts.outfit === null) { opts.outfit = opts.color; opts.outfitStyle = opts.outfitStyle || 'uniform'; }
+      opts.color = undefined;
+    }
     var scale = opts.scale || 1;
-    var color = opts.color !== undefined ? opts.color : 0x00c8f0;
+    var color = r20BodyBlue(opts.color);
     var self = this;
     this.kind = 'fang';
     this.name = opts.name || '方族';
@@ -350,6 +375,7 @@
     this.blinkT = 2 + Math.random() * 4;
     this.emotion = 'normal';
     this.moveAmt = 0; this.squash = 0; this.talkT = 0; this.hopT = 0;
+    this._walkAmt = 0; this._step = Math.random() * 6;
     this.idleBob = true;
     this.pose = 'idle'; this.poseT = 0;
     this._baseY = baseY;
@@ -368,63 +394,111 @@
     var sp = st.speed || 0;
     this.moveAmt = XF.util.damp(this.moveAmt, sp > 0.3 ? 1 : 0, 8, dt);
     var mv = this.moveAmt, pose = this.pose || 'idle';
+    var bw = this._bw || BODY_W;
+    // —— 步态节奏：步频 8~10 rad/s；静止时相位自然衰减，不再继续走 ——
+    this._step += dt * (8 + mv * 2);
+    var ph = this._step;
     // 贴地小幅呼吸起伏（不再上下悬浮）
     var bob = Math.sin(t * (2.2 + mv * 5)) * (0.012 + mv * 0.014);
-    var py = baseY + bob, rx = 0.02 + mv * 0.16, rz = Math.sin(t * 2.2 + mv * 4) * 0.018 * (1 - mv) + Math.sin(t * 11) * 0.05 * mv, ry = 0;
+    // 走路时的上下颠 + 左右轻晃，幅度随 mv 变化
+    var gaitBob = Math.abs(Math.sin(ph)) * 0.022 * mv;
+    var gaitSway = Math.sin(ph) * 0.026 * mv;
+    var py = baseY + bob + gaitBob, rx = 0.02 + mv * 0.16, rz = Math.sin(t * 2.2 + mv * 4) * 0.018 * (1 - mv) + Math.sin(t * 11) * 0.05 * mv + gaitSway, ry = 0;
     if (pose === 'wave') { py += Math.abs(Math.sin(this.poseT * 4.2)) * 0.06; rz = Math.sin(t * 2.6) * 0.08; }
     else if (pose === 'cheer') { py += Math.abs(Math.sin(this.poseT * 6.0)) * 0.22; rz = Math.sin(this.poseT * 6.0) * 0.06; }
     else if (pose === 'tilt') { rz = 0.24 + Math.sin(t * 1.6) * 0.03; }
     else if (pose === 'cool') { rx = -0.18; ry = Math.sin(t * 0.9) * 0.25; }
     else if (pose === 'shy') { rz = -0.1 + Math.sin(t * 1.8) * 0.03; py -= 0.03; }
     else if (pose === 'spin') { ry = this.poseT * 3.2; py += 0.05 + Math.sin(this.poseT * 5) * 0.04; }
+    // 呼吸：静止时胸口约 1.5%~2.5% 的细微缩放（跳跃挤压阶段由 hop 覆盖）
+    var breath = 1 + Math.sin(t * (Math.PI * 2 / 3.5)) * 0.02 * (1 - mv);
+    // 待机左右看：body.rotation.y 极小角度；spin/cool 已有自身朝向，不被覆盖
+    var idleRy = Math.sin(t * 0.7) * 0.06 * (1 - mv);
     this.body.position.y = py;
     // 前倾 / 倾斜
     this.body.rotation.x = XF.util.damp(this.body.rotation.x, rx, 8, dt);
     this.body.rotation.z = XF.util.damp(this.body.rotation.z, rz, 10, dt);
     if (this.root && pose === 'spin') this.root.rotation.y = ry; // 其余情况朝向由玩家/NPC 控制器决定，不再被动画重置成 0
+    if (pose !== 'spin' && pose !== 'cool') this.body.rotation.y = XF.util.damp(this.body.rotation.y, idleRy, 6, dt);
     // 高马尾随走动/转身轻摆
     if (this.tail) {
       this.tail.rotation.x = XF.util.damp(this.tail.rotation.x, Math.sin(t * 1.9) * 0.045 + mv * 0.14, 6, dt);
       this.tail.rotation.z = XF.util.damp(this.tail.rotation.z, Math.sin(t * 1.45 + 0.6) * 0.03 - rz * 0.55, 6, dt);
     }
-    // 手：平常完全收在身体最内部；只有拍照摆动作（wave/cheer/cool）才从体内滑出
+    // 手：平常完全收在身体最内部；只有拍照摆动作（wave/cheer/cool）或手里拿东西才从体内滑出
     var ho = XF.util.damp(this.handsAmt || 0, this.handsOut ? 1 : 0, 12, dt);
     this.handsAmt = ho;
+    // 走路摆臂：仅空闲姿态、未持物/未摆 pose 时，手臂从身体两侧平滑伸出，停下平滑收回
+    var walkTarget = (!this.handsOut && pose === 'idle') ? mv : 0;
+    var wa = XF.util.damp(this._walkAmt || 0, walkTarget, 10, dt);
+    this._walkAmt = wa;
     var sw = Math.sin(t * (9 + mv * 2)) * (0.05 + mv * 0.16);
-    var bw = this._bw || BODY_W;
     var outLX = -bw / 2 - 0.15 - mv * 0.04, outRX = bw / 2 + 0.15 + mv * 0.04;
     var swL = -0.03 + sw + Math.sin(t * 3.1) * 0.03, swR = -0.03 - sw + Math.sin(t * 3.3 + 1) * 0.03;
     var hLy = swL, hRy = swR, hRz = 0;
+    // 手里拿东西（提桶/抄网/鱼竿）：手臂抬到身侧握持高度，工具把手正好落在手里
+    if (this.handsOut) { hLy += 0.43; hRy += 0.43; outLX = -bw / 2 - 0.10; outRX = bw / 2 + 0.10; }
     if (pose === 'wave') { hRy = 0.24 + Math.sin(t * 12) * 0.08; hRz = -0.25; outRX = bw / 2 + 0.12; }
     else if (pose === 'cheer') { hLy = 0.28; hRy = 0.28; outLX = -bw / 2 - 0.12; outRX = bw / 2 + 0.12; }
     else if (pose === 'cool') { outRX = bw / 2 + 0.1; hRy = 0.12; }
-    this.handL.position.set(-0.02 + (outLX + 0.02) * ho, hLy * ho, (0.08 + Math.cos(t * 2.7) * 0.04) * ho);
-    this.handR.position.set(0.02 + (outRX - 0.02) * ho, hRy * ho, (0.08 + Math.cos(t * 2.9 + 1) * 0.04) * ho);
-    this.handL.rotation.set(Math.sin(t * 2.1) * 0.25, 0, Math.sin(t * 3.4) * 0.2);
-    this.handR.rotation.set(Math.cos(t * 2.3) * 0.25, 0, hRz || Math.cos(t * 3.1) * 0.2);
-    this.handL.visible = ho > 0.02; this.handR.visible = ho > 0.02;
+    // 走路姿态的手臂：自然垂在身侧，左右反相前后摆动
+    var wAmp = 0.10 + mv * 0.14;
+    var wLZ = Math.sin(ph) * wAmp, wRZ = -Math.sin(ph) * wAmp;
+    var wLX = -bw / 2 - 0.06, wRX = bw / 2 + 0.06;
+    var wLy = -0.05 + Math.abs(Math.sin(ph)) * 0.015, wRy = -0.05 + Math.abs(Math.sin(ph)) * 0.015;
+    var reveal = Math.max(ho, wa);
+    var useWalk = wa > ho;
+    this.handL.visible = reveal > 0.02; this.handR.visible = reveal > 0.02;
+    if (useWalk) {
+      this.handL.position.set(-0.02 + (wLX + 0.02) * wa, wLy * wa, wLZ * wa);
+      this.handR.position.set(0.02 + (wRX - 0.02) * wa, wRy * wa, wRZ * wa);
+      this.handL.rotation.set(Math.sin(ph) * 0.18, 0, 0.10);
+      this.handR.rotation.set(-Math.sin(ph) * 0.18, 0, -0.10);
+    } else {
+      this.handL.position.set(-0.02 + (outLX + 0.02) * ho, hLy * ho, (0.08 + Math.cos(t * 2.7) * 0.04) * ho);
+      this.handR.position.set(0.02 + (outRX - 0.02) * ho, hRy * ho, (0.08 + Math.cos(t * 2.9 + 1) * 0.04) * ho);
+      this.handL.rotation.set(Math.sin(t * 2.1) * 0.25, 0, Math.sin(t * 3.4) * 0.2);
+      this.handR.rotation.set(Math.cos(t * 2.3) * 0.25, 0, hRz || Math.cos(t * 3.1) * 0.2);
+    }
     // R9 坐姿操作电脑：双手伸到身前桌面，键盘敲击左/右手抖动 + 右手随鼠标移动/点击
     if (this.armL) { this.armL.visible = false; this.armR.visible = false; }
-    if (pose !== 'sit') { this.handL.scale.setScalar(1); this.handR.scale.setScalar(1); }
-    if (pose === 'sit') {
-      var typing = this.deskType || 0, mx = this.mouseX || 0, dn = !!this.mouseDown;
-      var tick = Math.sin(t * 27) * 0.022 * typing + Math.sin(t * 3.1) * 0.008;
-      var lx2 = -0.56, ly2 = -0.13 + tick, lz2 = 0.50 + Math.abs(tick) * 0.8;
-      var rx2 = 0.56 + mx * 0.115, ry2 = -0.135 + Math.sin(t * 2.3) * 0.010 - (dn ? 0.016 : 0), rz2 = 0.50 + Math.cos(t * 2.2) * 0.008;
-      this.handL.position.set(lx2, ly2, lz2); this.handR.position.set(rx2, ry2, rz2);
-      this.handL.scale.setScalar(1.28); this.handR.scale.setScalar(1.28);
-      this.handL.rotation.set(0.15 + (typing ? Math.sin(t * 27) * 0.06 : 0), 0, 0.18);
-      this.handR.rotation.set(0.16 + (dn ? 0.08 : 0), 0, -0.12);
-      this.handL.visible = true; this.handR.visible = true;
-      this.armL.visible = true; this.armR.visible = true;
-      this.armL.position.set(-0.30, -0.10, 0.34); this.armR.position.set(0.30, -0.10, 0.34);
-      this.armL.rotation.set(0.12, 0.58, 0); this.armR.rotation.set(0.12, -0.58, 0);
-      var aR = (rx2 - 0.56) * 0.45;
-      this.armR.position.x = 0.30 + aR; this.armR.rotation.y = -0.58 - aR * 1.2;
-      this.body.position.y = baseY - 0.02 + Math.sin(t * 1.9) * 0.005;
-      this.body.rotation.x = XF.util.damp(this.body.rotation.x, 0.07 + Math.sin(t * 1.55) * 0.012, 6, dt);
-      this.body.rotation.z = XF.util.damp(this.body.rotation.z, Math.sin(t * 1.25) * 0.012, 6, dt);
-      this.body.rotation.y = XF.util.damp(this.body.rotation.y, mx * 0.10, 8, dt);
+    var isSitPose = pose === 'sit' || pose === 'sit_chair' || pose === 'sitGround';
+    if (!isSitPose) { this.handL.scale.setScalar(1); this.handR.scale.setScalar(1); }
+    if (isSitPose) {
+      // 电脑桌坐姿：actor 上存在 deskType/mouseX/mouseDown 任一字段（OS 桌面模式），行为原样保留
+      var isDesk = this.deskType !== undefined || this.mouseX !== undefined || this.mouseDown !== undefined;
+      if (isDesk) {
+        var typing = this.deskType || 0, mx = this.mouseX || 0, dn = !!this.mouseDown;
+        var tick = Math.sin(t * 27) * 0.022 * typing + Math.sin(t * 3.1) * 0.008;
+        var lx2 = -0.56, ly2 = -0.13 + tick, lz2 = 0.50 + Math.abs(tick) * 0.8;
+        var rx2 = 0.56 + mx * 0.115, ry2 = -0.135 + Math.sin(t * 2.3) * 0.010 - (dn ? 0.016 : 0), rz2 = 0.50 + Math.cos(t * 2.2) * 0.008;
+        this.handL.position.set(lx2, ly2, lz2); this.handR.position.set(rx2, ry2, rz2);
+        this.handL.scale.setScalar(1.28); this.handR.scale.setScalar(1.28);
+        this.handL.rotation.set(0.15 + (typing ? Math.sin(t * 27) * 0.06 : 0), 0, 0.18);
+        this.handR.rotation.set(0.16 + (dn ? 0.08 : 0), 0, -0.12);
+        this.handL.visible = true; this.handR.visible = true;
+        this.armL.visible = true; this.armR.visible = true;
+        this.armL.position.set(-0.30, -0.10, 0.34); this.armR.position.set(0.30, -0.10, 0.34);
+        this.armL.rotation.set(0.12, 0.58, 0); this.armR.rotation.set(0.12, -0.58, 0);
+        var aR = (rx2 - 0.56) * 0.45;
+        this.armR.position.x = 0.30 + aR; this.armR.rotation.y = -0.58 - aR * 1.2;
+        this.body.position.y = baseY - 0.02 + Math.sin(t * 1.9) * 0.005;
+        this.body.rotation.x = XF.util.damp(this.body.rotation.x, 0.07 + Math.sin(t * 1.55) * 0.012, 6, dt);
+        this.body.rotation.z = XF.util.damp(this.body.rotation.z, Math.sin(t * 1.25) * 0.012, 6, dt);
+        this.body.rotation.y = XF.util.damp(this.body.rotation.y, mx * 0.10, 8, dt);
+      } else {
+        // 通用坐姿（坐床/椅子/地上，无电脑桌）：身体下沉约 0.20、微后仰，双手自然垂放在身侧腿上；腿部无几何故不做
+        this.body.position.y = baseY - 0.20 + Math.sin(t * 1.9) * 0.005;
+        this.body.rotation.x = XF.util.damp(this.body.rotation.x, -0.06 + Math.sin(t * 1.55) * 0.01, 6, dt);
+        this.body.rotation.z = XF.util.damp(this.body.rotation.z, Math.sin(t * 1.25) * 0.012, 6, dt);
+        this.body.rotation.y = XF.util.damp(this.body.rotation.y, 0, 8, dt);
+        this.handL.scale.setScalar(1); this.handR.scale.setScalar(1);
+        this.handL.position.set(-bw / 2 + 0.06, -0.18, 0.06);
+        this.handR.position.set(bw / 2 - 0.06, -0.18, 0.06);
+        this.handL.rotation.set(0.1, 0, 0.12);
+        this.handR.rotation.set(0.1, 0, -0.12);
+        this.handL.visible = true; this.handR.visible = true;
+      }
     }
     // 眨眼
     this.blinkT -= dt;
@@ -446,7 +520,7 @@
       this.body.position.y += yy;
       var sq = 1 + Math.sin(k * Math.PI * 2) * 0.08;
       this.body.scale.set(2 - sq, sq, 2 - sq);
-    } else { this.body.scale.set(1, 1, 1); }
+    } else { this.body.scale.set(breath, breath, breath); }
     // 影子随高度缩小、变淡
     var alt = Math.max(0, this.body.position.y - baseY);
     var sc = 1 - Math.min(0.45, alt * 0.9);
@@ -455,34 +529,88 @@
   };
   XF.actors.FangActor = FangActor;
 
-  // ---------- 廿七：方块三脚姜黄猫 ----------
+  // ---------- 廿七：体素风橘色虎斑三脚猫（方块猫，参考体素橘猫：橘底+深橘条纹+白围兜白爪+粉耳粉鼻） ----------
   function CatActor(opts) {
     opts = opts || {};
     var self = this; this.kind = 'cat'; this.name = opts.name || '廿七';
     var g = new THREE.Group(); this.group = g;
     var s = opts.scale || 1.0; var root = new THREE.Group(); root.scale.setScalar(s); g.add(root); this.root = root;
-    var fur = new THREE.MeshStandardMaterial({ color: 0xd98a32, roughness: 0.8 });
-    var furDark = new THREE.MeshStandardMaterial({ color: 0xb56a20, roughness: 0.85 });
-    var body = new THREE.Mesh(roundedBox(0.52, 0.36, 0.34, 0.08, 2), fur); body.position.set(0, 0.36, 0); body.castShadow = true; root.add(body); this.body = body;
-    var head = new THREE.Mesh(roundedBox(0.36, 0.32, 0.32, 0.08, 2), fur); head.position.set(0.03, 0.66, 0.26); head.castShadow = true; root.add(head); this.head = head;
-    // 耳朵（四棱锥）
-    var earGeo = new THREE.ConeGeometry(0.09, 0.14, 4);
-    var eL = new THREE.Mesh(earGeo, furDark); eL.position.set(-0.07, 0.86, 0.22); eL.rotation.y = Math.PI / 4; root.add(eL);
-    var eR = new THREE.Mesh(earGeo, furDark); eR.position.set(0.15, 0.86, 0.22); eR.rotation.y = Math.PI / 4; root.add(eR);
-    // 眼睛（一大一小更俏皮）
-    var eyeGeo = roundedBox(0.045, 0.1, 0.03, 0.02, 1);
-    var eyeL = new THREE.Mesh(eyeGeo, EYE_MAT); eyeL.position.set(-0.05, 0.68, 0.425); root.add(eyeL);
-    var eyeR = new THREE.Mesh(eyeGeo, EYE_MAT); eyeR.position.set(0.13, 0.68, 0.425); root.add(eyeR);
+    var M_or = new THREE.MeshStandardMaterial({ color: 0xf0933f, roughness: 0.82 });
+    var M_lt = new THREE.MeshStandardMaterial({ color: 0xf8ab5c, roughness: 0.82 });
+    var M_dk = new THREE.MeshStandardMaterial({ color: 0xc9661f, roughness: 0.86 });
+    var M_wh = new THREE.MeshStandardMaterial({ color: 0xfbf5e8, roughness: 0.86 });
+    var M_pk = new THREE.MeshStandardMaterial({ color: 0xf5a3ad, roughness: 0.8 });
+    var M_ey = new THREE.MeshBasicMaterial({ color: 0x2a1e17 });
+    var M_hl = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    function bx(parent, w, h, d, x, y, z, mat) { var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; }
+    this._mats = [M_or, M_lt, M_dk, M_wh, M_pk, M_ey, M_hl];
+
+    // ===== 躯干（长方体，橘色 + 白肚皮 + 白围兜胸毛 + 4 道深橘虎斑绕身条纹）=====
+    var body = new THREE.Group(); body.position.set(0, 0.47, -0.02); root.add(body); this.body = body;
+    bx(body, 0.36, 0.32, 0.62, 0, 0, 0, M_or);                       // 躯干本体
+    bx(body, 0.30, 0.05, 0.56, 0, 0.168, 0, M_lt);                  // 背脊浅橘高光
+    bx(body, 0.34, 0.07, 0.585, 0, -0.135, 0.005, M_wh);            // 白肚皮
+    bx(body, 0.235, 0.25, 0.06, 0, -0.025, 0.305, M_wh);            // 白围兜（胸口毛）
+    [-0.205, -0.085, 0.035, 0.155].forEach(function (z) {           // 虎斑条纹：绕背/两侧一圈
+      bx(body, 0.372, 0.235, 0.05, 0, 0.045, z, M_dk);
+      bx(body, 0.05, 0.02, 0.045, 0, 0.175, z, M_dk);
+    });
+
+    // ===== 头（大方块 + 白嘴套 + 粉鼻 + 眼睛带高光 + 额纹 + 腮纹 + 粉内耳）=====
+    var head = new THREE.Group(); head.position.set(0, 0.80, 0.30); root.add(head); this.head = head;
+    this._headBaseY = 0.80;
+    bx(head, 0.40, 0.34, 0.34, 0, 0, 0, M_or);                      // 头本体
+    bx(head, 0.37, 0.035, 0.31, 0, 0.174, 0, M_lt);                 // 头顶浅橘
+    // 额纹三条
+    bx(head, 0.05, 0.022, 0.13, 0, 0.176, 0.02, M_dk);
+    bx(head, 0.05, 0.022, 0.10, -0.095, 0.176, 0.03, M_dk);
+    bx(head, 0.05, 0.022, 0.10, 0.095, 0.176, 0.03, M_dk);
+    // 腮纹（两侧各两道）
+    [-1, 1].forEach(function (sx) {
+      bx(head, 0.022, 0.04, 0.13, sx * 0.204, 0.045, -0.01, M_dk);
+      bx(head, 0.022, 0.04, 0.11, sx * 0.204, -0.035, -0.02, M_dk);
+    });
+    // 白嘴套（下脸）+ 粉鼻 + 小嘴
+    bx(head, 0.21, 0.115, 0.055, 0, -0.062, 0.178, M_wh);
+    bx(head, 0.065, 0.042, 0.03, 0, -0.022, 0.222, M_pk);
+    bx(head, 0.055, 0.032, 0.022, 0, -0.078, 0.212, M_pk);
+    // 眼睛（大而圆润的方眼 + 白色高光点；blink 时压扁 scale.y）
+    var eyeL = new THREE.Group(), eyeR = new THREE.Group();
+    eyeL.position.set(-0.098, 0.052, 0.176); eyeR.position.set(0.098, 0.052, 0.176);
+    bx(eyeL, 0.072, 0.096, 0.03, 0, 0, 0, M_ey); bx(eyeL, 0.026, 0.03, 0.016, -0.014, 0.022, 0.014, M_hl);
+    bx(eyeR, 0.072, 0.096, 0.03, 0, 0, 0, M_ey); bx(eyeR, 0.026, 0.03, 0.016, -0.014, 0.022, 0.014, M_hl);
+    head.add(eyeL); head.add(eyeR);
     this.eyes = [eyeL, eyeR];
-    // 鼻子
-    var nose = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.04, 4), new THREE.MeshBasicMaterial({ color: 0xe86a7a })); nose.position.set(0.04, 0.61, 0.43); nose.rotation.x = Math.PI / 2; root.add(nose);
-    // 三条腿（少一条的前左腿！）
-    var legGeo = new THREE.CylinderGeometry(0.055, 0.06, 0.24, 6);
-    [[-0.17, 0.29], [0.17, 0.29], [0.17, -0.12]].forEach(function (p) { var l = new THREE.Mesh(legGeo, furDark); l.position.set(p[0], 0.12, p[1]); root.add(l); });
-    // 尾巴（上翘）
-    var tail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.5, 6), furDark); tail.position.set(-0.02, 0.56, -0.36); tail.rotation.x = -0.7; tail.rotation.z = 0.2; root.add(tail); this.tail = tail;
-    var sh = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.0), new THREE.MeshBasicMaterial({ map: SHADOW_TEX, transparent: true, opacity: 0.5, depthWrite: false }));
-    sh.rotation.x = -Math.PI / 2; sh.position.set(0.02, 0.014, 0.08); root.add(sh);
+    // 耳朵：方块四棱锥 + 粉色内耳
+    [-1, 1].forEach(function (sx) {
+      var ear = new THREE.Group(); ear.position.set(sx * 0.135, 0.205, -0.02); ear.rotation.z = -sx * 0.10;
+      var eo = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.15, 4), M_or); eo.rotation.y = Math.PI / 4; eo.castShadow = true; ear.add(eo);
+      var ei = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.09, 4), M_pk); ei.rotation.y = Math.PI / 4; ei.position.set(0, -0.012, 0.028); ear.add(ei);
+      head.add(ear);
+    });
+
+    // ===== 腿：方块腿 + 白爪套（三脚猫：少的是左前腿）=====
+    function leg(x, z, stub) {
+      var h = stub ? 0.09 : 0.27;
+      bx(root, 0.11, h, 0.115, x, 0.045 + h / 2, z, M_or);
+      bx(root, 0.122, 0.085, 0.132, x, 0.045, z + 0.006, M_wh);      // 白爪
+    }
+    leg(0.115, 0.205);            // 右前
+    leg(0.115, -0.235, true);     // 右后：只剩一小截（廿七是右后腿断了的三脚猫）
+    leg(-0.115, -0.235);          // 左后
+    leg(-0.115, 0.205);           // 左前
+
+    // ===== 尾巴：体素环节柱，交替橘/深橘，向上翘起再回勾 =====
+    var tail = new THREE.Group(); tail.position.set(0, 0.50, -0.33); root.add(tail); this.tail = tail;
+    var tp = [[0, 0.02, -0.035], [0, 0.105, -0.065], [0, 0.195, -0.08], [0, 0.285, -0.075], [0, 0.365, -0.05], [0, 0.435, -0.012], [0, 0.49, 0.03]];
+    tp.forEach(function (p, i) {
+      var sz = 0.085 - Math.min(0.02, i * 0.002);
+      bx(tail, sz, 0.088, sz, p[0], p[1], p[2], i % 2 ? M_dk : M_or);
+    });
+    bx(tail, 0.075, 0.07, 0.075, 0, 0.525, 0.07, M_lt);             // 尾尖小勾
+
+    var sh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.05), new THREE.MeshBasicMaterial({ map: SHADOW_TEX, transparent: true, opacity: 0.5, depthWrite: false }));
+    sh.rotation.x = -Math.PI / 2; sh.position.set(0.02, 0.014, 0.02); root.add(sh);
     this.shadow = sh;
     this.t = Math.random() * 8; this.purrT = 0; this.talkT = 0; this.moveAmt = 0;
   }
@@ -492,18 +620,23 @@
     st = st || {}; this.t += dt; var t = this.t;
     var sp = st.speed || 0;
     this.moveAmt = XF.util.damp(this.moveAmt, sp > 0.2 ? 1 : 0, 8, dt);
+    var mv = this.moveAmt;
     // 呼吸
-    var br = Math.sin(t * 2.4) * 0.02;
-    this.body.scale.set(1 + br * 0.5, 1 + br, 1);
-    // 尾巴摇
-    this.tail.rotation.z = 0.2 + Math.sin(t * (2.5 + this.moveAmt * 6)) * 0.35 + (this.purrT > 0 ? Math.sin(t * 30) * 0.1 : 0);
-    // 头看来看去
-    this.head.rotation.y = Math.sin(t * 0.9) * 0.35 * (1 - this.moveAmt);
-    if (this.moveAmt > 0.2) { this.head.position.y = 0.66 + Math.abs(Math.sin(t * 10)) * 0.03; }
-    // 眨眼 / 说话
+    var br = Math.sin(t * 2.4) * 0.016;
+    this.body.scale.set(1 + br * 0.4, 1 + br, 1);
+    // 走路时躯干小跳
+    this.body.position.y = 0.47 + Math.abs(Math.sin(t * 10)) * 0.022 * mv;
+    // 尾巴摇：向上翘的尾柱左右摆 + 前后轻甩
+    this.tail.rotation.z = Math.sin(t * (2.2 + mv * 5)) * (0.22 + mv * 0.12) + (this.purrT > 0 ? Math.sin(t * 34) * 0.12 : 0);
+    this.tail.rotation.x = 0.12 + Math.sin(t * (1.7 + mv * 4)) * 0.10;
+    // 头看来看去 + 走路点头
+    this.head.rotation.y = Math.sin(t * 0.9) * 0.32 * (1 - mv);
+    this.head.rotation.x = Math.sin(t * 1.3) * 0.035 * (1 - mv);
+    this.head.position.y = this._headBaseY + (mv > 0.2 ? Math.abs(Math.sin(t * 10)) * 0.022 : 0);
+    // 眨眼 / 舒服眯眼 / 说话
     var ey = 1;
-    if (this.purrT > 0) { this.purrT -= dt; ey = 0.35 + Math.sin(t * 20) * 0.05; }
-    if (this.talkT > 0) { this.talkT -= dt; this.head.scale.setScalar(1 + Math.sin(t * 22) * 0.04); } else this.head.scale.setScalar(1);
+    if (this.purrT > 0) { this.purrT -= dt; ey = 0.30 + Math.sin(t * 20) * 0.05; }
+    if (this.talkT > 0) { this.talkT -= dt; this.head.scale.setScalar(1 + Math.sin(t * 22) * 0.035); } else this.head.scale.setScalar(1);
     this.eyes[0].scale.y = ey; this.eyes[1].scale.y = ey;
   };
   XF.actors.CatActor = CatActor;

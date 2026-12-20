@@ -128,10 +128,16 @@
   };
   H.showInteract = function (label) {
     if (!this.el.interact) return;
-    if (this._iLabel === label) return;
-    this._iLabel = label;
-    this.el.interact.querySelector('.txt b').textContent = label;
+    // 提示条本身已有独立的高亮 E 键帽，各调用点再加「（E）」就会显示两次
+    var clean = String(label || '').replace(/[（(]\s*E\s*[）)]\s*$/i, '').trim();
+    if (this._iLabel === clean) return;
+    this._iLabel = clean;
+    this.el.interact.querySelector('.txt b').textContent = clean;
     this.el.interact.classList.add('on');
+  };
+  H.clearBanner = function () {
+    this.bannerT = 0;
+    if (this.el.banner) this.el.banner.classList.remove('on');
   };
   H.hideInteract = function () { if (this._iLabel !== null) { this._iLabel = null; if (this.el.interact) this.el.interact.classList.remove('on'); } };
 
@@ -167,17 +173,29 @@
         var a = XF.data.areaAt(P.x, P.z);
         var sky = XF.world && XF.world.skycity;
         var inNewCity = !!(sky && sky.contains && sky.contains(P.x, P.z) && P.y > 200);
-        var name = inNewCity ? (P.y > 380 ? '天空王国 · 观云台' : (P.y > 330 ? '天空王国 · 云巅之光酒店' : '天空王国 · 新城')) : ((P.y > 150 || P.x > 5000) ? '天空王国 · 云上中转站' : (a ? a.name : '方岛'));
+        var KDh = XF.world && XF.world.kangdao;
+        var kName = (KDh && KDh.contains && KDh.contains(P.x, P.z)) ? KDh.areaName(P.x, P.y, P.z) : null;
+        var name = kName ? kName : (inNewCity ? (P.y > 380 ? '天空王国 · 观云台' : (P.y > 330 ? '天空王国 · 云巅之光酒店' : '天空王国 · 新城')) : ((P.y > 150 || P.x > 5000) ? '天空王国 · 云上中转站' : (a ? a.name : '方岛')));
         if (name !== this.curArea && !(XF.world.interiors && XF.world.interiors.current)) {
           this.curArea = name;
           this.el.area.textContent = name;
-          if (a && a.intro) this.banner(a.name, a.intro);
+          // 康岛区域自带「康岛」前缀，别再把方岛的 area 名拼上去变成「康岛 · 康岛主岛」
+          if (a && a.intro && !kName) this.banner(a.name, a.intro);
           if (XF.game && XF.game.discover) XF.game.discover('area_' + (a ? a.id : 'island'), a ? a.name : '方岛');
         }
         // 最近 POI 作为副标题
         var near = null, nd = 1e9;
         for (var i = 0; i < XF.data.pois.length; i++) { var p = XF.data.pois[i]; var d = (p.x - P.x) * (p.x - P.x) + (p.z - P.z) * (p.z - P.z); if (d < nd) { nd = d; near = p; } }
         if (near) this.el.sub.textContent = Math.sqrt(nd) < near.r + 12 ? near.name : '';
+      } else if (P && P.interior) {
+        var ic = XF.world.interiors && XF.world.interiors.current;
+        // 进室内只更新左上角地点，不再弹「栖霞社区」这类户外横幅
+        this.clearBanner();
+        if (ic) {
+          var inm = ic.name || '';
+          if (/^kang_/.test(ic.id || '') && inm.indexOf('康岛') < 0) inm = '康岛 · ' + inm;
+          if (inm !== this.curArea) { this.curArea = inm; this.el.area.textContent = inm; this.el.sub.textContent = ''; }
+        }
       }
       // 任务距离
       if (this.quest && this.quest.target && P) {
@@ -226,6 +244,13 @@
       ctx.fillStyle = '#eef4f2'; ctx.fillRect(0, 0, W, Hh);
       if (IW.current.drawMap) { try { IW.current.drawMap(ctx, { W: W, H: Hh, cx: cx, cy: cy, P: P }); } catch (e) { H._drawInteriorFallback(ctx, W, Hh, cx, cy, IW.current, P); } }
       else H._drawInteriorFallback(ctx, W, Hh, cx, cy, IW.current, P);
+      ctx.restore();
+      return;
+    }
+    // —— 康岛小地图：果冻海 + 各岛轮廓 + 地名/地标 + 导航（以前在康岛只剩一片空海）——
+    var KDm = XF.world && XF.world.kangdao;
+    if (KDm && KDm.isl && KDm.isl.main && KDm.contains && KDm.contains(P.x, P.z)) {
+      H._drawKangdaoMap(ctx, W, Hh, cx, cy, P, KDm);
       ctx.restore();
       return;
     }
@@ -349,6 +374,74 @@
     ctx.fillStyle = 'rgba(18,74,104,.75)'; ctx.font = '600 11px system-ui,sans-serif'; ctx.textAlign = 'left';
     ctx.fillText('50m', 24, Hh - 36);
     ctx.restore();
+  };
+
+  // 康岛小地图：果冻海底色 + 岛屿椭圆轮廓 + 岛名 + 主要地标 + 玩家/导航
+  H._drawKangdaoMap = function (ctx, W, Hh, cx, cy, P, KDm) {
+    var sc = 0.95, ox = KDm.x, oz = KDm.z;
+    function tx(x) { return cx + (x - ox - (P.x - ox)) * sc; }
+    function ty(z) { return cy + (z - oz - (P.z - oz)) * sc; }
+    ctx.fillStyle = '#9fe4dc'; ctx.fillRect(0, 0, W, Hh); // 果冻海
+    ctx.fillStyle = 'rgba(255,255,255,.28)';
+    var names = { main: '康岛主岛', hub: '中转枢纽', lotus: '莲花岛', hotspring: '温泉岛', aurora: '极光岛', volcano: '火山岛', green: '绿岛', food: '美食岛', happy: '欢乐岛', explore: '探索岛' };
+    for (var i = 0; i < KDm.order.length; i++) {
+      var isl = KDm.isl[KDm.order[i]]; if (!isl) continue;
+      var ix = tx(ox + isl.cx), iy = ty(oz + isl.cz), rx = isl.rx * sc, rz = isl.rz * sc;
+      if (ix + rx < -40 || ix - rx > W + 40 || iy + rz < -40 || iy - rz > Hh + 40) continue;
+      ctx.beginPath(); ctx.ellipse(ix, iy, rx, rz, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#f4e6c4'; ctx.fill();                 // 沙滩外圈
+      ctx.lineWidth = Math.max(2, 4 * sc); ctx.strokeStyle = '#f4e6c4'; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(ix, iy, Math.max(2, rx - 4), Math.max(2, rz - 4), 0, 0, Math.PI * 2);
+      ctx.fillStyle = isl.id === 'hub' ? '#cfd8de' : '#86c977'; ctx.fill();
+      var nm = names[isl.id] || isl.id;
+      if (rx > 26) {
+        ctx.font = '700 12px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.strokeText(nm, ix, iy);
+        ctx.fillStyle = '#1d4a3a'; ctx.fillText(nm, ix, iy);
+      }
+    }
+    // 主要地标（康岛局部坐标）
+    var marks = [
+      [-40, -125, '#d46aa8', '国际大酒店'], [330, 40, '#e0584c', '大马戏团'], [290, 42, '#f08a3c', '游乐园'],
+      [50, -480, '#6fd8e8', '极光穹顶'], [-290, -460, '#f3c34e', '温泉'], [175, 262, '#f2c95f', '金沙海滩'],
+      [-1000, 140, '#69737c', '中转枢纽'], [46, -22, '#3d8bd6', '缆车站'], [480, -440, '#8a6a58', '火山']
+    ];
+    for (var m = 0; m < marks.length; m++) {
+      var mk = marks[m], mx = tx(ox + mk[0]), my = ty(oz + mk[1]);
+      if (mx < -20 || mx > W + 20 || my < -20 || my > Hh + 20) continue;
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(mx, my, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = mk[2]; ctx.beginPath(); ctx.arc(mx, my, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '700 11px system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(mk[3], mx + 9, my);
+      ctx.fillStyle = '#16394a'; ctx.fillText(mk[3], mx + 9, my);
+    }
+    // 导航点
+    var nav = XF.game && XF.game.nav;
+    if (nav) {
+      var nx = tx(nav.x), ny = ty(nav.z), dx = nx - cx, dy = ny - cy, dd = Math.hypot(dx, dy), lim = W / 2 - 18;
+      if (dd > lim) {
+        nx = cx + dx / dd * lim; ny = cy + dy / dd * lim;
+        ctx.save(); ctx.translate(nx, ny); ctx.rotate(Math.atan2(dy, dx));
+        ctx.fillStyle = '#ff9a1a'; ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-4, 6); ctx.lineTo(-4, -6); ctx.closePath(); ctx.fill(); ctx.restore();
+      } else {
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.fillStyle = '#ff9a1a';
+        ctx.beginPath(); ctx.arc(nx, ny, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    }
+    // 小方朝向扇形 + 青蓝点
+    var yaw = P.yaw || 0;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(-yaw);
+    var g = ctx.createRadialGradient(0, 0, 2, 0, 0, 34);
+    g.addColorStop(0, 'rgba(20,196,238,.55)'); g.addColorStop(1, 'rgba(20,196,238,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 34, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#14c4ee'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(cx, cy, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // 比例尺
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(18,74,104,.5)';
+    ctx.beginPath(); ctx.moveTo(24, Hh - 30); ctx.lineTo(24 + 50 * sc, Hh - 30); ctx.stroke();
+    ctx.fillStyle = 'rgba(18,74,104,.75)'; ctx.font = '600 11px system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('50m', 24, Hh - 36);
   };
 
   // R17：通用室内平面图（没有专属 drawMap 的室内都用它）

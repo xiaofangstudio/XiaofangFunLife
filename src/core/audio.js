@@ -44,7 +44,7 @@
       // 风
       var wind = ctx.createBufferSource(); wind.buffer = buf; wind.loop = true;
       var wf = ctx.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 520; wf.Q.value = 0.6;
-      var wg = ctx.createGain(); wg.gain.value = 0.05;
+      var wg = ctx.createGain(); wg.gain.value = 0; // 静风时完全静音，不留 0.05 的机箱风扇底噪
       wind.connect(wf); wf.connect(wg); wg.connect(A.gAmb); wind.start();
       A._wind = wg;
 
@@ -131,7 +131,8 @@
     // 雨声
     if (A._rainGain) A._rainGain.gain.value = 0.22 * (c.rain || 0) * (0.7 + 0.3 * Math.sin(A.ctx.currentTime * 0.7));
     // 风声随天气
-    if (A._wind) A._wind.gain.value = 0.03 + 0.09 * (c.wind || 0.3);
+    // 原来有个 0.03 常驻底噪，无风时也在响，听久了像机箱风扇——去掉基线，只在真有风时出声
+    if (A._wind) A._wind.gain.value = 0.11 * Math.max(0, (c.wind || 0) - 0.18);
     // 随机虫鸣/鸟鸣
     cricketTimer -= dt; birdTimer -= dt;
     var night = c.isNight();

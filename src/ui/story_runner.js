@@ -196,8 +196,9 @@
     var y;
     if (spot.y !== undefined) y = spot.y;
     else {
-      var SKY = XF.world && XF.world.skycity;
+      var SKY = XF.world && XF.world.skycity, KD = XF.world && XF.world.kangdao;
       if (SKY && SKY.contains && SKY.contains(spot.x, spot.z)) y = SKY.floorAt(spot.x, spot.z) + 0.12;
+      else if (KD && KD.gy && spot.x < -7600) y = KD.gy(spot.x - KD.x, spot.z - KD.z) + 0.14;
       else y = spot.yMin ? 4.56 : ((XF.world.terrain && XF.world.terrain.heightAt) ? XF.world.terrain.heightAt(spot.x, spot.z) + 0.12 : 0.2);
     }
     if (spot.x < -545 && spot.x > -576 && spot.z > 1003 && spot.z < 1012 && !spot.yMin) y = 0.1;
@@ -244,9 +245,9 @@
     if (G()) { G().setFlag('freeRoam', true); if (G().state) { G().state.chapterIdx = Math.max(0, Story.chapters.length - 1); G().state.objIdx = 0; } }
     if (HUD()) {
       if (HUD().setNav) HUD().setNav(null);
-      HUD().setQuest({ kicker: '主线完结 · 自由探索', title: '方岛的日子还长着呢', desc: '第1部 50 章全部完成！可以点「剧情树」回顾任意章节，也可以逛街、坐环岛线、喂廿七。', obj: '', target: null });
+      HUD().setQuest({ kicker: '主线完结 · 自由探索', title: '方岛的日子还长着呢', desc: '两部 100 章全部完成！可以点「剧情树」回顾任意章节，也可以逛街、坐环岛线、喂廿七。', obj: '', target: null });
     }
-    if (!silent) { toast('《小方趣生活1》全 50 章完成！自由探索开启', true); G().autoSave(); }
+    if (!silent) { toast('《小方趣生活》两部 100 章全部完成！自由探索开启', true); G().autoSave(); }
   };
 
   // ============ 目标 ============

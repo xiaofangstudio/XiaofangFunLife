@@ -125,8 +125,19 @@
     srow(p, '泛光强度', '夜间霓虹与灯光的光晕', numDrag(p, { value: st.bloom, min: 0, max: 2, step: 0.05, onChange: function (v) { st.bloom = v; XF.game.saveSettings(); } }));
     srow(p, '渲染分辨率', '低于 1 可提高帧率（偏糊）', numDrag(p, { value: st.resScale, min: 0.5, max: 1.0, step: 0.05, fmt: function (v) { return v.toFixed(2); }, onChange: function (v) { st.resScale = v; E.resize(); XF.game.saveSettings(); } }));
     srow(p, '阴影', '建筑与树的实时影子', toggle(st.shadows !== false, function (on) { st.shadows = on; E.renderer.shadowMap.enabled = on; if (XF.sky && XF.sky.sun) XF.sky.sun.castShadow = on; XF.game.saveSettings(); }));
+    // R29：本地缓存用量 + 一键清除（IndexedDB，硬上限 1GB，超限自动 LRU 淘汰）
+    if (XF.cache) {
+      var cbtn = document.createElement('button');
+      cbtn.className = 'btn small';
+      function fmtB(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB'; }
+      function refreshC() { cbtn.textContent = fmtB(XF.cache.usage()) + ' · ' + XF.cache.count() + ' 条 · 清除'; }
+      refreshC();
+      cbtn.addEventListener('click', function () { XF.cache.clear().then(refreshC); if (XF.ui && XF.ui.hud && XF.ui.hud.toast) XF.ui.hud.toast('本地缓存已清除'); });
+      srow(p, '本地缓存', '程序化贴图跨会话复用，硬上限 1GB，超了自动清最旧的', cbtn);
+    }
     grp(p, '镜头');
     srow(p, '视野 FOV', '默认 62', numDrag(p, { value: st.fov || 62, min: 50, max: 85, step: 1, onChange: function (v) { st.fov = v; if (XF.player) XF.player.fovBase = v; XF.game.saveSettings(); } }));
+    srow(p, '视距（米）', '近处薄雾、超视距的景物直接不渲染；调低更流畅，调高看得更远', numDrag(p, { value: st.viewDist || 720, min: 220, max: 1600, step: 20, onChange: function (v) { st.viewDist = v; XF.game.saveSettings(); } }));
   };
   // —— 操作 ——
   S.pane_control = function (p) {
@@ -135,7 +146,7 @@
     srow(p, '锁定鼠标视角', '默认开启：点击画面后隐藏光标、直接转视角；打开手机/电脑时自动恢复鼠标', toggle(!!XF.input.lockEnabled, function (on) { XF.input.lockEnabled = on; if (!on) XF.input.releaseLock(); XF.game.saveSettings(); }));
     srow(p, '视角灵敏度', '拖拽数值框左右滑，或单击输入', numDrag(p, { value: st.sens || 1, min: 0.3, max: 2.5, step: 0.05, fmt: function (v) { return v.toFixed(2); }, onChange: function (v) { st.sens = v; XF.game.saveSettings(); } }));
     grp(p, '键位');
-    var keys = [['W A S D / 方向键', '移动（相对镜头四向）'], ['Shift', '奔跑'], ['空格', '跳跃'], ['E', '互动 / 对话继续'], ['P', '手机（Nexus OS 26 Mobile）'], ['M', '大地图与导航'], ['B', '背包'], ['F', '拍照（存入手机相册）'], ['Esc', '设置 / 关闭界面'], ['鼠标左键', '点击画面锁定视角，滚轮缩放']];
+    var keys = [['W A S D / 方向键', '移动（相对镜头四向）'], ['Shift', '奔跑'], ['空格', '跳跃'], ['E', '互动 / 对话继续'], ['P', '手机（Nexus OS 26 Mobile）'], ['M', '大地图与导航'], ['B', '背包'], ['F', '拍照（存入手机相册）'], ['V', '第一人称 / 第三人称切换'], ['Esc', '设置 / 关闭界面'], ['鼠标左键', '点击画面锁定视角，滚轮缩放']];
     keys.forEach(function (k) { srow(p, k[0], k[1], null); });
   };
   // —— 声音 ——

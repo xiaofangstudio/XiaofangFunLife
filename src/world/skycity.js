@@ -118,6 +118,12 @@
     var t = U.tex(cv); t.repeat.set(8, 3); return t;
   }
   function paveTexture(base, line, n) {
+    // R29：本地缓存命中就同步还原，不再每次启动重画
+    var ck = 'sky_pave|' + base + '|' + line + '|' + (n || 4);
+    if (XF.cache && XF.cache.restore) {
+      var hit = XF.cache.restore(ck);
+      if (hit) return U.tex(hit);
+    }
     var cv = U.canvas(512, 512, function (ctx, w, h) {
       ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
       var r = U.rng(7311), s = w / (n || 4);
@@ -132,6 +138,7 @@
         ctx.beginPath(); ctx.moveTo(0, q * s); ctx.lineTo(w, q * s); ctx.stroke();
       }
     });
+    if (XF.cache && XF.cache.put) XF.cache.put(ck, cv);
     return U.tex(cv);
   }
 
@@ -154,13 +161,14 @@
       addMesh(g, rockMat, false, false);
     });
     // 云海：台体下面铺一层云的海洋，站在边缘往下看是云，而不是石头
-    var clMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.88, depthWrite: false });
+    var clMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.78, depthWrite: false });
     var clBase = new THREE.Mesh(new THREE.PlaneGeometry(2200, 2200), clMat);
     clBase.rotation.x = -Math.PI / 2; clBase.position.set(wx(0), wy(-17), wz(80)); S.group.add(clBase);
-    for (var ci = 0; ci < 14; ci++) {
-      var ang0 = ci / 14 * Math.PI * 2, rr = 300 + (ci % 3) * 55;
-      var puff = new THREE.Mesh(new THREE.SphereGeometry(60 + (ci % 4) * 18, 10, 6), clMat);
-      puff.scale.y = 0.22;
+    // 云裙改成 34 团互相重叠的扁平云枕，边缘连成连续云海，而不是 14 颗看得见缝的白色鼓包
+    for (var ci = 0; ci < 34; ci++) {
+      var ang0 = ci / 34 * Math.PI * 2, rr = 270 + (ci % 5) * 22;
+      var puff = new THREE.Mesh(new THREE.SphereGeometry(96 + (ci % 4) * 14, 12, 6), clMat);
+      puff.scale.y = 0.16;
       puff.position.set(wx(Math.cos(ang0) * rr), wy(-12 - (ci % 3) * 2), wz(80 + Math.sin(ang0) * rr * 1.2));
       S.group.add(puff);
     }
@@ -203,29 +211,24 @@
     walls.box(152, 6.2, 0.6, wx(0), wy(13.2), wz(-60));              // 南侧上部幕墙横梁
     walls.box(152, 1.2, 0.9, wx(0), wy(16.2), wz(-60));              // 檐口
     S.group.add(walls.mesh(MAT.white, true, true));
-    // 正立面：整面玻璃幕墙 + 竖向分格
-    var gl = new W.Builder();
-    gl.box(150, 15, 0.14, wx(0), wy(7.6), wz(-145.7));
-    gl.box(0.14, 15, 84, wx(-75.7), wy(7.6), wz(-103));
-    gl.box(0.14, 15, 84, wx(75.7), wy(7.6), wz(-103));
-    // 南立面玻璃（中间留 11m 门洞）
-    gl.box(24, 15, 0.14, wx(-62), wy(7.5), wz(-60.3));
-    gl.box(24, 15, 0.14, wx(62), wy(7.5), wz(-60.3));
-    gl.box(26, 15, 0.14, wx(-37), wy(7.5), wz(-60.3));
-    gl.box(26, 15, 0.14, wx(37), wy(7.5), wz(-60.3));
-    gl.box(13, 10, 0.14, wx(-17.5), wy(12.6), wz(-60.3));
-    gl.box(13, 10, 0.14, wx(17.5), wy(12.6), wz(-60.3));
-    S.group.add(gl.mesh(MAT.glass, false, false));
-    // 幕墙竖框
-    for (var mf = -72; mf <= 72; mf += 6) {
-      if (mf > -26 && mf < 26) continue;
-      box(mf, 7.6, -60.15, 0.18, 15.2, 0.24, MAT.steel);
-    }
-    for (var mf2 = -24; mf2 <= 24; mf2 += 6) {
-      box(mf2, 12.6, -60.15, 0.18, 10.2, 0.24, MAT.steel);
-    }
-    box(0, 7.6, -60.12, 152, 0.2, 0.26, MAT.steel);
-    box(0, 15.1, -60.12, 152, 0.24, 0.3, MAT.steel);
+    // 站房三面墙体碰撞（南立面为玻璃幕墙+门洞，不封）
+    cbox(0, -146, 152, 0.8, 0, 16, 'wall');
+    cbox(-76, -103, 0.8, 86, 0, 16, 'wall');
+    cbox(76, -103, 0.8, 86, 0, 16, 'wall');
+    // 正立面：真实分格幕墙（背后是真实候车大厅，透过玻璃可见售票/闸机/候车陈设）
+    var C01 = XF.world.skyC01;
+    (function stationCurtain() {
+      if (!C01) return;
+      var F = new C01.Facade({ bx: wx(0), bz: wz(-60), ex: [1, 0], nx: [0, 1], seed: 11, frameCol: 0x9fb0ba });
+      F.curtain({ u0: -75, u1: -13, y0: 0.4, y1: 15, cols: 10, rows: 3 });
+      F.curtain({ u0: 13, u1: 75, y0: 0.4, y1: 15, cols: 10, rows: 3 });
+      F.curtain({ u0: -13, u1: 13, y0: 5.4, y1: 15, cols: 2, rows: 2 });
+      var FL = new C01.Facade({ bx: wx(-75.7), bz: wz(-103), ex: [0, 1], nx: [-1, 0], seed: 12, frameCol: 0x9fb0ba });
+      FL.curtain({ u0: -42, u1: 42, y0: 0.4, y1: 15, cols: 7, rows: 3 });
+      var FR = new C01.Facade({ bx: wx(75.7), bz: wz(-103), ex: [0, 1], nx: [1, 0], seed: 13, frameCol: 0x9fb0ba });
+      FR.curtain({ u0: -42, u1: 42, y0: 0.4, y1: 15, cols: 7, rows: 3 });
+      F.commit(S.group); FL.commit(S.group); FR.commit(S.group);
+    })();
     // 蓝色发光檐带
     var fascia = new THREE.Mesh(new THREE.BoxGeometry(152.4, 0.22, 0.34), new THREE.MeshBasicMaterial({ color: 0x49c8ea }));
     fascia.position.set(wx(0), wy(15.8), wz(-59.86)); S.group.add(fascia);
@@ -305,14 +308,16 @@
     box(0, 0.35, -60, 52, 0.7, 2.4, MAT.white);
     box(-25, 6.5, -60, 2.4, 13, 2.2, MAT.white);
     box(25, 6.5, -60, 2.4, 13, 2.2, MAT.white);
+    cbox(-25, -60, 2.4, 2.4, 0, 13, 'col');
+    cbox(25, -60, 2.4, 2.4, 0, 13, 'col');
     sign('天空王国新城枢纽站', 34, 4.2, 0, 17.6, -59.4, 0, { size: 116, sub: 'TIANKONG NEW CITY HUB STATION', subSize: 40, subFg: 'rgba(20,70,95,.7)' });
-    // 玻璃滑门（中间敞开 12m）
-    [-11.6, 11.6].forEach(function (dxx) {
-      var m = new THREE.Mesh(new THREE.BoxGeometry(12, 10.4, 0.16), MAT.glassDark);
-      m.position.set(wx(dxx), wy(5.2), wz(-60.2)); S.group.add(m);
-      box(dxx - 6, 5.2, -60.2, 0.2, 10.5, 0.3, MAT.steel);
-      box(dxx + 6, 5.2, -60.2, 0.2, 10.5, 0.3, MAT.steel);
-    });
+    // 进站真门洞：门套 + 两侧贴墙门扇，直通站厅
+    (function stationEntrance() {
+      if (!C01) return;
+      var FE = new C01.Facade({ bx: wx(0), bz: wz(-60), ex: [1, 0], nx: [0, 1], seed: 14, frameCol: 0x9fb0ba });
+      FE.openDoor({ u: 0, dw: 12, dh: 5.0, doorCol: 0x3f5b6e });
+      FE.commit(S.group);
+    })();
 
     // —— 售票机（左侧）——
     var tmB = new W.Builder();
@@ -322,6 +327,7 @@
       tmB.box(2.4, 0.18, 1.5, wx(tx), wy(2.5), wz(-66));
     }
     S.group.add(tmB.mesh(MAT.white2, true, true));
+    cbox(-25.5, -66, 23, 1.7, 0, 2.5, 'counter');
     for (var tj = 0; tj < 4; tj++) {
       var sx = -36 + tj * 7;
       var scr = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.9), new THREE.MeshBasicMaterial({ color: 0x9ef0ff }));
@@ -389,6 +395,7 @@
     box(34, 1.35, -64.05, 2.0, 1.2, 0.1, MAT.dark);
     var vGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.0), new THREE.MeshBasicMaterial({ color: 0xbdf3ff }));
     vGlow.position.set(wx(34), wy(1.4), wz(-63.98)); S.group.add(vGlow);
+    cbox(34, -64.6, 2.6, 1.2, 0, 2.3, 'counter');
 
     // —— 楼梯 / 扶梯（三条通道，全部可以真的走上去）——
     buildStairs();
@@ -402,6 +409,7 @@
       [-70, -120].forEach(function (cz) { colB.cyl(0.32, 0.4, 15.6, 10, wx(cx), wy(7.8), wz(cz)); });
     });
     S.group.add(colB.mesh(MAT.white2, true, true));
+    [-60, -20, 20, 60].forEach(function (cx2) { [-70, -120].forEach(function (cz2) { ccircle(cx2, cz2, 0.45, 0, 15.6, 'col'); }); });
     for (var li = -2; li <= 2; li++) {
       var lmp = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.12, 0.8), MAT.glowWarm);
       lmp.position.set(wx(li * 26), wy(14.4), wz(-80)); S.group.add(lmp);
@@ -486,6 +494,8 @@
     b.box(26, 3.4, 0.4, wx(cx), wy(1.7), wz(cz - 11 * 1));
     b.box(0.4, 3.4, 22, wx(cx + 13 * dir), wy(1.7), wz(cz));
     S.group.add(b.mesh(MAT.white2, true, true));
+    cbox(cx, cz - 11, 26, 0.8, 0, 3.4, 'wall');
+    cbox(cx + 13 * dir, cz, 0.8, 22, 0, 3.4, 'wall');
     // 招牌横梁
     box(cx, 4.6, cz - 10.8, 26, 0.5, 0.6, MAT.gold);
     var title = dir > 0 ? '新城站 · 便利店' : '新生纪 · 纪念品';
@@ -512,6 +522,17 @@
     box(qx, 1.32, cz + 2.2, 0.6, 0.36, 0.5, MAT.dark);
     var steam = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 0.7, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false }));
     steam.position.set(wx(qx), wy(1.6), wz(cz - 1.8)); S.group.add(steam);
+    // 真玻璃橱窗 + 玻璃门：透过玻璃可见货架与收银台
+    var C01b = XF.world.skyC01;
+    if (C01b) {
+      var inner = dir > 0 ? 1 : -1;
+      var fb = new C01b.Facade({ bx: wx(cx + inner * 13), bz: wz(cz), ex: [0, 1], nx: [inner, 0], seed: dir > 0 ? 21 : 22, frameCol: 0x3c464e });
+      var sName = dir > 0 ? '新城站 · 便利店' : '新生纪 · 纪念品';
+      fb.shopWin({ u: -6.5, w: 9.0, yc: 1.85, h: 2.7, roomKey: 'c01_mart', room: { theme: dir > 0 ? 'mart' : 'gift', shopName: sName } });
+      fb.shopWin({ u: 6.5, w: 9.0, yc: 1.85, h: 2.7, roomKey: 'c01_mart', room: { theme: dir > 0 ? 'mart' : 'gift', shopName: sName } });
+      fb.shopDoor({ u: 0, dw: 4.0, dh: 2.9 });
+      fb.commit(S.group);
+    }
   }
 
   // 三条通道：中间楼梯、两侧扶梯（台阶式碰撞，玩家可以真的走上去）
@@ -602,12 +623,21 @@
       var s = sign('新生号 · 1 站台', 9, 1.5, cx, 12.4, -171.2, 0, { size: 62, bg: '#0f3f57', fg: '#eaf8ff' });
       s.rotation.y = Math.PI;
     });
-    // 站台小卖部（可买东西）
+    // 站台小卖部（可买东西）：真玻璃橱窗 + 店内货架 + 收银台
     box(-86, 9.55, -160, 5.2, 0.9, 3.4, MAT.white2);
-    box(-86, 10.6, -161.4, 5.0, 2.2, 0.4, MAT.blueDeep);
-    sign('站台小卖部', 4.6, 0.8, -86, 11.9, -161.1, 0, { size: 58, bg: '#123f57', fg: '#eaf8ff' });
+    cbox(-86, -160, 5.4, 3.6, 9.05, 10.5, 'counter');
+    box(-86, 10.6, -162.6, 5.0, 2.6, 0.5, MAT.white2);
+    box(-86, 11.5, -162.3, 4.6, 0.06, 0.3, MAT.wood);
+    var C01k = XF.world.skyC01;
+    if (C01k) {
+      var FK = new C01k.Facade({ bx: wx(-86), bz: wz(-158.5), ex: [1, 0], nx: [0, 1], seed: 23, frameCol: 0x3c464e });
+      FK.shopWin({ u: 0, w: 4.6, yc: 10.9, h: 2.5, roomKey: 'c01_mart', room: { floorY: 9.05, shopName: '站台小卖部' } });
+      FK.commit(S.group);
+    }
+    sign('站台小卖部', 4.6, 0.8, -86, 11.9, -158.2, 0, { size: 58, bg: '#123f57', fg: '#eaf8ff' });
     // 站台自动贩卖机
     box(86, 10.1, -160, 2.4, 2.2, 1.0, MAT.white2);
+    cbox(86, -160, 2.6, 1.2, 9.05, 11.3, 'counter');
     var vg = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.1), new THREE.MeshBasicMaterial({ color: 0xcff6ff }));
     vg.position.set(wx(86), wy(10.42), wz(-159.45)); S.group.add(vg);
 
@@ -693,13 +723,30 @@
       var ring = new THREE.Mesh(new THREE.RingGeometry(16 + r * 10, 16.4 + r * 10, 48), new THREE.MeshBasicMaterial({ color: 0x7fe0f4, transparent: true, opacity: 0.4, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.set(wx(0), wy(0.05), wz(14)); S.group.add(ring);
     }
-    // 广场树池 / 长椅 / 灯
-    [[-80, -20], [80, -20], [-92, 50], [92, 50], [-46, 72], [46, 72]].forEach(function (p) {
+    // 广场树池：树冠抬到 7m 左右，并向广场两翼补种，避免一大片空地
+    var plazaTrees = [[-80, -20], [80, -20], [-92, 50], [92, 50], [-46, 72], [46, 72],
+      [-58, -6], [58, -6], [-58, 26], [58, 26], [-58, 58], [58, 58],
+      [-24, 46], [24, 46], [-24, 70], [24, 70], [-24, 90], [24, 90],
+      [-24, -32], [24, -32], [-40, -50], [40, -50]];
+    var trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.9 });
+    plazaTrees.forEach(function (p, pi) {
       cyl(p[0], 0.22, p[1], 2.0, 2.2, 0.5, 14, MAT.white2);
-      cyl(p[0], 2.4, p[1], 0.16, 0.24, 3.0, 8, new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.9 }));
-      var can = new THREE.Mesh(new THREE.IcosahedronGeometry(2.1, 1), MAT.green);
-      can.position.set(wx(p[0]), wy(5.1), wz(p[1])); can.scale.set(1.15, 0.95, 1.15); can.castShadow = true; S.group.add(can);
-      ccircle(p[0], p[1], 0.55, 0, 3.2, 'tree');
+      cyl(p[0], 3.0, p[1], 0.18, 0.26, 4.8, 8, trunkMat);
+      var can = new THREE.Mesh(new THREE.IcosahedronGeometry(3.0, 1), pi % 2 ? MAT.green : MAT.green2);
+      can.position.set(wx(p[0]), wy(7.1), wz(p[1])); can.scale.set(1.15, 0.95, 1.15); can.castShadow = true; S.group.add(can);
+      ccircle(p[0], p[1], 0.6, 0, 5.4, 'tree');
+    });
+    // 花坛：连续绿带 + 花色点缀，把大片铺装切碎
+    var flowerA = new THREE.MeshStandardMaterial({ color: 0xf28ca2, roughness: 0.85 });
+    var flowerB = new THREE.MeshStandardMaterial({ color: 0xf5d166, roughness: 0.85 });
+    [[-104, 8], [104, 8], [-104, 74], [104, 74], [-40, 58], [40, 58], [-40, -30], [40, -30]].forEach(function (b) {
+      box(b[0], 0.28, b[1], 3.2, 0.5, 18, MAT.white2);
+      box(b[0], 0.56, b[1], 2.8, 0.14, 17.5, MAT.green);
+      for (var fi = 0; fi < 7; fi++) {
+        var f = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), fi % 2 ? flowerA : flowerB);
+        f.position.set(wx(b[0] + (fi % 2 ? 0.7 : -0.7)), wy(0.85), wz(b[1] - 7 + fi * 2.3));
+        S.group.add(f);
+      }
     });
     [[-34, 34, 0], [34, 34, Math.PI], [-56, 68, 0.5], [56, 68, -0.5]].forEach(function (b) {
       box(b[0], 0.46, b[1], 1.9, 0.1, 0.6, MAT.wood, b[2]);
@@ -772,15 +819,16 @@
     var walk = new THREE.Mesh(new THREE.PlaneGeometry(34, 226), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }));
     walk.rotation.x = -Math.PI / 2; walk.position.set(wx(0), wy(0.035), wz(205)); walk.receiveShadow = true; S.group.add(walk);
     // 两侧绿化带 + 行道树
+    var trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.9 });
     [-1, 1].forEach(function (sd) {
       var gr = new THREE.Mesh(new THREE.PlaneGeometry(26, 226), new THREE.MeshStandardMaterial({ color: 0x6f9a6a, roughness: 0.95 }));
       gr.rotation.x = -Math.PI / 2; gr.position.set(wx(sd * 30), wy(0.03), wz(205)); gr.receiveShadow = true; S.group.add(gr);
       for (var i = 0; i < 8; i++) {
         var lx = sd * 30, lz = 110 + i * 26;
-        cyl(lx, 1.6, lz, 0.16, 0.24, 3.2, 8, new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.9 }));
-        var can = new THREE.Mesh(new THREE.IcosahedronGeometry(1.9, 1), i % 2 ? MAT.green : MAT.green2);
-        can.position.set(wx(lx), wy(4.1), wz(lz)); can.castShadow = true; S.group.add(can);
-        ccircle(lx, lz, 0.5, 0, 3.0, 'tree');
+        cyl(lx, 2.4, lz, 0.18, 0.26, 4.8, 8, trunkMat);
+        var can = new THREE.Mesh(new THREE.IcosahedronGeometry(2.8, 1), i % 2 ? MAT.green : MAT.green2);
+        can.position.set(wx(lx), wy(6.1), wz(lz)); can.castShadow = true; S.group.add(can);
+        ccircle(lx, lz, 0.55, 0, 4.8, 'tree');
       }
       for (var j = 0; j < 5; j++) {
         var lz2 = 100 + j * 44;
@@ -793,8 +841,10 @@
     // 街道两侧建筑（白盒 + 玻璃横带 + 招牌）
     var bA = new W.Builder(), bB = new W.Builder(), bC = new W.Builder();
     // R18 按小说：天空王国的楼"方方正正、更矮一点"——一水儿 ~32m 见方的云石方盒，2~3 层（6.4~8.8m）
-    var blocks = [[-58, 130, 32, 32, 7.2], [-58, 190, 32, 32, 8.8], [-58, 250, 32, 32, 6.4],
-                  [58, 136, 32, 32, 7.6], [58, 194, 32, 32, 8.8], [58, 254, 32, 32, 6.6]];
+    var blocks = [[-50, 130, 32, 32, 7.2], [-50, 190, 32, 32, 8.8], [-50, 250, 32, 32, 6.4],
+                  [50, 136, 32, 32, 7.6], [50, 194, 32, 32, 8.8], [50, 254, 32, 32, 6.6]];
+    var facades = [];
+    var UPPER_KEYS = ['livingSofa', 'bedroom', 'study', 'dorm', 'kitchen', 'musicRoom'];
     blocks.forEach(function (bk, i) {
       bA.box(bk[2], bk[4], bk[3], wx(bk[0]), wy(bk[4] / 2), wz(bk[1]));
       // 方方正正的云石盒子：厚压顶 + 基座 + 转角壁柱，压低高度、强调体块
@@ -803,55 +853,72 @@
       [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(function (cg) {
         bA.box(1.1, bk[4] + 0.9, 1.1, wx(bk[0] + cg[0] * (bk[2] / 2 - 0.3)), wy(bk[4] / 2), wz(bk[1] + cg[1] * (bk[3] / 2 - 0.3)));
       });
-      // 楼层带：层高 3.1m（底商一层 + 上面 1~2 层窗带）
-      for (var f = 1; f * 3.1 < bk[4] - 1.3; f++) {
-        bB.box(bk[2] + 0.06, 1.25, bk[3] - 3.0, wx(bk[0]), wy(f * 3.1 + 1.55), wz(bk[1]));
+      // R19：屋顶云上花园（种植池 + 灌木球 + 暖灯）
+      bA.box(bk[2] * 0.44, 0.55, bk[3] * 0.44, wx(bk[0]), wy(bk[4] + 1.15), wz(bk[1]));
+      bA.box(bk[2] * 0.36, 0.12, bk[3] * 0.36, wx(bk[0]), wy(bk[4] + 1.48), wz(bk[1]));
+      for (var rg2 = 0; rg2 < 4; rg2++) {
+        bA.box(3.2, 1.0, 3.2, wx(bk[0] - 5 + (rg2 % 2) * 10), wy(bk[4] + 1.9 + (rg2 > 1 ? 0.0 : 0.0)), wz(bk[1] - 5 + Math.floor(rg2 / 2) * 10));
       }
-      bC.box(bk[2] + 0.06, 1.2, 3.0, wx(bk[0]), wy(bk[4] - 1.2), wz(bk[1] - bk[3] / 2 + 0.2));
+      var sx0 = bk[0] < 0 ? 1 : -1;
+      // 沿街立面：真实 3D 窗框 + 窗内房间（C01 立面批次）
+      var C01s = XF.world.skyC01;
+      if (C01s) {
+        var Fs = new C01s.Facade({
+          bx: wx(bk[0] + sx0 * (bk[2] / 2)), bz: wz(bk[1]),
+          ex: [0, 1], nx: [sx0, 0], seed: 30 + i, frameCol: 0x9fb0ba
+        });
+        var floors = Math.floor((bk[4] - 1.3) / 3.1);
+        for (var f = 1; f <= floors; f++) {
+          var fy = f * 3.1;
+          var k = UPPER_KEYS[(i + f) % UPPER_KEYS.length];
+          Fs.win({ u: -7.4, yc: fy + 1.5, w: 8.6, h: 1.9, roomKey: k, room: { floorY: fy, rw: 9.6, rh: 2.9, rd: 2.2 } });
+          Fs.win({ u: 7.4, yc: fy + 1.5, w: 8.6, h: 1.9, roomKey: k, room: { floorY: fy, rw: 9.6, rh: 2.9, rd: 2.2 } });
+        }
+        facades.push(Fs);
+      }
       cbox(bk[0], bk[1], bk[2] + 0.4, bk[3] + 0.4, 0, bk[4], 'building');
     });
     S.group.add(bA.mesh(MAT.white, true, true));
     S.group.add(bB.mesh(MAT.glassDark, false, false));
     S.group.add(bC.mesh(MAT.glowCyan, false, false));
-    // —— 沿街底商：玻璃橱窗 + 雨棚 + 店招 + 门口花箱（不再是六个白盒子）——
+    facades.forEach(function (f) { f.commit(S.group); });
+    // —— 沿街底商：真玻璃橱窗 + 真玻璃门 + 店内主题陈列（不再是六个白盒子）——
     var AW_COL = [MAT.white2, MAT.blue, MAT.green, MAT.glowCyan];
     var SHOP_SIGNS = [
       '云上食堂', '新生纪书店', '蓝石茶馆', '云海面包房', '观云杂货', '云顶衣铺',
       '天空邮局', '云端药房', '蓝石咖啡馆', '云雀花店', '新城五金', '云海照相馆'
     ];
+    var SHOP_THEME = {
+      '云上食堂': { key: 'c01_cafe' }, '新生纪书店': { key: 'c01_book' },
+      '蓝石茶馆': { key: 'c01_tea' }, '云海面包房': { key: 'c01_bakery' },
+      '观云杂货': { key: 'c01_mart' }, '云顶衣铺': { key: 'c01_mart' },
+      '天空邮局': { key: 'dutyRoom' }, '云端药房': { key: 'clinicRoom' },
+      '蓝石咖啡馆': { key: 'c01_cafe' }, '云雀花店': { key: 'c01_flower' },
+      '新城五金': { key: 'workshop' }, '云海照相馆': { key: 'homeOffice' }
+    };
     blocks.forEach(function (bk, bi) {
       var sideX = bk[0] < 0 ? 1 : -1;           // 朝向街道的一侧
       var fx = bk[0] + sideX * (bk[2] / 2 + 0.06);
       var z0 = bk[1] - bk[3] / 2, z1 = bk[1] + bk[3] / 2;
       var len = z1 - z0 - 3;
-      // 橱窗玻璃
-      var gb = new W.Builder();
-      gb.box(0.08, 2.4, len, fx + sideX * 0.1, 1.55, bk[1]);
-      S.group.add(gb.mesh(MAT.glassDark, false, false));
-      // 窗框 + 门
-      var fr = new W.Builder();
-      var nBay = Math.max(3, Math.round(len / 4.2));
-      for (var b2 = 0; b2 <= nBay; b2++) fr.box(0.16, 3.0, 0.16, fx + sideX * 0.16, 1.5, z0 + 1.5 + b2 * (len / nBay));
-      fr.box(0.2, 0.2, len, fx + sideX * 0.16, 3.02, bk[1]);
-      fr.box(0.2, 0.5, len, fx + sideX * 0.16, 0.25, bk[1]);
-      S.group.add(fr.mesh(MAT.steel, true, false));
+      var nm = SHOP_SIGNS[(bi * 2) % SHOP_SIGNS.length], nm2 = SHOP_SIGNS[(bi * 2 + 1) % SHOP_SIGNS.length];
+      // 真橱窗 + 真店门（C01 立面批次）
+      var C01s2 = XF.world.skyC01;
+      if (C01s2) {
+        var Fsh = new C01s2.Facade({ bx: wx(bk[0] + sideX * (bk[2] / 2)), bz: wz(bk[1]), ex: [0, 1], nx: [sideX, 0], seed: 40 + bi, frameCol: 0x3c464e });
+        var w1 = SHOP_THEME[nm] || SHOP_THEME['观云杂货'];
+        var w2 = SHOP_THEME[nm2] || SHOP_THEME['观云杂货'];
+        Fsh.shopWin({ u: -len * 0.25, w: len * 0.42, yc: 1.75, h: 2.7, roomKey: w1.key, room: { shopName: nm } });
+        Fsh.shopWin({ u: len * 0.25, w: len * 0.42, yc: 1.75, h: 2.7, roomKey: w2.key, room: { shopName: nm2 } });
+        Fsh.shopDoor({ u: 0, dw: 3.2, dh: 2.8 });
+        facades.push(Fsh);
+      }
       // 雨棚（沿街挑出 1.9m）
       box(fx + sideX * 1.0, 3.5, bk[1], 0.06, 0.16, len + 0.4, AW_COL[bi % AW_COL.length]);
       box(fx + sideX * 1.9, 3.32, bk[1], 0.9, 0.1, len + 0.4, MAT.white2);
       // 店招（两块）
-      var nm = SHOP_SIGNS[(bi * 2) % SHOP_SIGNS.length], nm2 = SHOP_SIGNS[(bi * 2 + 1) % SHOP_SIGNS.length];
       sign(nm, Math.min(6.4, len * 0.42), 0.95, fx + sideX * 0.12, 4.15, bk[1] - len * 0.25, sideX > 0 ? Math.PI / 2 : -Math.PI / 2, { size: 46, bg: '#123f57', fg: '#ffe9b8' });
       sign(nm2, Math.min(6.4, len * 0.42), 0.95, fx + sideX * 0.12, 4.15, bk[1] + len * 0.25, sideX > 0 ? Math.PI / 2 : -Math.PI / 2, { size: 46, bg: '#0f3f56', fg: '#eaf8ff' });
-      // 二三层窗带（玻璃 + 窗台）
-      for (var fl = 1; fl * 3.1 < bk[4] - 1.3; fl++) {
-        var wy2 = fl * 3.1 + 1.55;
-        var wb = new W.Builder();
-        wb.box(0.1, 1.25, len - 1.6, fx, wy2, bk[1]);
-        S.group.add(wb.mesh(MAT.glassDark, false, false));
-        var sill = new W.Builder();
-        sill.box(0.34, 0.14, len - 1.4, fx + sideX * 0.12, wy2 - 0.70, bk[1]);
-        S.group.add(sill.mesh(MAT.white2, false, false));
-      }
       // 门口：花箱 / 长椅 / 小黑板
       for (var k3 = 0; k3 < 4; k3++) {
         var pz2 = z0 + 2.4 + k3 * (len / 4);
@@ -873,8 +940,8 @@
     sign('云上街道 · YUNSHANG ST', 7.2, 0.8, -19, 4.0, 104, Math.PI / 2, { size: 40, bg: '#123f57', fg: '#eaf8ff' });
     sign('B1 新城环线 · 站台 →', 5.4, 0.72, 19, 4.0, 160, -Math.PI / 2, { size: 38, bg: '#0f3f56', fg: '#ffe9b8' });
 
-    sign('新生纪 · 云上生活馆', 12, 2.4, -58, 8.9, 113.8, 0, { size: 60, bg: '#0f3f56', fg: '#f2fbff' });
-    sign('方岛特产 · 云海茶', 10, 2.2, 58, 8.9, 119.8, 0, { size: 58, bg: '#123f57', fg: '#eaf8ff' });
+    sign('新生纪 · 云上生活馆', 12, 2.4, -50, 8.9, 113.8, 0, { size: 60, bg: '#0f3f56', fg: '#f2fbff' });
+    sign('方岛特产 · 云海茶', 10, 2.2, 50, 8.9, 119.8, 0, { size: 58, bg: '#123f57', fg: '#eaf8ff' });
     sign('观云台 →', 7.6, 1.9, 0, 5.6, 100, 0, { size: 76, bg: '#0f4f6b', fg: '#dff6ff' });
     // 街道中央的云纹地标
     for (var k = 0; k < 5; k++) {
@@ -901,30 +968,50 @@
     cbox(cx, cz - 29, 86, 1.2, 0, 26, 'building');
     cbox(cx - 43, cz, 1.2, 58, 0, 26, 'building');
     cbox(cx + 43, cz, 1.2, 58, 0, 26, 'building');
+    cbox(cx - 28, cz + 29, 30, 1.2, 0, 26, 'building');
+    cbox(cx + 28, cz + 29, 30, 1.2, 0, 26, 'building');
     var shellMat = new THREE.MeshStandardMaterial({ color: 0xf6f8fa, roughness: 0.42, metalness: 0.06 });
     [[-152, 28.6, 146, 24, 10, 19], [-130, 31.6, 152, 27, 11, 21], [-108, 27.6, 147, 22, 9, 18]].forEach(function (s) {
       var sp = new THREE.Mesh(new THREE.SphereGeometry(1, 26, 18), shellMat);
       sp.scale.set(s[3], s[4], s[5]); sp.position.set(wx(s[0]), wy(s[1]), wz(s[2]));
       sp.castShadow = true; S.group.add(sp);
     });
-    // 玻璃横带（六层，只贴四面外墙，不横穿室内）
-    for (var f = 0; f < 6; f++) {
-      var by = 4.2 + f * 4.2;
-      var bd = new W.Builder();
-      bd.box(86.2, 1.4, 0.5, wx(cx), wy(by), wz(cz - 29));
-      bd.box(86.2, 1.4, 0.5, wx(cx), wy(by), wz(cz + 29));
-      bd.box(0.5, 1.4, 58, wx(cx - 43), wy(by), wz(cz));
-      bd.box(0.5, 1.4, 58, wx(cx + 43), wy(by), wz(cz));
-      S.group.add(bd.mesh(MAT.glassDark, false, false));
+    // 真实客房窗：四面 3D 窗框 + 玻璃 + 窗内不同房型陈设（六层，六大房型轮换）
+    var HOTEL_KEYS = ['c01_hotelA', 'c01_hotelB', 'c01_hotelC', 'c01_hotelD', 'c01_hotelE', 'c01_hotelF'];
+    var hotelFas = [];
+    var C01h = XF.world.skyC01;
+    if (C01h) {
+      var sides = [
+        { bx: wx(cx), bz: wz(cz + 29), ex: [1, 0], nx: [0, 1], us: [-32, -16, 0, 16, 32] },
+        { bx: wx(cx), bz: wz(cz - 29), ex: [1, 0], nx: [0, -1], us: [-32, -16, 0, 16, 32] },
+        { bx: wx(cx + 43), bz: wz(cz), ex: [0, 1], nx: [1, 0], us: [-20, -7, 7, 20] },
+        { bx: wx(cx - 43), bz: wz(cz), ex: [0, 1], nx: [-1, 0], us: [-20, -7, 7, 20] }
+      ];
+      sides.forEach(function (sd, si) {
+        var Fh = new C01h.Facade({ bx: sd.bx, bz: sd.bz, ex: sd.ex, nx: sd.nx, seed: 50 + si, frameCol: 0x9fb0ba });
+        for (var f = 0; f < 6; f++) {
+          var by = 4.2 + f * 4.2;
+          var k = f === 0 ? 'c01_lobbySky' : HOTEL_KEYS[(f - 1) % 6];
+          sd.us.forEach(function (u) {
+            Fh.win({ u: u, yc: by, w: 12, h: 2.0, roomKey: k, room: { floorY: by - 2.0, rw: 12.6, rh: 3.0, rd: 2.2 } });
+          });
+        }
+        hotelFas.push(Fh);
+      });
     }
     // 入口雨棚 + 招牌
     box(cx, 3.2, cz + 30, 26, 0.5, 8, MAT.white);
-    box(cx, 1.8, cz + 29.2, 20, 3.6, 0.3, MAT.glassDark);
+    if (C01h) {
+      var FEh = new C01h.Facade({ bx: wx(cx), bz: wz(cz + 29), ex: [1, 0], nx: [0, 1], seed: 59, frameCol: 0x9fb0ba });
+      FEh.openDoor({ u: 0, dw: 10, dh: 3.6, doorCol: 0x7a5236 });
+      hotelFas.push(FEh);
+    }
     sign('云巅之光酒店', 22, 3.4, cx, 8.4, cz + 29.6, 0, { size: 108, sub: 'CLOUDTOP LIGHT HOTEL', subSize: 34, bg: '#0f3f56', fg: '#ffe9b0' });
     cyl(cx - 15, 2.6, cz + 31, 0.16, 0.2, 5.2, 8, MAT.gold);
     cyl(cx + 15, 2.6, cz + 31, 0.16, 0.2, 5.2, 8, MAT.gold);
     // 大堂（真实可行走）
     buildHotelLobby(cx, cz);
+    hotelFas.forEach(function (f) { f.commit(S.group); });
     // 5F 504 房间
     buildRoom504(cx, cz);
   }
@@ -945,9 +1032,13 @@
     cbox(cx, cz - 28, 84, 0.8, 0, 6, 'wall');
     cbox(cx - 42, cz, 0.8, 56, 0, 6, 'wall');
     cbox(cx + 42, cz, 0.8, 56, 0, 6, 'wall');
+    cbox(cx - 27, cz + 28, 28, 0.8, 0, 15.4, 'wall');
+    cbox(cx + 27, cz + 28, 28, 0.8, 0, 15.4, 'wall');
+    cbox(cx, cz + 28, 26, 0.8, 3.6, 9.2, 'wall');
     // 前台
     box(cx, 0.6, cz - 16, 18, 1.2, 1.2, MAT.white2);
     box(cx, 1.24, cz - 16, 18.4, 0.08, 1.4, MAT.gold);
+    cbox(cx, cz - 16, 18, 1.4, 0, 1.3, 'counter');
     sign('前台 · RECEPTION', 10, 0.9, cx, 2.6, cz - 15.4, 0, { size: 48, bg: '#123f57', fg: '#eaf8ff' });
     // 沙发组 + 茶几
     [[-14, 8, 0], [14, 8, Math.PI], [0, 18, 0]].forEach(function (s) {
@@ -1094,11 +1185,15 @@
     mb.box(28, 20, 0.8, wx(cx + 25), wy(10), wz(cz + 27));
     mb.box(78, 0.6, 54, wx(cx), wy(20.1), wz(cz));
     S.group.add(mb.mesh(MAT.white2, true, true));
+    cbox(cx, cz - 27, 78, 1.2, 0, 20, 'wall');
+    cbox(cx - 39, cz, 1.2, 54, 0, 20, 'wall');
+    cbox(cx + 39, cz, 1.2, 54, 0, 20, 'wall');
+    cbox(cx - 25, cz + 27, 28, 1.2, 0, 20, 'wall');
+    cbox(cx + 25, cz + 27, 28, 1.2, 0, 20, 'wall');
     box(cx, 20.2, cz, 82, 0.6, 58, MAT.white2);
     // 竖向石缝
     for (var i = -3; i <= 3; i++) box(cx + i * 11, 10, cz + 27.2, 0.5, 20, 0.2, MAT.gray);
-    // 入口
-    box(cx, 2.6, cz + 27, 16, 5.2, 0.3, MAT.glassDark);
+    // 入口（真门洞，直通门厅展厅）
     box(cx, 5.6, cz + 27.2, 18, 0.5, 0.8, MAT.white);
     sign('新生纪纪念馆', 20, 3.0, cx, 8.4, cz + 27.4, 0, { size: 104, sub: 'THE REBIRTH MEMORIAL', subSize: 32, bg: '#2a3a44', fg: '#f2f8fb' });
     // 内厅
@@ -1115,6 +1210,8 @@
     cbox(cx, cz - 25, 74, 0.8, 0, 19, 'wall');
     cbox(cx - 37, cz, 0.8, 50, 0, 19, 'wall');
     cbox(cx + 37, cz, 0.8, 50, 0, 19, 'wall');
+    cbox(cx - 22, cz + 25, 28, 0.8, 0, 19, 'wall');
+    cbox(cx + 22, cz + 25, 28, 0.8, 0, 19, 'wall');
     // 展墙（时间轴）
     var panels = ['天空王国 · 建立', '蓝石时代 · 辉煌', '第一次危机', '坠落之夜', '方岛 · 重生'];
     panels.forEach(function (t, k) {
@@ -1133,6 +1230,7 @@
     // 中央：蓝石生物模型
     var pedestal = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.8, 1.2, 24), MAT.white2);
     pedestal.position.set(wx(cx), wy(0.6), wz(cz - 2)); S.group.add(pedestal);
+    ccircle(cx, cz - 2, 4.5, 0, 1.3, 'expo');
     var ringG = new THREE.Mesh(new THREE.TorusGeometry(4.3, 0.08, 6, 40), MAT.glowCyan);
     ringG.rotation.x = Math.PI / 2; ringG.position.set(wx(cx), wy(1.22), wz(cz - 2)); S.group.add(ringG);
     var model = new THREE.Group();
@@ -1151,6 +1249,7 @@
     sign('蓝石生物 · 灾难的象征', 10, 1.2, cx, 6.4, cz - 2, 0, { size: 52, bg: '#101c26', fg: '#9fd0ff' });
     // 全息投影柱
     cyl(cx - 22, 2.4, cz + 2, 2.2, 2.6, 4.6, 20, new THREE.MeshBasicMaterial({ color: 0x6fd8ff, transparent: true, opacity: 0.18, depthWrite: false }));
+    ccircle(cx - 22, cz + 2, 2.4, 0, 4.6, 'expo');
     for (var hh = 0; hh < 5; hh++) {
       var ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.05, 6, 30), MAT.glowCyan);
       ring2.rotation.x = Math.PI / 2; ring2.position.set(wx(cx - 22), wy(1.2 + hh * 0.8), wz(cz + 2)); S.group.add(ring2);
@@ -1158,11 +1257,31 @@
     sign('重建 · 新城规划', 9, 1.2, cx - 22, 5.6, cz + 2, 0, { size: 50, bg: '#0f3f56', fg: '#eaf8ff' });
     // 规划沙盘
     box(cx + 20, 0.7, cz + 2, 14, 0.9, 8, MAT.white2);
+    cbox(cx + 20, cz + 2, 14, 8, 0, 1.0, 'expo');
     for (var b2 = 0; b2 < 30; b2++) {
       var bx2 = cx + 15 + (b2 % 10) * 1.2, bz2 = cz - 1.4 + Math.floor(b2 / 10) * 2.2;
       box(bx2, 0.98 + (b2 % 4) * 0.18, bz2, 0.7, 0.3 + (b2 % 4) * 0.36, 0.7, MAT.gold);
     }
     sign('新城规划沙盘 · 一比两千', 11, 1.2, cx + 20, 5.4, cz + 2, 0, { size: 48, bg: '#0f3f56', fg: '#eaf8ff' });
+    // 真实落地窗：展柜 / 展板 / 沙盘（C01 立面批次）
+    var C01m = XF.world.skyC01;
+    if (C01m) {
+      var memFas = [];
+      var mSides = [
+        { bx: wx(cx + 39), bz: wz(cz), ex: [0, 1], nx: [1, 0], us: [-16, 0, 16] },
+        { bx: wx(cx - 39), bz: wz(cz), ex: [0, 1], nx: [-1, 0], us: [-16, 0, 16] },
+        { bx: wx(cx), bz: wz(cz - 27), ex: [1, 0], nx: [0, -1], us: [-24, -12, 0, 12, 24] }
+      ];
+      mSides.forEach(function (sd, si) {
+        var Fm = new C01m.Facade({ bx: sd.bx, bz: sd.bz, ex: sd.ex, nx: sd.nx, seed: 60 + si, frameCol: 0x9fb0ba });
+        sd.us.forEach(function (u) { Fm.win({ u: u, yc: 5.4, w: 11, h: 6.4, roomKey: 'c01_memorial', room: { floorY: 0, rw: 12, rh: 4.2, rd: 2.4 } }); });
+        memFas.push(Fm);
+      });
+      var Fme = new C01m.Facade({ bx: wx(cx), bz: wz(cz + 27), ex: [1, 0], nx: [0, 1], seed: 66, frameCol: 0x9fb0ba });
+      Fme.openDoor({ u: 0, dw: 16, dh: 5.2, doorCol: 0x5a6a74 });
+      memFas.push(Fme);
+      memFas.forEach(function (f) { f.commit(S.group); });
+    }
   }
 
   // =====================================================================
@@ -1194,12 +1313,14 @@
     cbox(cx - 28.5, z0, 39, 1.4, 0, 24, 'wall');
     cbox(cx + 28.5, z0, 39, 1.4, 0, 24, 'wall');
 
-    // —— 入口玻璃、雨棚、招牌 ——
-    var gl = new W.Builder();
-    gl.box(18, 9.2, 0.12, wx(cx), wy(4.6), wz(z0 - 0.32));
-    S.group.add(gl.mesh(MAT.glass, false, false));
-    for (var mf = -9; mf <= 9; mf += 3) box(cx + mf, 4.6, z0 - 0.26, 0.16, 9.2, 0.2, MAT.steel);
-    box(cx, 9.2, z0 - 0.26, 18, 0.2, 0.26, MAT.steel);
+    // —— 入口真门洞、雨棚、招牌 ——
+    var expoFas = [];
+    var C01e = XF.world.skyC01;
+    if (C01e) {
+      var Fed = new C01e.Facade({ bx: wx(cx), bz: wz(z0), ex: [1, 0], nx: [0, -1], seed: 70, frameCol: 0x9fb0ba });
+      Fed.openDoor({ u: 0, dw: 18, dh: 5.4, doorCol: 0x3f5b6e });
+      expoFas.push(Fed);
+    }
     var cn = new THREE.Mesh(new THREE.BoxGeometry(32, 0.42, 13), MAT.white);
     cn.position.set(wx(cx), wy(9.7), wz(z0 - 6)); cn.rotation.x = -0.07; cn.castShadow = true; S.group.add(cn);
     sign('未来规划馆', 24, 3.2, cx, 12.0, z0 - 0.34, 0, { size: 116, sub: 'FUTURE PLANNING HALL', subSize: 36, bg: '#123f57', fg: '#eaf8ff' });
@@ -1225,6 +1346,7 @@
     // —— 序厅：服务台 + 环形吊屏 + 导览牌 ——
     box(cx + 26, 0.6, z0 + 9, 13, 1.2, 1.2, MAT.white2);
     box(cx + 26, 1.24, z0 + 9, 13.4, 0.08, 1.4, MAT.gold);
+    cbox(cx + 26, z0 + 9, 13, 1.4, 0, 1.3, 'counter');
     sign('服务台 · 讲解器租借', 8, 0.7, cx + 26, 2.6, z0 + 9.7, 0, { size: 46, bg: '#0f3f57', fg: '#eaf8ff' });
     var ring = new THREE.Mesh(new THREE.TorusGeometry(5.4, 0.2, 8, 40), MAT.glowCyan);
     ring.rotation.x = Math.PI / 2; ring.position.set(wx(cx), wy(15.4), wz(z0 + 15)); S.group.add(ring);
@@ -1336,6 +1458,7 @@
     }
     sign('留言墙 · 写一句留在这里', 11, 1.0, cx - 4, 7.0, z1 - 1.1, Math.PI, { size: 54, bg: '#123f57', fg: '#eaf8ff' });
     box(cx + 34, 0.6, z1 - 6, 9, 1.2, 1.2, MAT.white2);
+    cbox(cx + 34, z1 - 6, 9, 1.4, 0, 1.3, 'counter');
     sign('纪念品 · 云上的小东西', 7, 0.7, cx + 34, 2.4, z1 - 6.7, 0, { size: 44, bg: '#123f57', fg: '#dff6ff' });
 
     // —— 灯 ——
@@ -1345,6 +1468,20 @@
       var lamp = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 10), MAT.glowWarm);
       lamp.position.set(wx(lp[0]), wy(17.4), wz(lp[1])); S.group.add(lamp);
     });
+    // 真实幕墙窗：未来沙盘 / 生态农场 / 3D 打印工坊（C01 立面批次）
+    if (C01e) {
+      var eSides = [
+        { bx: wx(x1), bz: wz(cz), ex: [0, 1], nx: [1, 0], us: [-24, -12, 0, 12, 24] },
+        { bx: wx(x0), bz: wz(cz), ex: [0, 1], nx: [-1, 0], us: [-24, -12, 0, 12, 24] },
+        { bx: wx(cx), bz: wz(z1), ex: [1, 0], nx: [0, 1], us: [-30, -15, 0, 15, 30] }
+      ];
+      eSides.forEach(function (sd, si) {
+        var Fe = new C01e.Facade({ bx: sd.bx, bz: sd.bz, ex: sd.ex, nx: sd.nx, seed: 71 + si, frameCol: 0x9fb0ba });
+        sd.us.forEach(function (u) { Fe.win({ u: u, yc: 6.5, w: 13, h: 5.2, roomKey: 'c01_expo', room: { floorY: 0, rw: 13.6, rh: 4.6, rd: 2.6 } }); });
+        expoFas.push(Fe);
+      });
+      expoFas.forEach(function (f) { f.commit(S.group); });
+    }
   }
 
   function buildTower() {
@@ -1360,8 +1497,13 @@
     // 塔基（可走进的观光大厅）
     cyl(cx, 5, cz, 13, 14, 10, 32, MAT.white2);
     cyl(cx, 10.1, cz, 13.4, 13.4, 0.5, 32, MAT.gold);
-    // 玻璃门洞
-    box(cx, 2.4, cz + 12.8, 9, 4.8, 0.3, MAT.glassDark);
+    // 塔基大厅墙体碰撞（南门留门洞）
+    cbox(cx, cz - 12.5, 26, 1.2, 0, 10, 'wall');
+    cbox(cx - 12.5, cz, 1.2, 21, 0, 10, 'wall');
+    cbox(cx + 12.5, cz, 1.2, 21, 0, 10, 'wall');
+    cbox(cx - 9.25, cz + 12.5, 7.5, 1.2, 0, 10, 'wall');
+    cbox(cx + 9.25, cz + 12.5, 7.5, 1.2, 0, 10, 'wall');
+    // 真门洞（直通塔基观光大厅）
     box(cx, 4.9, cz + 13.0, 11, 0.4, 0.8, MAT.gold);
     sign('观云台', 16, 3.0, cx, 8.0, cz + 13.1, 0, { size: 120, sub: 'SKY OBSERVATORY · 400M', subSize: 34, bg: '#123f57', fg: '#ffe9b0' });
     // 塔身
@@ -1425,6 +1567,25 @@
     S.elev = { car: car, y: 0.8, state: 'idle', target: 0.8, riding: false, x: ex, z: ez };
     // 电梯门提示
     sign('透明观光电梯', 6, 1.2, cx + 6, 3.2, cz + 12.6, 0, { size: 48, bg: '#0f3f57', fg: '#eaf8ff' });
+    // 塔基真实窗：望远镜 / 观景座椅 / 云海标识（C01 立面批次）
+    var C01t = XF.world.skyC01;
+    if (C01t) {
+      var towFas = [];
+      var tSides = [
+        { bx: wx(cx), bz: wz(cz - 13), ex: [1, 0], nx: [0, -1] },
+        { bx: wx(cx + 13), bz: wz(cz), ex: [0, 1], nx: [1, 0] },
+        { bx: wx(cx - 13), bz: wz(cz), ex: [0, 1], nx: [-1, 0] }
+      ];
+      tSides.forEach(function (sd, si) {
+        var Ft = new C01t.Facade({ bx: sd.bx, bz: sd.bz, ex: sd.ex, nx: sd.nx, seed: 80 + si, frameCol: 0x9fb0ba });
+        Ft.win({ u: 0, yc: 4.2, w: 6.4, h: 5.0, roomKey: 'c01_tower', room: { floorY: 0, rw: 7, rh: 3.6, rd: 2.2 } });
+        towFas.push(Ft);
+      });
+      var Ftd = new C01t.Facade({ bx: wx(cx), bz: wz(cz + 13), ex: [1, 0], nx: [0, 1], seed: 85, frameCol: 0x9fb0ba });
+      Ftd.openDoor({ u: 0, dw: 9, dh: 4.8, doorCol: 0x5a6a74 });
+      towFas.push(Ftd);
+      towFas.forEach(function (f) { f.commit(S.group); });
+    }
   }
 
   // =====================================================================

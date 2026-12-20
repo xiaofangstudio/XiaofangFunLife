@@ -177,13 +177,14 @@
     };
   };
   G.saveTo = function (slot) {
+    if (G.testMode) return false;   // 测试版本：不入任何存档槽
     try {
       var snap = this.snapshot();
       S.write(slot, snap);
       return true;
     } catch (e) { console.error('save failed', e); return false; }
   };
-  G.autoSave = function () { if (UI.story && UI.story.replay) return; if (mode === 'play' || mode === 'opening') { try { this.saveTo('auto'); } catch (e) { } } };
+  G.autoSave = function () { if (G.testMode) { saveTestPos(); return; } if (UI.story && UI.story.replay) return; if (mode === 'play' || mode === 'opening') { try { this.saveTo('auto'); } catch (e) { } } };
   G.applySnapshot = function (snap) {
     if (!snap || !snap.state) return false;
     var ds = defaultState();
@@ -229,7 +230,7 @@
   // ---- 设置 ----
   G.saveSettings = function () {
     var es = E.settings;
-    S.writeSettings({ quality: E.quality, fov: es.fov, bloom: es.bloom, post: es.post, resScale: es.resScale, sens: es.sens, audio: A.vol, timeScale: C.timeScale, lock: !!(XF.input && XF.input.lockEnabled), lockV2: true });
+    S.writeSettings({ quality: E.quality, fov: es.fov, bloom: es.bloom, post: es.post, resScale: es.resScale, viewDist: es.viewDist, sens: es.sens, audio: A.vol, timeScale: C.timeScale, lock: !!(XF.input && XF.input.lockEnabled), lockV2: true });
   };
   G.applySettings = function () {
     var s = S.readSettings() || {};
@@ -238,6 +239,7 @@
     if (s.bloom !== undefined) E.settings.bloom = s.bloom;
     if (s.post !== undefined) E.settings.post = s.post;
     if (s.resScale) { E.settings.resScale = s.resScale; E.resize(); }
+    if (s.viewDist) E.settings.viewDist = s.viewDist;
     if (s.sens) E.settings.sens = s.sens;
     if (s.audio && A.setVolumes) A.setVolumes(s.audio);
     if (s.timeScale) C.timeScale = s.timeScale;
@@ -516,9 +518,9 @@
     var staff = [
       ['open_inspector', { name: '检票员', color: 0x1f5f8a, scale: 1.06, acc: 'cap', accColor: 0x0d3a58 }, 40.0, -6.3, -1.57, 0],
       ['open_service', { name: '站务员', color: 0x2a7fa0, scale: 1.0, acc: 'ribbon', accColor: 0xbfe9f7 }, -24, -38.4, 0.05, 6.62],
-      ['open_mztraveler0', { name: '旅客', color: 0x8fa6b8, scale: 0.98, acc: 'cap', accColor: 0x5d6b78 }, -10.5, -24.6, 0.4, 6.62],
-      ['open_mztraveler1', { name: '旅客', color: 0xb08ea0, scale: 0.94, acc: 'hairpin', accColor: 0xd8b0c0 }, -1.5, -33.4, 2.7, 6.62],
-      ['open_mztraveler2', { name: '旅客', color: 0x7d9b8c, scale: 1.02, acc: 'glasses', accColor: 0x33484f }, -34, -33.6, 1.5, 6.62]
+      ['open_mztraveler0', { name: '旅客', color: 0x5cb8e4, scale: 0.98, acc: 'cap', accColor: 0x5d6b78 }, -10.5, -24.6, 0.4, 6.62],
+      ['open_mztraveler1', { name: '旅客', color: 0x6cc6ea, scale: 0.94, acc: 'hairpin', accColor: 0xd8b0c0 }, -1.5, -33.4, 2.7, 6.62],
+      ['open_mztraveler2', { name: '旅客', color: 0x45a8dc, scale: 1.02, acc: 'glasses', accColor: 0x33484f }, -34, -33.6, 1.5, 6.62]
     ];
     staff.forEach(function (c) {
       var id = c[0];
@@ -828,6 +830,7 @@
   }
 
   G.newGame = function () {
+    G.testMode = false;
     if (mode === 'opening') return;
     if (XF.input && XF.input.requestLock) XF.input.requestLock(); // 在点击手势内直接锁定鼠标，进游戏立刻可转视角
     showTitle(false);
@@ -843,6 +846,58 @@
       G.startPrologue();
       fade(false, 450);
     });
+  };
+
+  // ===================== 测试版本（全解锁 · 不入档 · 只记上次离开的位置） =====================
+  var TEST_POS_KEY = 'xf_test_lastpos_v1';
+  function saveTestPos() {
+    if (!G.testMode || !XF.player) return;
+    try {
+      var cur = XF.world.interiors && XF.world.interiors.current;
+      // 不记室内坐标（免得卡在门里），只记室外落脚点；室内时退回最近一次室外记录
+      if (cur) return;
+      if (!isFinite(P.x) || !isFinite(P.z)) return;
+      localStorage.setItem(TEST_POS_KEY, JSON.stringify({ x: P.x, y: P.y + 0.05, z: P.z, yaw: P.yaw }));
+    } catch (e) { }
+  }
+  try { window.addEventListener('pagehide', saveTestPos); window.addEventListener('beforeunload', saveTestPos); } catch (e) { }
+  G.newTestGame = function (opts) {
+    opts = opts || {};
+    if (mode === 'opening') return;
+    if (XF.input && XF.input.requestLock) XF.input.requestLock();
+    showTitle(false);
+    if (XF.world.transit && XF.world.transit.riding) XF.world.transit.alight();
+    if (XF.ui.dialogue && XF.ui.dialogue.isOpen && XF.ui.dialogue.isOpen()) XF.ui.dialogue.close();
+    G.testMode = true;
+    mode = 'play'; G.mode = 'play';
+    var ds = defaultState();
+    G.state = ds; G.discovered = {};
+    G.setNav(null); G._proActors = [];
+    var st0 = G.state;
+    st0.money = 990000;                                 // 99 万方币，基本用不完
+    var CHS = (XF.data.story && XF.data.story.chapters) || [];
+    st0.storyDone = []; for (var i = 1; i <= CHS.length; i++) st0.storyDone.push(i);  // 全章节解锁，剧情树随便回顾
+    st0.flags = st0.flags || {};
+    st0.flags.freeRoam = true; st0.flags.cat = true;
+    st0.chapterIdx = Math.max(0, CHS.length - 1); st0.objIdx = 0;
+    st0.phone = { installed: [], unread: {}, theme: 0 };
+    if (P.actor && P.actor.group) P.actor.group.visible = true;
+    P.hidden = false; P.inputLocked = false; P.cameraLocked = false;
+    if (A.ready) { if (A.init) A.init(); if (A.resume) A.resume(); if (A.setMood) A.setMood('explore'); }
+    if (UI.hud) { UI.hud.setVisible(true); }
+    // 廿七直接现身（无需先通关第 12 章）
+    try { var Na = XF.actors && XF.actors.npc; if (Na && Na.get && Na.get('cat_q')) { Na.setVisible('cat_q', true); if (Na.place) Na.place('cat_q', -548, 1014, 2.4, 1.16); } } catch (e) { }
+    // 自由探索（全解锁）
+    try { var STt = ST(); if (STt && STt.resume) STt.resume(st0.chapterIdx, 0, true); } catch (e) { console.error('[test] story', e); }
+    // 地点：URL 指定 > 上一次离开的地点 > 小方家一楼客厅
+    var last = null;
+    if (!opts.ignoreSaved) { try { last = JSON.parse(localStorage.getItem(TEST_POS_KEY) || 'null'); } catch (e) { } }
+    if (opts.pos) P.teleport(opts.pos[0], opts.pos[1], opts.pos[2], opts.pos[3] || 0, true);
+    else if (last && isFinite(last.x) && isFinite(last.z)) P.teleport(last.x, last.y, last.z, last.yaw || 0, true);
+    else P.teleport(-560.8, 0.1, 1001.2, Math.PI, true);   // 首次进入：小方家（客厅）
+    if (XF.duo && XF.duo.activeId === 'fangfang') P.teleport(-492, 0.06, 982, Math.PI, true);
+    P.snapCamera();
+    if (UI.hud && UI.hud.toast) UI.hud.toast('🧪 测试版本 · 全解锁 · 方币 <b>990000</b> · 不保存进度（只记上次离开的地点）', true);
   };
 
   function fade(dark, ms, cb) {
@@ -1369,6 +1424,9 @@
     if (just['KeyF']) { if (UI.cam) UI.cam.open('back'); else G.takePhoto(); return; }
     if (just['KeyG']) { giveHeldToNearby(); return; }
     if (just['KeyT']) { if (XF.actors.talk) XF.actors.talk.begin(); return; }
+    if (just['KeyV']) { P.firstPerson = !P.firstPerson; P.camSnap = true; if (UI.hud && UI.hud.toast) UI.hud.toast(P.firstPerson ? '第一人称视角（按 V 切回）' : '第三人称视角（按 V 切换）', true); return; }
+    // Tab 交给 duo_ui：呼出 GTA 式轮盘，不再直接切换
+    if (just['KeyR']) { if (XF.duo && !XF.duo.trans.active) XF.duo.openPhone(); return; }
 
     var T = XF.world.transit;
     // 2) 空铁乘坐状态
@@ -1428,6 +1486,7 @@
 
   // ===================== 加载 =====================
   var STEPS = [
+    ['正在唤醒本地缓存…', function () { return (XF.cache && XF.cache.init) ? XF.cache.init() : null; }],
     ['正在铺开方岛的天空与海面…', function () {
       E.init(); scene = E.scene;
       XF.world.terrain.init(scene);
@@ -1460,6 +1519,15 @@
         }
       });
     }],
+    // R29：着色器预热——把几千个材质的 GLSL 编译挪进进度条，第一次进游戏不再原地冻结十几秒
+    ['正在预热着色器与渲染管线…', function () {
+      return new Promise(function (res) {
+        setTimeout(function () {
+          try { E.renderer.compile(scene, E.camera); } catch (e0) { console.warn('shader warmup failed', e0); }
+          res();
+        }, 30);
+      });
+    }],
     ['正在请出方岛的角色们…', function () { spawnNPCs(); if (XF.world.skycity && XF.world.skycity.populate) XF.world.skycity.populate(scene); }],
     ['小方，登场。', function () {
       P.init(scene);
@@ -1470,6 +1538,8 @@
       UI.story.init(scene);
       if (UI.freechat) { UI.freechat.init(); UI.freechat.attachAll(); }
       wrapInteriorSpots();
+      if (XF.catSystem && XF.catSystem.init) XF.catSystem.init(scene); // CATSYS
+      if (XF.duo && XF.duo.init) { XF.duo.init(scene); if (XF.duo.ui && XF.duo.ui.bootstrap) XF.duo.ui.bootstrap(); }
     }],
     ['正在接入手机、导航与方岛电台…', function () {
       // 注册引擎更新循环
@@ -1492,6 +1562,9 @@
         P.update(dt);
       });
       E.register(function (dt) { if (mode === 'play' || mode === 'opening') XF.actors.npc.update(dt); });
+      E.register(function (dt) { if (XF.catSystem && XF.catSystem.update) XF.catSystem.update(dt); }); // CATSYS
+      E.register(function (dt) { if (mode === 'play' && XF.catSystem && XF.catSystem.tick) XF.catSystem.tick(dt); }); // CATSYS
+      E.register(function (dt) { if ((mode === 'play' || mode === 'opening') && XF.duo && XF.duo.tick) XF.duo.tick(dt); });
       E.register(function (dt) { if (XF.actors.talk && XF.actors.talk.update) XF.actors.talk.update(dt); });
       E.register(function (dt) { if (mode === 'title') return; tick(dt); });
       E.register(function (dt) { UI.hud.update(dt); });
@@ -1516,6 +1589,7 @@
       window.addEventListener('pointerdown', wake); window.addEventListener('keydown', wake);
       // 标题按钮
       $('btnNew').addEventListener('click', function () { G.newGame(); });
+      if ($('btnTest')) $('btnTest').addEventListener('click', function () { G.newTestGame(); });
       $('btnContinue').addEventListener('click', function () { G.continueGame(); });
       $('btnSettings').addEventListener('click', function () { UI.settings.open(); });
       $('btnAbout').addEventListener('click', function () { UI.saves.about(); });
@@ -1547,6 +1621,21 @@
         var q = {};
         try { location.search.replace(/[?&]([^=&]+)=?([^&]*)/g, function (m, k, v) { q[k] = decodeURIComponent(v || '1'); }); } catch (e) { }
         window.__XF_DEBUG = q;
+        if (q.test) {
+          // ?test=1：直接进测试版本（可配合 tx/ty/tz/tr 指定临时落脚点、ignoreLast=1 忽略上次位置）
+          try {
+            var tp = q.tx ? [parseFloat(q.tx), parseFloat(q.ty || 0.5), parseFloat(q.tz || 0), parseFloat(q.tr || 0)] : null;
+            G.newTestGame({ pos: tp, ignoreSaved: !!q.ignoreLast });
+            if (q.catcam) {
+              // 调试机位：直接看小方家后院的廿七
+              XF.engine.register(function () { var cam = XF.engine.camera; cam.position.set(-543.4, 2.25, 1018.6); cam.lookAt(-548, 1.45, 1014); });
+            }
+          } catch (e5) { console.error('[test]', e5); }
+          if (q.hud === '0' && UI.hud) UI.hud.setVisible(false);
+          // 截图/调试：&wheel=1 启动时直接呼出主角轮盘
+          if (q.wheel && XF.duo && XF.duo.ui && XF.duo.ui.openWheel) XF.duo.ui.openWheel();
+          return;
+        }
         if (q.skip || q.chapter) {
           // 跳过开场：直接进入
           showTitle(false); mode = 'play'; G.mode = 'play';
@@ -1562,14 +1651,23 @@
         return;
       }
       var step = STEPS[i];
-      tip.textContent = step[0];
-      bar.style.width = Math.round(i / STEPS.length * 100) + '%';
+      var pct = Math.round(i / STEPS.length * 100);
+      tip.textContent = step[0] + '（' + pct + '%）';
+      bar.style.width = pct + '%';
       setTimeout(function () {
-        try { step[1](); }
+        var r = null;
+        try { r = step[1](); }
         catch (err) { console.error('BOOT STEP FAILED [' + i + ']', step[0], err); tip.textContent = '加载出错：' + (err && err.message ? err.message : err); window.__XF_BOOT_ERR = String(err && err.stack || err); return; }
-        i++;
-        bar.style.width = Math.round(i / STEPS.length * 100) + '%';
-        next();
+        // R29：步骤可返回 Promise（如缓存读取），进度条等它完成再走，不再跳变
+        Promise.resolve(r && r.then ? r : null).then(function () {
+          i++;
+          bar.style.width = Math.round(i / STEPS.length * 100) + '%';
+          next();
+        }, function (err) {
+          console.error('BOOT STEP ASYNC FAILED [' + i + ']', step[0], err);
+          tip.textContent = '加载出错：' + (err && err.message ? err.message : err);
+          window.__XF_BOOT_ERR = String(err && err.stack || err);
+        });
       }, 30);
     }
     next();

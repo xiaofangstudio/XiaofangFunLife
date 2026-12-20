@@ -479,7 +479,8 @@
     rigRod = buildRodModel(0.7);
     rigRod.position.set(0.66, 0.14, 0.28); rigRod.rotation.set(-0.98, 0.12, -0.2); actorTools.add(rigRod);
     rigBucket = buildBucketModel(0.72);
-    rigBucket.position.set(-0.66, 0.16, 0.34); rigBucket.rotation.y = 0.35; actorTools.add(rigBucket);
+    // 提手顶点正好落在左手手心（handL ≈ x -0.53, y 0.45, z 0.08），桶底贴近地面，像真提着走
+    rigBucket.position.set(-0.54, 0.0, 0.10); rigBucket.rotation.y = 0.25; actorTools.add(rigBucket);
     rigHands = new THREE.Group(); rigHands.position.set(-0.68, 0.7, 0.36); actorTools.add(rigHands);
     if (rigRod.userData.tip) rodTipWorldObj = rigRod.userData.tip;
 

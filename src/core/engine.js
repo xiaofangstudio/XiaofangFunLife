@@ -11,7 +11,7 @@
   };
   window.XF.engine = E;
 
-  E.settings = { quality: 'high', fov: 62, bloom: 0.7, post: true, resScale: 1.0 };
+  E.settings = { quality: 'high', fov: 62, bloom: 0.7, post: true, resScale: 1.0, viewDist: 720 };
 
   E.init = function () {
     var canvas = document.getElementById('gl');
@@ -95,14 +95,14 @@
         // ---------- 丁达尔效应：屏幕空间径向体积光（朝太阳方向累积被遮挡的亮部 → 建筑/树/云间自然漏出光柱） ----------
         '  float lum0 = dot(col, vec3(0.299, 0.587, 0.114));',
         '  if (uGod > 0.001 && uSunVis > 0.001) {',
-        '    vec2 delta = (uSun - uv) * (0.9 / 26.0);',
+        '    vec2 delta = (uSun - uv) * (0.9 / 18.0);',
         '    vec2 sp = uv; float acc = 0.0; float wsum = 0.0;',
-        '    for (int i = 0; i < 26; i++) {',
+        '    for (int i = 0; i < 18; i++) {',
         '      sp += delta;',
         '      vec2 cp = clamp(sp, vec2(0.002), vec2(0.998));',
         '      vec3 sc = texture2D(tScene, cp).rgb;',
         '      float l = dot(sc, vec3(0.299, 0.587, 0.114));',
-        '      float w = 1.0 - float(i) / 28.0;',
+        '      float w = 1.0 - float(i) / 20.0;',
         '      acc += max(l - 1.02, 0.0) * w; wsum += w;',
         '    }',
         '    acc /= wsum;',
@@ -199,6 +199,7 @@
 
   // ---------- 太阳屏幕位置 / 可见度（供丁达尔光柱 + 六边形光斑使用） ----------
   var _sunV = new THREE.Vector3(), _camV = new THREE.Vector3();
+  var _occSkip = 0, _occHit = 1, _occP = { x: 1e9, y: 1e9, z: 1e9 };
   E._sun = { x: 0.5, y: 0.5, vis: 0, occ: 1 };
   E.computeSun = function () {
     var o = E._sun, S = XF.sky, cam = E.camera;
@@ -217,18 +218,27 @@
     var edge = 1 - Math.max(0, (Math.max(Math.abs(sx - 0.5), Math.abs(sy - 0.5)) - 0.5) / 0.6);
     edge = XF.util.clamp(edge, 0, 1); edge = edge * edge * (3 - 2 * edge);
     // 遮挡检测：沿视线向太阳采样（走空间哈希，O(1) 每步；建筑/树/围墙会挡住太阳）
+    // R29 优化：遮挡结果每 4 帧（或相机移动 >0.35m）才重新步进，平时复用缓存，省下每帧 ~36 次 solidAt
     var occ = 1, cols = XF.world && XF.world.colliders, P = XF.player;
     if (cols && cols.length && P && P.solidAt) {
-      var px = cam.position.x, py = cam.position.y, pz = cam.position.z, hit = false;
-      for (var st = 3.0; st <= 150 && !hit; st += 4.2) {
-        var qx = px + sd.x * st, qy = py + sd.y * st, qz = pz + sd.z * st;
-        if (qy > 52) break;
-        if (P.solidAt(qx, qy, qz, 0)) hit = true;
+      var px = cam.position.x, py = cam.position.y, pz = cam.position.z;
+      var moved = Math.abs(px - _occP.x) + Math.abs(py - _occP.y) + Math.abs(pz - _occP.z) > 0.35;
+      if (moved || ++_occSkip >= 4) {
+        _occSkip = 0; _occP.x = px; _occP.y = py; _occP.z = pz;
+        var hit = false;
+        for (var st = 3.0; st <= 150 && !hit; st += 4.2) {
+          var qx = px + sd.x * st, qy = py + sd.y * st, qz = pz + sd.z * st;
+          if (qy > 52) break;
+          if (P.solidAt(qx, qy, qz, 0)) hit = true;
+        }
+        _occHit = hit ? 0 : 1;
       }
-      occ = hit ? 0 : 1;
+      occ = _occHit;
     }
     o.occ = XF.util.damp(o.occ, occ, 9, E.dt || 0.016);
-    o.vis = sv * edge * o.occ;
+    // 实时云遮挡：太阳被程序化云层挡住时，屏幕空间丁达尔光柱 + 六边形光斑一起淡出，云移开即恢复
+    var cs = (S.state.cloudSun || 0);
+    o.vis = sv * edge * o.occ * (1 - cs * 0.88);
   };
 
   E.renderFrame = function (dt) {
@@ -277,7 +287,9 @@
     cu.uSunVis.value = so.vis;
     if (XF.sky && XF.sky.state) cu.uSunColor.value.copy(XF.sky.state.sunColor);
     cu.uAspect.value = E.camera.aspect || (16 / 9);
-    cu.uGod.value = 1.0; cu.uFlare.value = 1.0;
+    // R29：太阳不在画面/被云挡/被建筑挡时，uGod 与 uFlare 直接归零，合成 shader 整段跳过 18 步体积光与 10 个光斑
+    var svOn = so.vis > 0.004 ? 1 : 0;
+    cu.uGod.value = svOn; cu.uFlare.value = svOn;
     r.setRenderTarget(null);
     r.render(post.quadScene, post.quadCam);
   };
@@ -292,22 +304,19 @@
       var p = E._perf;
       if (p.cool > 0) { p.cool--; return; }
       p.acc += dt; p.n++;
-      if (p.n < 75) return;
+      // R29：按时间出手，不再按帧数——卡死在 2fps 时攒 75 帧要等一分钟，玩家早就摔键盘了
+      if (p.acc < 2.5 && p.n < 30) return;
+      if (p.n < 6) return;
       var avg = p.acc / p.n;
-      p.acc = 0; p.n = 0;
-      // 帧时间 > 40ms（<25fps）先关后处理；> 52ms 降分辨率；> 70ms 关阴影
-      if (avg > 0.040 && E.settings.post) {
-        E.settings.post = false; p.cool = 2; p.degraded++;
-        if (XF.ui && XF.ui.hud && XF.ui.hud.toast) XF.ui.hud.toast('检测到掉帧，已关闭泛光以提升流畅度');
-      } else if (avg > 0.052 && E.quality === 'high') {
-        E.setQuality('medium'); p.cool = 2; p.degraded++;
-      } else if (avg > 0.070 && E.quality !== 'low') {
-        E.setQuality('low'); p.cool = 2;
-        E.renderer.shadowMap.enabled = false;
-        if (XF.ui && XF.ui.hud && XF.ui.hud.toast) XF.ui.hud.toast('已切到流畅画质');
-      } else if (avg > 0.090 && E.settings.resScale > 0.62) {
-        E.settings.resScale = 0.62; E.resize(); p.cool = 2;
-      }
+      p.acc = 0; p.n = 0; p.cool = 2;
+      var toast = function (t) { if (XF.ui && XF.ui.hud && XF.ui.hud.toast) XF.ui.hud.toast(t); };
+      // 降档阶梯：关后处理 → 降渲染分辨率 → 降画质 → 再降分辨率 → 流畅档 → 最低分辨率
+      if (avg > 0.035 && E.settings.post) { E.settings.post = false; p.degraded++; toast('检测到掉帧，已关闭泛光以提升流畅度'); }
+      else if (avg > 0.045 && E.settings.resScale > 0.75) { E.settings.resScale = 0.75; E.resize(); p.degraded++; toast('已降低渲染分辨率保帧率'); }
+      else if (avg > 0.055 && E.quality === 'high') { E.setQuality('medium'); p.degraded++; }
+      else if (avg > 0.065 && E.settings.resScale > 0.55) { E.settings.resScale = 0.55; E.resize(); p.degraded++; toast('渲染分辨率已降到 55%'); }
+      else if (avg > 0.075 && E.quality !== 'low') { E.setQuality('low'); E.renderer.shadowMap.enabled = false; p.degraded++; toast('已切到流畅画质'); }
+      else if (avg > 0.100 && E.settings.resScale > 0.42) { E.settings.resScale = 0.42; E.resize(); p.degraded++; toast('已启用最低渲染分辨率'); }
       // 远处的天空新城在方岛时完全隐藏，省下上千个物体的遍历与剔除
       try {
         var SC = XF.world && XF.world.skycity;
@@ -321,7 +330,8 @@
     try { var _m = /[?&]dtmax=([\d.]+)/.exec(location.search); if (_m) _dtMax = Math.max(0.02, Math.min(0.4, parseFloat(_m[1]))); } catch (e0) { }
     function loop(now) {
       requestAnimationFrame(loop);
-      var dt = Math.min(_dtMax, Math.max(0.0001, (now - E._last) / 1000));
+      var rawDt = (now - E._last) / 1000;                 // 真实帧时间：自适应画质要用它，卡得越久越要快点降档
+      var dt = Math.min(_dtMax, Math.max(0.0001, rawDt));
       E._last = now;
       E.dt = dt;
       // 屋内电脑（真 Nexus OS 26 iframe）打开时：游戏场景被全屏遮住，暂停更新与渲染，把 CPU 让给桌面系统
@@ -333,7 +343,7 @@
         }
       }
       try { E._frame++; if (E._frame % 4 === 0 || E._forceShadow) { E.renderer.shadowMap.needsUpdate = true; E._forceShadow = false; } E.renderFrame(dt); } catch (e2) { if (!E._rerr) { E._rerr = true; console.error('render error:', e2); } }
-      E._autoQuality(dt);
+      E._autoQuality(Math.min(1.5, rawDt));
     }
     requestAnimationFrame(loop);
   };

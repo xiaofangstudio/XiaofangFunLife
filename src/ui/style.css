@@ -85,7 +85,17 @@ svg { display: block; }
 #title .menu { position: relative; margin-top: 52px; display: flex; flex-direction: column; gap: 12px; width: 290px; animation: riseIn .7s .3s var(--ease) both; }
 #title .menu .btn { padding: 13px 20px; font-size: 17px; text-align: center; letter-spacing: .18em; }
 #title .menu .btn.primary { box-shadow: 0 10px 40px rgba(34, 211, 240, .35); }
-#title .foot { position: absolute; bottom: 22px; left: 0; right: 0; text-align: center; font-size: 12px; color: rgba(200, 220, 235, .5); letter-spacing: .12em; line-height: 1.9; }
+/* 页脚跟随菜单正常排版，不再绝对定位压到「关于」按钮上；pointer-events 关掉，永远不挡点击 */
+#title .foot { position: relative; margin-top: 26px; text-align: center; font-size: 12px; color: rgba(200, 220, 235, .5); letter-spacing: .12em; line-height: 1.9; pointer-events: none; }
+/* 800×600 这类矮屏：整块菜单收紧，保证五个按钮和页脚都完整可见 */
+@media (max-height: 700px) {
+  #title .brand h1 { font-size: 54px; }
+  #title .brand .by { margin-top: 8px; font-size: 12px; }
+  #title .slogan { margin-top: 4px; font-size: 14px; }
+  #title .menu { margin-top: 22px; gap: 8px; }
+  #title .menu .btn { padding: 9px 18px; font-size: 15px; }
+  #title .foot { margin-top: 14px; font-size: 11px; line-height: 1.7; }
+}
 
 /* ============ HUD ============ */
 #hud { position: absolute; inset: 0; }
@@ -128,7 +138,9 @@ svg { display: block; }
 #interact .txt b { color: var(--blue); }
 
 /* 区域名横幅 */
-#regionBanner { position: absolute; left: 28px; top: 150px; padding: 0 0 0 16px; border-left: 3px solid var(--blue); opacity: 0; transform: translateX(-14px); transition: opacity .5s ease, transform .5s var(--ease); }
+#regionBanner { position: absolute; left: 28px; top: 150px; max-width: 42vw; padding: 0 0 0 16px; border-left: 3px solid var(--blue); opacity: 0; transform: translateX(-14px); transition: opacity .5s ease, transform .5s var(--ease); }
+#regionBanner p { max-width: 340px; }
+@media (max-width:900px){ #regionBanner { max-width: 300px; } #regionBanner h3 { font-size:20px; } #regionBanner p { font-size:11px; line-height:1.5; } .quest-box .qd { font-size:11px; line-height:1.5; overflow-wrap:anywhere; } .quest-box .qh { font-size:10px; letter-spacing:.08em; } }
 #regionBanner.on { opacity: 1; transform: none; }
 #regionBanner h3 { margin: 0 0 4px; font-size: 26px; letter-spacing: .14em; font-weight: 800; text-shadow: 0 2px 16px rgba(0,0,0,.8); }
 #regionBanner p { margin: 0; font-size: 13px; color: rgba(226, 240, 250, .78); letter-spacing: .06em; text-shadow: 0 1px 8px rgba(0,0,0,.9); }
@@ -1455,3 +1467,115 @@ html, body{ background:#0a1420; }
 #regionBanner{ background:rgba(255,255,255,.86); border-radius:18px; padding:12px 26px; box-shadow:0 12px 34px rgba(12,48,72,.22); backdrop-filter:blur(12px); }
 #regionBanner h3{ color:#0f4560; text-shadow:none; }
 #regionBanner p{ color:#2b5a70; text-shadow:none; }
+
+/* ===== 双主角（duo）GTA 风格卡片 / 电话 / 同伴面板 ===== */
+/* GTA5 式：默认隐藏，Tab 呼出全屏压暗层，正中间轮盘；小方在上、方方在下 */
+.duo-wheel-layer{ position:absolute; inset:0; z-index:65; display:flex; align-items:center; justify-content:center; background:rgba(3,8,15,.72); pointer-events:auto; animation:fadeIn .16s ease both; }
+.duo-wheel{ position:relative; width:320px; height:320px; border-radius:50%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:18px 0; background:radial-gradient(circle at 50% 50%, rgba(15,36,52,.94) 0 33%, rgba(9,24,36,.88) 34% 100%); border:1px solid rgba(150,210,235,.35); box-shadow:0 24px 70px rgba(0,0,0,.55), inset 0 0 0 8px rgba(255,255,255,.03); }
+.duo-wheel-ring{ position:absolute; inset:10px; border-radius:50%; border:2px solid rgba(160,220,240,.22); box-shadow:inset 0 0 0 1px rgba(255,255,255,.06); pointer-events:none; }
+.duo-card{ position:relative; z-index:2; width:120px; display:flex; flex-direction:column; align-items:center; gap:5px; cursor:pointer; opacity:.48; transform:scale(.88); transition:opacity .16s var(--ease), transform .16s var(--ease); }
+.duo-card:hover{ opacity:.8; transform:scale(.96); }
+.duo-card.active{ opacity:1; transform:scale(1.04); }
+.duo-avatar{ position:relative; width:62px; height:62px; border-radius:8px; background:var(--av,#86d9e8); box-shadow:inset 0 -6px 0 rgba(0,0,0,.10), 0 0 0 2px rgba(8,24,36,.55); }
+.duo-card.active .duo-avatar{ box-shadow:inset 0 -6px 0 rgba(0,0,0,.10), 0 0 0 3px #fff, 0 0 0 6px rgba(120,200,230,.35); }
+.duo-av-eye{ position:absolute; top:21px; width:7px; height:15px; border-radius:4px; background:#101820; }
+.duo-av-eye.l{ left:16px; }
+.duo-av-eye.r{ right:16px; }
+.duo-name{ font-size:14px; font-weight:800; color:#f2fbff; line-height:1.1; letter-spacing:.08em; }
+.duo-status{ font-size:10px; color:#a9cddd; white-space:nowrap; max-width:120px; overflow:hidden; text-overflow:ellipsis; line-height:1.2; }
+.duo-card.current .duo-status{ color:#9fe3f2; }
+.duo-wheel-core{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:82px; height:82px; border-radius:50%; background:rgba(6,18,28,.94); border:1px solid rgba(150,210,235,.30); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:#dff3fb; }
+.duo-wheel-core b{ font-size:14px; letter-spacing:.18em; }
+.duo-wheel-core span{ font-size:8px; color:#8fb8c9; letter-spacing:.04em; }
+@media (max-width:900px), (max-height:700px){ .duo-wheel{ width:268px; height:268px; padding:14px 0; } .duo-avatar{ width:52px; height:52px; } .duo-av-eye{ top:18px; width:6px; height:13px; } .duo-wheel-core{ width:70px; height:70px; } }
+.duo-flash{ position:absolute; inset:0; z-index:80; pointer-events:none; background:#000; }
+.duo-modal{ width:min(420px,92vw); }
+.duo-body{ padding:16px 22px 20px; display:flex; flex-direction:column; gap:12px; }
+.duo-phone-status{ font-size:13px; color:#5c8aa0; }
+.duo-phone-reply{ font-size:15px; line-height:1.6; min-height:24px; color:#123447; }
+.duo-btns{ display:flex; flex-direction:column; gap:8px; }
+.duo-btn{ text-align:left; }
+.duo-comp-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px solid rgba(14,168,207,.12); }
+.duo-comp-row:last-child{ border-bottom:0; }
+.duo-comp-left{ display:flex; flex-direction:column; gap:2px; }
+.duo-comp-btns{ display:flex; gap:6px; }
+.duo-comp-btn.on{ background:linear-gradient(135deg,#22d3f0,#3d9fd4); color:#06202c; border-color:transparent; font-weight:700; }
+
+/* ===================== R29 剧情树：两棵真树首尾嫁接 ===================== */
+.stm-panel-tree{width:min(1024px,96vw);height:min(764px,94vh)}
+.stm-panel-tree .stm-head{padding:13px 20px 7px}
+.stm-panel-tree .stm-title h2 small{font-size:11.5px}
+.stm-panel-tree .stm-title p{margin-top:3px;font-size:11.5px}
+.stm-panel-tree .stm-logo{width:40px;height:40px;font-size:21px;border-radius:12px}
+.stm-panel-tree .stm-progress{padding:0 20px 8px}
+.stm-panel-tree .stm-vols{padding:0 20px 8px;gap:6px}
+.stm-panel-tree .stm-vol{flex:1 1 0;min-width:0;padding:6px 8px 6px 11px;border-radius:12px;gap:0;overflow:hidden}
+.stm-panel-tree .stm-vol::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--vol);opacity:.8}
+.stm-panel-tree .stm-vol b{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stm-panel-tree .stm-vol small{font-size:9px;margin-top:1px}
+.stm-panel-tree .stm-vol em{position:static;align-self:flex-start;font-size:9.5px;margin-top:2px}
+.stm-panel-tree .stm-vol.on::after{left:9px;right:9px;bottom:3px;height:2px}
+.stm-panel-tree .stm-body.stm-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 12px 2px;overflow:hidden;background:radial-gradient(120% 90% at 50% 42%,rgba(255,255,255,.62),rgba(255,255,255,0) 72%)}
+.stm-svg{width:100%;height:100%;max-height:100%;display:block;user-select:none;-webkit-user-select:none}
+
+.stn{cursor:pointer}
+.stn .stn-hit{fill:transparent}
+.stn .stn-ring{fill:none;stroke:none}
+.stn.selected .stn-ring{stroke:#1f3b2b;stroke-width:2;stroke-dasharray:3.6 3;opacity:.9}
+.stn .stn-dot{stroke:#fff;stroke-width:1.8;transition:stroke .15s,filter .15s,fill .15s}
+.stn-num{font-size:9.2px;font-weight:700;pointer-events:none;font-family:inherit;letter-spacing:-.2px}
+.stn.lock .stn-dot{fill:#e9eef2;stroke:#c2ced6}
+.stn.lock .stn-num{fill:#8a99a5}
+.stn.lock:hover .stn-dot{fill:#f4f7f9;stroke:#93a8b6}
+.stn.done .stn-dot{fill:var(--tint);stroke:#fff;filter:drop-shadow(0 2px 2.4px rgba(20,40,30,.32))}
+.stn.done .stn-num{fill:#fff;font-weight:800}
+.stn.done:hover .stn-dot{stroke:#1f3b2b;filter:drop-shadow(0 3px 5px rgba(20,40,30,.4))}
+.stn.cur .stn-dot{fill:#ffd166;stroke:#fff;stroke-width:2.4;filter:drop-shadow(0 0 6px rgba(240,170,50,.95));animation:stnPulse 1.8s ease-in-out infinite}
+.stn.cur .stn-num{fill:#5b3a09;font-weight:800}
+@keyframes stnPulse{50%{filter:drop-shadow(0 0 12px rgba(240,170,50,1))}}
+
+.stn-vol{cursor:pointer;transition:filter .18s}
+.stn-vol rect:first-of-type{fill:rgba(255,255,255,.86);stroke:rgba(31,52,68,.14);stroke-width:1;transition:fill .18s,stroke .18s}
+.stn-vol .lv-bar{fill:var(--tint)}
+.stn-vol .lv-t{font-size:11.3px;font-weight:800;fill:#263b4a}
+.stn-vol .lv-s{font-size:9.4px;fill:#6b7d8a}
+.stn-vol .lv-c{font-size:11px;font-weight:800;fill:var(--tint)}
+.stn-vol:hover rect:first-of-type{fill:#fff}
+.stn-vol:hover{filter:drop-shadow(0 3px 6px rgba(20,40,30,.18))}
+.stn-vol.on rect:first-of-type{stroke:var(--tint);stroke-width:1.8;fill:#fff}
+.stn-vol.on{filter:drop-shadow(0 4px 8px color-mix(in srgb,var(--tint) 42%,transparent))}
+.stn-band rect{fill:rgba(255,255,255,.8);stroke:rgba(31,52,68,.13);stroke-width:1}
+.stn-band .bd-t{font-size:14.5px;font-weight:800}
+.stn-band.b1 .bd-t{fill:#2f6f4d}.stn-band.b2 .bd-t{fill:#a15c1c}
+.stn-band .bd-s{font-size:10px;fill:#6b7d8a}
+.stn-graft rect{fill:#4b3622}
+.stn-graft text{fill:#ffe4ad;font-size:11px;font-weight:700}
+.stn-graft circle{fill:#ffd166;stroke:#4b3622;stroke-width:2}
+
+.stm-detail{display:flex;align-items:center;gap:12px;margin:0 18px 9px;padding:8px 12px;border-radius:16px;background:rgba(255,255,255,.84);border:1px solid rgba(31,52,68,.1);box-shadow:0 6px 18px rgba(20,40,60,.08);min-height:60px}
+.std-no{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;font-weight:800;font-size:17px;letter-spacing:.4px;background:rgba(31,52,68,.08);color:#526a7c;flex:none;transition:background .2s}
+.std-info{flex:1;min-width:0}
+.std-top{display:flex;align-items:center;gap:8px}
+.std-top b{font-size:14.5px;color:#1d3242;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.std-tag{font-size:10px;font-weight:700;padding:1px 7px;border-radius:6px;flex:none;background:rgba(31,52,68,.08);color:#5b7182}
+.std-tag.done{background:color-mix(in srgb,var(--tint) 16%,#fff);color:color-mix(in srgb,var(--tint) 82%,#1d3242)}
+.std-tag.cur{background:#ffe6b8;color:#8a5417}
+.std-info p{margin:2px 0;font-size:11.5px;color:#64798a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.std-meta{font-size:10px;color:#8b9aa7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.std-btn{flex:none;border:1px solid rgba(31,52,68,.12);background:rgba(31,52,68,.06);color:#7c8d99;font:inherit;font-size:12px;font-weight:700;padding:9px 14px;border-radius:11px;cursor:default;transition:transform .15s,box-shadow .2s,background .2s;white-space:nowrap}
+.std-btn.on{cursor:pointer;border-color:transparent;background:linear-gradient(145deg,#3f9d73,#2f7f5b);color:#fff;box-shadow:0 6px 16px rgba(47,127,91,.32)}
+.std-btn.on:hover{transform:translateY(-1px);box-shadow:0 9px 20px rgba(47,127,91,.42)}
+.std-btn.on:active{transform:scale(.97)}
+.stm-panel-tree .stm-foot{padding:8px 20px 10px}
+.lg.graft{background:#8a693f;border-radius:50%}
+@media (max-width:820px){
+  .stm-panel-tree{width:100vw;height:100vh;max-height:none;border-radius:0}
+  .stm-panel-tree .stm-vols{padding:0 12px 8px}
+  .stm-panel-tree .stm-foot{padding:8px 12px 10px;flex-direction:row;align-items:center}
+  .stm-panel-tree .stm-foot-btns{flex:none;width:auto}
+  .stm-panel-tree .stm-foot-btns .btn{width:auto;padding:7px 14px}
+  .stm-panel-tree .stm-legend{gap:8px;font-size:9.5px}
+  .stm-detail{margin:0 10px 8px;padding:7px 9px;gap:8px}
+  .std-btn{padding:8px 10px;font-size:11px}
+  .std-info p{display:none}
+}

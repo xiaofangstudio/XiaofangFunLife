@@ -196,7 +196,7 @@
     var wd = el('div', 'ph-widget');
     wd.innerHTML = [
       '<div class="pw-hello"><b>小方，' + greet + '</b><span>' + (C ? C.dateStr() : '') + '</span></div>',
-      '<div class="pw-row"><span class="pw-pill">' + wx + ' 26°</span><span class="pw-pill gold">方币 ' + money + '</span><span class="pw-pill">' + (P && P.y > 150 ? '天空王国' : '方岛') + '</span></div>',
+      '<div class="pw-row"><span class="pw-pill">' + wx + ' 26°</span><span class="pw-pill gold">方币 ' + money + '</span><span class="pw-pill">' + (P && P.y > 150 ? '天空王国' : ((XF.world && XF.world.kangdao && XF.world.kangdao.contains && XF.world.kangdao.contains(P.x, P.z)) ? '康岛' : '方岛')) + '</span></div>',
       '<div class="pw-task" id="phTask"><i></i><span>' + task + '</span><em>去 ›</em></div>'
     ].join('');
     home.insertBefore(wd, home.firstChild);

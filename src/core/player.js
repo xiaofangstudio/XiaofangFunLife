@@ -100,6 +100,9 @@
     // 天空王国新城：另一块 320m 高的浮空岛
     var SKY2 = XF.world && XF.world.skycity;
     if (P.y > 200 && SKY2 && SKY2.floorAt) return SKY2.floorAt(x, z);
+    // 康岛度假群岛（R24）：独立海域，自带地形/平台
+    var KD = XF.world && XF.world.kangdao;
+    if (KD && KD.floorAt) { var kfy = KD.floorAt(x, z); if (kfy !== null) return kfy; }
     if (P.y > 4000) return P.y - 1; // 室内/特殊高处兜底
     if (XF.world.city && XF.world.city.groundHeight) {
       var hh = XF.world.city.groundHeight(x, z);
@@ -312,7 +315,10 @@
     }
     // 不掉出世界：落水/边界处理（海面以下）
     var seaY = (XF.world.terrain && XF.world.terrain.SEA_Y !== undefined) ? XF.world.terrain.SEA_Y : -1.05;
-    if (P.y < seaY - 0.4) {
+    var KDf = XF.world && XF.world.kangdao;
+    if (KDf && KDf.contains && KDf.contains(P.x, P.z) && !(XF.world.interiors && XF.world.interiors.current)) {
+      if (P.y < -1.05) KDf.fallRescue(P);
+    } else if (P.y < seaY - 0.4) {
       // 掉海里：拉回最近岸边（简单处理：回到主路）
       P.x = U.clamp(P.x, -1000, 1000); P.z = U.clamp(P.z, -560, 1060); P.y = P.baseGround(P.x, P.z) + 0.6; P.vy = 0; P.vx = P.vz = 0;
       if (XF.ui && XF.ui.hud) XF.ui.hud.toast('一脚踩进海里了，被浪推回了岸上');
@@ -346,6 +352,20 @@
     // 相机朝向（从角色指向相机）
     var cp = Math.cos(P.pitch), sp = Math.sin(P.pitch);
     var dx = Math.sin(P.yaw) * cp, dy = sp, dz = Math.cos(P.yaw) * cp;
+    // —— 第一人称（V 键切换）：机位贴眼睛、朝前看、隐藏角色本体 ——
+    if (P.firstPerson) {
+      var ey = P.y + 1.02 + (speed > 1.2 ? Math.sin(performance.now() * 0.012) * 0.014 * Math.min(1, speed / 4.5) : 0);
+      var kf = (P.camSnap || Math.abs(P.camPos.y - ey) > 3) ? 1 : 1 - Math.exp(-26 * dt);
+      P.camPos.x += (P.x - P.camPos.x) * kf; P.camPos.y += (ey - P.camPos.y) * kf; P.camPos.z += (P.z - P.camPos.z) * kf;
+      P.camLook.x = P.camPos.x + dx * 10; P.camLook.y = P.camPos.y + dy * 10; P.camLook.z = P.camPos.z + dz * 10;
+      cam.position.set(P.camPos.x, P.camPos.y, P.camPos.z);
+      cam.lookAt(P.camLook.x, P.camLook.y, P.camLook.z);
+      if (P.actor) P.actor.group.visible = false;
+      var fpFov = P.fovBase + (speed > 6.0 ? 4.0 : 0);
+      if (Math.abs(cam.fov - fpFov) > 0.05) { cam.fov = U.damp(cam.fov, fpFov, 7, dt); cam.updateProjectionMatrix(); }
+      P.camSnap = false;
+      return;
+    }
     var wantDist = P.camDist;
     // 1) 期望机位先按连续扫掠收拢（不穿墙、不穿楼、不穿地）
     var ox = tx + dx * wantDist, oy = ty + dy * wantDist, oz = tz + dz * wantDist;

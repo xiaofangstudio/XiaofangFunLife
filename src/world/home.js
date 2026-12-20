@@ -449,16 +449,16 @@
   var HMAP17 = function (y) {
     if (y <= 2.05) return y;
     if (y <= 3.3) return 2.05 + (y - 2.05) * 1.96;
-    if (y <= 5.35) return y + 1.2;
-    if (y <= 7.05) return 6.55 + (y - 5.35) * (2.15 / 1.7);
-    return y + 1.65;
+    if (y <= 5.35) return 4.5 + (y - 3.3) * 1.0;            // 2F 下段：3.3→4.50，5.35→6.55
+    if (y <= 7.05) return 6.55 + (y - 5.35) * (3.05 / 1.7); // 2F 上段：7.05→9.60（净高约 5.1m）
+    return y + 2.55;
   };
   var HMAP18 = function (y) {
     if (y <= 2.05) return y;
     if (y <= 3.3) return 2.05 + (y - 2.05) * 1.96;
     if (y <= 4.8) return y + 1.2;
-    if (y <= 6.15) return 6.0 + (y - 4.8) * 2.0;
-    return y + 2.55;
+    if (y <= 6.15) return 6.0 + (y - 4.8) * (3.2 / 1.35);    // 6.15→9.20（净高约 4.7m）
+    return y + 3.05;
   };
   var HMAPN = function (y) {
     if (y <= 2.05) return y;
@@ -656,11 +656,10 @@
         }
       }
     });
-    // 楼梯洞护栏（2F 走廊东侧 / 小方房南侧）
-    bb(g, -9.42, -9.32, 3.3, 4.3, -1.4, 1.3, MAT.woodD);
-    cbf(-9.5, -9.3, 3.3, 4.35, -1.42, 1.32, 'h17_rail');
-    bb(g, -13.6, -9.4, 3.3, 4.3, 1.28, 1.4, MAT.woodD);
-    cbf(-13.62, -9.38, 3.3, 4.35, 1.26, 1.44, 'h17_rail');
+    // 楼梯洞护栏（2F 走廊东侧；R26 修正：楼梯顶口留出 1m 出口，南侧顶层踏步与楼板齐平，不再被护栏挡死）
+    bb(g, -9.42, -9.32, 3.3, 4.3, -1.4, 0.28, MAT.woodD);
+    cbf(-9.5, -9.3, 3.3, 4.35, -1.42, 0.3, 'h17_rail');
+    bb(g, -9.47, -9.27, 3.3, 4.5, 0.18, 0.36, MAT.woodD);
 
     // ---------- 1F 内墙 ----------
     var w1 = MAT.wall1;
@@ -786,8 +785,8 @@
     bb(g, -7.6, -0.4, 0.03, 0.055, -2.8, 2.6, MAT.rugA, false);
     bb(g, -6.9, -3.3, 0, 0.5, -3.5, -3.02, MAT.woodL); c1(-6.9, -3.3, -3.5, -3.0, 0, 0.5, 'tvstand');
     bb(g, -6.6, -3.6, 0.1, 0.46, -3.46, -3.06, MAT.woodD, false);
-    bb(g, -6.5, -3.7, 0.95, 2.05, -3.56, -3.5, MAT.dark);           // 电视
-    bb(g, -6.32, -3.88, 1.05, 1.95, -3.6, -3.56, MAT.screen, false);
+    bb(g, -6.5, -3.7, 0.95, 2.05, -3.46, -3.36, MAT.dark);           // 电视（R26 修正：原 z -3.56..-3.5 嵌在墙体里，现在挂在墙南面 z=-3.48 外侧）
+    bb(g, -6.32, -3.88, 1.05, 1.95, -3.36, -3.32, MAT.screen, false);
     // 沙发（面朝北看电视）
     bb(g, -7.1, -3.1, 0, 0.44, -0.55, 0.55, MAT.sofa); c1(-7.35, -2.85, -0.6, 0.85, 0, 0.9, 'sofa');
     bb(g, -7.1, -3.1, 0.44, 0.95, 0.45, 0.82, MAT.sofa);
@@ -1123,12 +1122,68 @@
     pt(-10.0, 2.4, 6.0, 0xffe2b8, 0.5, 9);      // 方佳房
     pt(-5.6, 6.2, 6.0, 0xffe8c4, 0.75, 18);      // 小方 & 方琪房
     pt(0.0, 6.5, 0.3, 0xffe8c4, 0.6, 13);      // 二楼走廊
+
+    // ================= 17 号 · 细节加密 / 挑高层次 =================
+    var trim = MAT.wallTrim, woodD = MAT.woodD, wl = MAT.wall1;
+    // —— 1F 护墙板（墙裙）+ 内隔墙踢脚线 ——
+    function wainZ(z, x0, x1) { bb(g, x0, x1, 0.18, 1.05, z - 0.035, z + 0.035, trim, false); }
+    function wainX(x, z0, z1) { bb(g, x - 0.035, x + 0.035, 0.18, 1.05, z0, z1, trim, false); }
+    wainZ(-9.72, -14.75, 14.75); wainZ(9.72, -14.75, 14.75); wainX(14.72, -9.75, 9.75); wainX(-14.72, -9.75, 9.75);
+    wainX(-2.5, -9.75, -3.6); wainX(2.5, -9.75, -2.5); wainZ(-3.6, -14.75, -2.5);
+    wainX(-4.5, 0.52, 9.75); wainZ(5.5, -4.5, 6.0); wainX(3.0, 5.5, 9.75); wainX(6.0, 5.5, 9.75);
+    function baseZ(z, x0, x1) { bb(g, x0, x1, 0.03, 0.14, z - 0.04, z + 0.04, woodD, false); }
+    function baseX(x, z0, z1) { bb(g, x - 0.04, x + 0.04, 0.03, 0.14, z0, z1, woodD, false); }
+    baseX(-2.5, -9.75, -3.6); baseX(2.5, -9.75, -2.5); baseZ(-3.6, -14.75, -2.5);
+    baseX(-4.5, 0.52, 9.75); baseZ(5.5, -4.5, 6.0); baseX(3.0, 5.5, 9.75); baseX(6.0, 5.5, 9.75);
+    // —— 客厅 / 餐厅上空暴露木梁（木屋架层次）——
+    [-2.0, 0.6, 3.2].forEach(function (bz) { bb(g, -8.6, -0.4, 2.76, 2.94, bz - 0.1, bz + 0.1, woodD, false); });
+    [0.2, 2.1].forEach(function (bz) { bb(g, 8.6, 13.4, 2.76, 2.94, bz - 0.1, bz + 0.1, woodD, false); });
+    // —— 玄关：换鞋凳 / 雨伞架 / 挂钩 ——
+    bb(g, -1.6, 0.5, 0, 0.42, -7.8, -7.15, MAT.woodL); c1(-1.6, 0.5, -7.8, -7.15, 0, 0.44, 'bench');
+    bb(g, -1.55, 0.45, 0.42, 0.5, -7.75, -7.2, MAT.bedCream, false);
+    var umb = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.5, 10), MAT.dark); umb.position.set(-1.9, 0.25, -6.85); g.add(umb);
+    [-0.05, 0.03, 0.09].forEach(function (ux) { bb(g, -1.9 + ux - 0.015, -1.9 + ux + 0.015, 0.3, 1.15, -6.87, -6.83, MAT.bedBlue, false); });
+    [-8.4, -7.8, -7.2].forEach(function (hz) { bb(g, 2.44, 2.5, 1.45, 1.6, hz - 0.05, hz + 0.05, MAT.steel, false); });
+    // —— 厨房：挂杆锅具 / 刀架 / 罐罐 / 冰箱贴 ——
+    bb(g, 7.6, 9.4, 1.5, 1.56, -9.34, -9.28, MAT.steel, false);
+    [[8.0, 0x888888], [8.7, 0xd86a4a], [9.2, 0x5a8ec4]].forEach(function (p) {
+      var pp = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.16, 10), std(p[1], 0.4)); pp.position.set(p[0], 1.28, -9.3); g.add(pp);
+      bb(g, p[0] - 0.015, p[0] + 0.015, 1.44, 1.5, -9.32, -9.28, MAT.steel, false);
+    });
+    bb(g, 3.9, 4.5, 0.965, 1.16, -9.55, -9.2, MAT.woodL, false);                 // 砧板
+    bb(g, 3.5, 3.9, 0.965, 1.2, -9.55, -9.2, MAT.steel, false);                  // 刀架
+    for (var kk = 0; kk < 4; kk++) { var jc = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.22, 8), [MAT.bedBlue, MAT.bedPink, MAT.bedGreen, MAT.bedCream][kk]); jc.position.set(11.2 + kk * 0.24, 1.07, -9.35); g.add(jc); }
+    [[13.95, 0xf07a8a], [14.2, 0x5a8ec4], [14.42, 0xe8c05a], [14.05, 0x6aaa7a], [14.3, 0x9a7ac4]].forEach(function (m) { bb(g, m[0] - 0.05, m[0] + 0.05, 1.0, 1.35, -8.715, -8.69, std(m[1], 0.6), false); });
+    // —— 餐桌：杯碟 / 盆栽绿植 / 果盘 ——
+    [[10.3, 0.6], [11.9, 1.5]].forEach(function (cp) { var cup = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.12, 10), MAT.white); cup.position.set(cp[0], 0.86, cp[1]); g.add(cup); });
+    pottedPlant(g, 11.25, 0.88, 0.5, 0.78);
+    // —— 窗帘：后院移门（布帘 + 纱帘）——
+    bb(g, 8.55, 9.15, 0.15, 2.62, 9.45, 9.55, MAT.bedCream, false);
+    bb(g, 12.65, 13.25, 0.15, 2.62, 9.45, 9.55, MAT.bedCream, false);
+    bb(g, 8.6, 13.2, 0.18, 2.55, 9.5, 9.54, new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, roughness: 0.8 }), false);
+    // —— 楼梯：起步大柱 / 扶手立柱补全 ——
+    bb(g, -13.55, -13.4, 0, 1.05, -2.75, -2.6, woodD);
+    bb(g, -9.55, -9.4, 3.3, 4.3, 1.15, 1.3, woodD);
+    // —— 2F 走廊护墙板 / 踢脚线 / 横梁 ——
+    function wain2Z(z, x0, x1) { bb(g, x0, x1, BASE + 0.16, BASE + 0.95, z - 0.035, z + 0.035, MAT.wallTrim, false); }
+    wain2Z(-1.0, -9.0, 8.0); wain2Z(2.25, -9.4, 8.0);
+    [-6.0, -1.5, 3.0, 6.8].forEach(function (bz) { bb(g, -8.8, 7.8, F2 - 0.28, F2 - 0.14, bz - 0.09, bz + 0.09, woodD, false); });
+    // —— 小方&方琪房：南窗窗帘 + 墙面小书架 + 摆件 ——
+    bb(g, -7.95, -7.5, BASE + 0.2, RCY - 0.2, 9.55, 9.65, MAT.bedCream, false);
+    bb(g, -3.5, -3.05, BASE + 0.2, RCY - 0.2, 9.55, 9.65, MAT.bedCream, false);
+    bb(g, RX0 + 0.14, RX0 + 0.62, BASE + 1.5, BASE + 1.56, 5.9, 6.45, woodD, false);
+    for (var rb3 = 0; rb3 < 6; rb3++) bb(g, RX0 + 0.18 + rb3 * 0.07, RX0 + 0.18 + rb3 * 0.07 + 0.05, BASE + 1.56, BASE + 1.82, 6.0, 6.38, std(bcols[rb3 % 6], 0.85), false);
+    pottedPlant(g, -4.6, 3.1, 0.4, BASE);
+
     remapHouseGroup(g, HMAP17, 4.5 / 3.3, 'h17');
     return g;
   }
 
   // =====================================================================
   //                           方 方 家  18 号
+  // =====================================================================
+  // =====================================================================
+  //                           方 方 家  18 号（冷色调重排）
   // =====================================================================
   function buildHouse18(G) {
     initInteriorMats();
@@ -1137,21 +1192,44 @@
     var bcols = BCOLS;
     var g = new THREE.Group(); g.position.set(hx, 0, ZC); g.name = 'home18'; G.add(g);
     function cbf(x0, x1, y0, y1, z0, z1, tag) { XF.world.addBox(hx + (x0 + x1) / 2, ZC + (z0 + z1) / 2, x1 - x0, z1 - z0, y0, y1, tag || 'h18'); }
+    function c1(x0, x1, z0, z1, y0, y1, tag) { cbf(x0, x1, y0, y1, z0, z1, tag); }
 
-    var extWall = new THREE.MeshStandardMaterial({ color: 0xece0cc, roughness: 0.9, emissive: 0x5a4e3c, emissiveIntensity: 0.14 });
-    var extTrim = std(0xddc7a4, 0.85);
-    var roofMat = new THREE.MeshStandardMaterial({ map: T.roof, color: 0x56788a, roughness: 0.82, emissive: 0x14222a, emissiveIntensity: 0.16 });
-    var roofDark = new THREE.MeshStandardMaterial({ map: T.roof, color: 0x39566a, roughness: 0.85 });
-    var gableMat = new THREE.MeshStandardMaterial({ color: 0xf3e8d6, roughness: 0.9, emissive: 0x463e30, emissiveIntensity: 0.12 });
-    var baseMat = std(0xd6cdbc, 0.9);
+    // ---------- 冷色调材质 ----------
+    var extWall = new THREE.MeshStandardMaterial({ color: 0x93a5b1, roughness: 0.88, emissive: 0x33404a, emissiveIntensity: 0.18 });
+    var extTrim = std(0x7e909c, 0.8);
+    var roofMat = new THREE.MeshStandardMaterial({ map: T.roof, color: 0x3d5566, roughness: 0.85, emissive: 0x101c24, emissiveIntensity: 0.16 });
+    var roofDark = new THREE.MeshStandardMaterial({ map: T.roof, color: 0x2c3f4c, roughness: 0.88 });
+    var gableMat = new THREE.MeshStandardMaterial({ color: 0x8b9ca8, roughness: 0.9, emissive: 0x2c363c, emissiveIntensity: 0.12 });
+    var baseMat = std(0x6f787e, 0.92);
+    var wC = emat(0x47525a, 0.93, 0x131a20, 0.24);        // 炭灰墙
+    var wB = emat(0x5f7688, 0.92, 0x172834, 0.22);        // 雾蓝墙
+    var wD = std(0x4a3527, 0.78);                          // 深胡桃
+    var wDD = std(0x37271c, 0.8);
+    var metal = std(0x9aa4ab, 0.35, 0.7);
+    var lampC = new THREE.MeshStandardMaterial({ color: 0xe8f2ff, roughness: 0.4, emissive: 0xcfe4ff, emissiveIntensity: 1.2 });
+    var cabC = std(0x5c4636, 0.72);
+    var counterC = emat(0xd9dee2, 0.45, 0x3c4248, 0.1);
+    var sofaC = emat(0x54687a, 0.95, 0x1a2630, 0.14);
+    var bedC = emat(0x6e8899, 0.92, 0x1c2e3a, 0.14);
+    var bedC2 = emat(0x8a99a6, 0.92, 0x28343c, 0.14);
+    var rugC = emat(0x3d4c58, 0.98, 0x1a2228, 0.13);
+    var rugC2 = emat(0x516371, 0.98, 0x1e2830, 0.13);
+    var darkC = emat(0x262b31, 0.5, 0x0a0c0e, 0.1);
+    var screenC = new THREE.MeshBasicMaterial({ color: 0x2f6f96, toneMapped: false });
+    var ft = T.floor2.clone(); ft.needsUpdate = true; ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(5, 4);
+    var floorC = new THREE.MeshStandardMaterial({ map: ft, color: 0x8a7460, roughness: 0.62, emissive: 0x2a2118, emissiveIntensity: 0.16 });
+    function floorPlane(x0, x1, z0, z1, y, mat) { var pl = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), mat); pl.rotation.x = -Math.PI / 2; pl.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); pl.receiveShadow = true; g.add(pl); return pl; }
 
+    // ---------- 地坪 / 地面 ----------
     bb(g, -13, 13, -0.3, 0.0, -10, 10, baseMat, false, true);
-    bb(g, -12.75, 12.75, 0.0, 0.03, -9.75, 9.75, MAT.floor1, false, true);
+    floorPlane(-12.75, 12.75, -9.75, 9.75, 0.03, floorC);
+    tileFloor(g, -2.45, 2.45, -9.72, -3.6, 0.034);        // 玄关
+    tileFloor(g, 2.58, 12.72, -9.72, -2.0, 0.034);         // 厨房
 
-    // 1F 外墙
+    // ---------- 1F 外墙 ----------
     wallRun(g, true, -10.0, -13.25, 13.25, 0, FH, 0.5, [
       { a0: -0.95, a1: 0.95, b0: 0, b1: 2.5 },
-      { a0: -10.6, a1: -4.6, b0: 0, b1: 2.55 },
+      { a0: -12.0, a1: -8.6, b0: 0, b1: 2.55 },
       { a0: 4.6, a1: 8.6, b0: 1.1, b1: 2.45 }
     ], extWall, cbf, 'h18_ext');
     wallRun(g, true, 10.0, -13.25, 13.25, 0, FH, 0.5, [
@@ -1174,7 +1252,16 @@
     fillWindow(g, false, 13.0, -8.0, -5.2, 1.2, 2.45, true);
     fillWindow(g, false, 13.0, 0.5, 4.0, 1.0, 2.45, false);
     fillWindow(g, false, -13.0, 3.0, 7.0, 1.1, 2.45, false);
-    // 2F 外墙
+    // 后院玻璃移门（餐厅南墙）
+    (function () {
+      var br = std(0x3a464e, 0.55);
+      bb(g, 7.4, 12.0, 0.05, 2.42, 9.9, 10.06, GMWIN_LIT, false);
+      bb(g, 7.4, 7.54, 0, 2.5, 9.86, 10.1, br, false); bb(g, 11.86, 12.0, 0, 2.5, 9.86, 10.1, br, false);
+      bb(g, 9.62, 9.78, 0, 2.5, 9.84, 10.12, br, false);
+      bb(g, 7.4, 12.0, 2.42, 2.6, 9.86, 10.1, br, false); bb(g, 7.4, 12.0, 0, 0.08, 9.86, 10.1, br, false);
+    })();
+
+    // ---------- 2F 外墙 / 屋顶 ----------
     wallRun(g, true, -10.0, -13.25, 13.25, FH, F2, 0.5, [], extWall, cbf, 'h18_ext2');
     wallRun(g, true, 10.0, -13.25, 13.25, FH, F2, 0.5, [], extWall, cbf, 'h18_ext2');
     wallRun(g, false, 13.0, -10.25, 10.25, FH, F2, 0.5, [], extWall, cbf, 'h18_ext2');
@@ -1194,166 +1281,248 @@
     buildRoof(g, 26, 20, F2 + 0.12, 2.9, roofMat, roofDark, gableMat, 1.0);
     bb(g, -13.25, 13.25, F2 - 0.06, F2 + 0.02, -10.25, 10.25, MAT.ceil, false, true);
 
-    // 2F 楼板（留楼梯洞 lx[-12.1,-8.1] lz[-1.4,1.3]）
-    var slabMats = [MAT.ceil, MAT.ceil, MAT.floor2, MAT.ceil, MAT.ceil, MAT.ceil];
+    // ---------- 2F 楼板（楼梯洞 x[-12.1,-8.1] z[-1.4,1.3]）----------
+    var slabMats = [MAT.ceil, MAT.ceil, floorC, MAT.ceil, MAT.ceil, MAT.ceil];
     function slab(x0, x1, z0, z1) {
       var m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.3, z1 - z0), slabMats);
       m.position.set((x0 + x1) / 2, 3.15, (z0 + z1) / 2); m.receiveShadow = true; g.add(m); m.userData.ymFlat = true;
       cbf(x0, x1, 3.0, 3.3, z0, z1, 'h18_floor2');
     }
     slab(-13, 13, -10, -1.4); slab(-13, 13, 1.3, 10); slab(-8.1, 13, -1.4, 1.3); slab(-13, -12.1, -1.4, 1.3);
-    // 18 号 2F 木地板铺面（走廊 / 方方房 / 电脑室 / 储物间）
-    woodFloor2(g, -8.1, 10.0, -1.0, 1.6);
-    woodFloor2(g, -12.75, 2.0, 1.6, 9.75);
-    woodFloor2(g, -2.5, 10.0, -9.75, -1.0);
-    woodFloor2(g, -12.75, -2.5, -9.75, -1.0);
-    // 楼梯（x -12..-8.2，z -2.8 → 1.2）
+    woodFloor2(g, -12.1, 10.0, -1.0, 1.6);
+    woodFloor2(g, -12.75, 0.0, 1.6, 9.75);
+    woodFloor2(g, 0.0, 12.75, 1.6, 9.75);
+    woodFloor2(g, -12.75, -0.5, -9.75, -1.0);
+    woodFloor2(g, -0.5, 12.75, -9.75, -1.0);
+
+    // ---------- 楼梯（西翼，14 级，z -2.8 → 1.2）----------
     var STEP_N = 14, RUN = 4.0 / STEP_N, RISE = FH / STEP_N;
     for (var si = 0; si < STEP_N; si++) {
       var top = (si + 1) * RISE, z0 = -2.8 + si * RUN, z1 = z0 + RUN + 0.04;
-      bb(g, -12.0, -8.2, top - 0.15, top, z0, z1, MAT.wood, true, true).userData.ymStair = true;
+      bb(g, -12.0, -8.2, top - 0.15, top, z0, z1, wD, true, true).userData.ymStair = true;
       cbf(-12.0, -8.2, top - 0.15, top, z0, z1, 'h18_stair');
     }
     var slope = Math.atan2(FH, 4.0);
-    var sb18 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 5.3), MAT.woodD); sb18.position.set(-8.18, 1.62, -0.82); sb18.rotation.x = -slope; sb18.userData.ymStair = true; g.add(sb18);
-    var rail18 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.1, 5.3), MAT.woodD); rail18.position.set(-8.13, 2.64, -0.82); rail18.rotation.x = -slope; rail18.userData.ymStair = true; g.add(rail18);
-    for (var bi = 0; bi < STEP_N; bi += 2) { var bz = -2.8 + (bi + 0.5) * RUN, bt = (bi + 1) * RISE; bb(g, -8.2, -8.14, bt, bt + 0.98, bz - 0.03, bz + 0.03, MAT.woodD, false).userData.ymStair = true; }
-    bb(g, -8.12, -8.02, 3.3, 4.3, -1.4, 1.3, MAT.woodD); cbf(-8.2, -8.0, 3.3, 4.35, -1.42, 1.32, 'h18_rail');
-    bb(g, -12.1, -8.10, 3.3, 4.3, 1.28, 1.4, MAT.woodD); cbf(-12.12, -8.08, 3.3, 4.35, 1.26, 1.44, 'h18_rail');
+    var sb18 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 5.3), wDD); sb18.position.set(-8.18, 1.62, -0.82); sb18.rotation.x = -slope; sb18.userData.ymStair = true; g.add(sb18);
+    var rail18 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.1, 5.3), metal); rail18.position.set(-8.13, 2.64, -0.82); rail18.rotation.x = -slope; rail18.userData.ymStair = true; g.add(rail18);
+    for (var bi = 0; bi < STEP_N; bi += 2) { var bz = -2.8 + (bi + 0.5) * RUN, bt = (bi + 1) * RISE; bb(g, -8.2, -8.14, bt, bt + 0.98, bz - 0.03, bz + 0.03, metal, false).userData.ymStair = true; }
+    // R26 修正：2F 走廊东侧护栏只保留北段（至 z=0.28），楼梯顶口 z 0.3..1.3 留 1m 出口接走廊；
+    // 南侧顶层踏步与 z≥1.3 的 2F 楼板齐平，不再设护栏挡路。
+    bb(g, -8.12, -8.02, 3.3, 4.3, -1.4, 0.28, wDD); cbf(-8.2, -8.0, 3.3, 4.35, -1.42, 0.3, 'h18_rail');
+    bb(g, -8.18, -7.98, 3.3, 4.5, 0.18, 0.36, wDD);
 
-    var w1 = MAT.wall1, w2 = MAT.wall2, BASE = 3.3;
-    // 1F 内墙
-    wallRun(g, false, -2.5, -9.75, -3.6, 0, 3.0, 0.24, [{ a0: -7.4, a1: -6.0, b0: 0, b1: 2.25 }], w1, cbf, 'h18_iw');
+    // ---------- 1F 内墙 ----------
+    var w1 = wC;
+    // 玄关 / 厨房隔墙（x=2.5，大开口）
     wallRun(g, false, 2.5, -9.75, -2.5, 0, 3.0, 0.24, [{ a0: -7.0, a1: -4.6, b0: 0, b1: 2.35 }], w1, cbf, 'h18_iw');
-    wallRun(g, true, -3.6, -12.75, -2.5, 0, 3.0, 0.24, [], w1, cbf, 'h18_iw');
-    // 客厅南墙 z=5.0（x -8.2..6? 实际：游戏工作间 -8.2..-1 门洞 -5.2..-2.8；厕所 2.8..4.0）
-    wallRun(g, true, 5.0, -8.2, 2.5, 0, 3.0, 0.24, [
-      { a0: -5.2, a1: -2.8, b0: 0, b1: 2.3 },
-      { a0: 0.5, a1: 1.7, b0: 0, b1: 2.25 }
-    ], w1, cbf, 'h18_iw');
-    wallRun(g, false, -1.0, 5.0, 9.75, 0, 3.0, 0.24, [], w1, cbf, 'h18_iw');
-    wallRun(g, false, 2.5, 5.0, 9.75, 0, 3.0, 0.24, [], w1, cbf, 'h18_iw');
-    // 门框
-    function frX(z, a0, a1, y1, t) { bb(g, a0 - 0.09, a0 + 0.03, 0, y1 + 0.09, z - t, z + t, MAT.woodD, false); bb(g, a1 - 0.03, a1 + 0.09, 0, y1 + 0.09, z - t, z + t, MAT.woodD, false); bb(g, a0 - 0.09, a1 + 0.09, y1 - 0.02, y1 + 0.1, z - t, z + t, MAT.woodD, false); }
-    frX(-10.0, -0.95, 0.95, 2.5, 0.4); frX(-10.0, -10.6, -4.6, 2.55, 0.4); frX(10.0, 7.4, 12.0, 2.5, 0.4); frX(5.0, 0.5, 1.7, 2.25, 0.22);
-    // 门廊
-    bb(g, -2.4, 2.4, 3.25, 3.42, -12.4, -10.2, roofDark);
-    bb(g, -2.1, -1.9, 0, 3.25, -12.15, -11.95, MAT.woodD); bb(g, 1.9, 2.1, 0, 3.25, -12.15, -11.95, MAT.woodD);
-    bb(g, -1.8, 1.8, 0, 0.14, -11.5, -10.25, baseMat); bb(g, -1.3, 1.3, 0, 0.07, -12.1, -11.5, baseMat);
-    var leaf = bb(g, 0.86, 0.95, 0, 2.42, -9.75, -8.85, std(0x8a5a3c, 0.55)); leaf.position.set(0.88, 1.21, -9.75); leaf.rotation.y = -1.15;
-    bb(g, 1.3, 1.42, 2.15, 2.5, -10.33, -10.25, MAT.lamp, false);
-    signPlane(g, '栖霞 18', 1.25, 0.42, -1.5, 2.1, -10.27, Math.PI, { w: 256, h: 96, bg: '#2c4f63', fg: '#ffffff', size: 56 });
-    bb(g, -10.7, -4.5, 2.58, 2.86, -10.42, -10.08, std(0xd8d4cc, 0.6));
+    // 玄关 / 楼梯车库门厅隔墙（x=-2.5，门洞 -7.4..-6.0）
+    wallRun(g, false, -2.5, -9.75, -3.6, 0, 3.0, 0.24, [{ a0: -7.4, a1: -6.0, b0: 0, b1: 2.25 }], w1, cbf, 'h18_iw');
+    // R26 修正：车库缩到 x[-12.75,-8.0] z[-9.75,-4.2]，把 z[-4.2,-2.8] 让给楼梯口落地区，
+    // 玩家从客厅西行到楼梯口，正对楼梯起步；楼梯底下（南墙 z=-4.2）的小门通进车库。
+    // 车库东墙（x=-8.0，z -9.75..-4.2，实墙）
+    wallRun(g, false, -8.0, -9.75, -4.2, 0, 3.0, 0.24, [], w1, cbf, 'h18_iw');
+    // 车库南墙（z=-4.2，x -12.75..-8.0；门洞 -11.9..-10.7 = 楼梯底下通往车库的小门）
+    wallRun(g, true, -4.2, -12.75, -8.0, 0, 3.0, 0.24, [{ a0: -11.9, a1: -10.7, b0: 0, b1: 2.25 }], w1, cbf, 'h18_iw');
+    // 客厅西墙（x=-8.0，z -2.8..9.75，实墙——楼梯从北端 z[-4.2,-2.8] 的楼梯口上，不从客厅穿墙）
+    wallRun(g, false, -8.0, -2.8, 9.75, 0, 3.0, 0.24, [], w1, cbf, 'h18_iw');
+    // 厕所隔墙（z=7.5 / x=2.4）
+    wallRun(g, true, 7.5, -0.8, 2.4, 0, 3.0, 0.24, [{ a0: 0.2, a1: 1.4, b0: 0, b1: 2.25 }], w1, cbf, 'h18_iw');
+    wallRun(g, false, 2.4, 7.5, 9.75, 0, 3.0, 0.24, [], w1, cbf, 'h18_iw');
+    wallRun(g, false, -0.8, 7.5, 9.75, 0, 3.0, 0.24, [], w1, cbf, 'h18_iw');
+    // 踢脚线（深胡桃）
+    function baseZ18(z, x0, x1) { bb(g, x0, x1, 0.03, 0.14, z - 0.04, z + 0.04, wDD, false); }
+    function baseX18(x, z0, z1) { bb(g, x - 0.04, x + 0.04, 0.03, 0.14, z0, z1, wDD, false); }
+    baseX18(2.5, -9.75, -2.5); baseX18(-2.5, -9.75, -3.6); baseX18(-8.0, -9.75, -4.2); baseX18(-8.0, -2.8, 9.75);
+    baseZ18(-4.2, -12.75, -8.0); baseZ18(7.5, -0.8, 2.4); baseX18(2.4, 7.5, 9.75);
 
-    // ---------- 18 号 1F 家具 ----------
-    // 玄关
-    bb(g, -2.36, -1.95, 0, 1.0, -8.6, -6.8, MAT.cab); cbf(-2.38, -1.95, 0, 1.0, -8.62, -6.78, 'shoecab');
-    bb(g, 2.0, 2.38, 0, 0.82, -8.8, -7.4, MAT.woodL); cbf(1.98, 2.4, 0, 0.82, -8.82, -7.38, 'console');
+    // 门洞木框 / 深色门套
+    function frX(z, a0, a1, y1, t) { bb(g, a0 - 0.09, a0 + 0.03, 0, y1 + 0.09, z - t, z + t, wDD, false); bb(g, a1 - 0.03, a1 + 0.09, 0, y1 + 0.09, z - t, z + t, wDD, false); bb(g, a0 - 0.09, a1 + 0.09, y1 - 0.02, y1 + 0.1, z - t, z + t, wDD, false); }
+    frX(-10.0, -0.95, 0.95, 2.5, 0.4); frX(-10.0, -12.0, -8.6, 2.55, 0.4); frX(10.0, 7.4, 12.0, 2.5, 0.4); frX(7.5, 0.2, 1.4, 2.25, 0.22);
+    frX(-4.2, -11.9, -10.7, 2.25, 0.22);   // 楼梯底下 · 车库小门门套
+    // 车库小门（半开，深灰蓝门扇）+ 门牌
+    (function () {
+      var dleaf = bb(g, -11.92, -11.85, 0, 2.18, -4.28, -3.42, std(0x4a5a64, 0.55));
+      dleaf.position.set(-11.88, 1.09, -3.85); dleaf.rotation.y = 0.95;
+      signPlane(g, '车库', 0.86, 0.28, -11.3, 2.4, -4.07, Math.PI, { w: 220, h: 72, bg: '#33475a', fg: '#ffffff', size: 44 });
+    })();
+
+    // ---------- 门廊 / 门牌 ----------
+    bb(g, -2.4, 2.4, 3.25, 3.42, -12.4, -10.2, roofDark);
+    bb(g, -2.1, -1.9, 0, 3.25, -12.15, -11.95, wDD); bb(g, 1.9, 2.1, 0, 3.25, -12.15, -11.95, wDD);
+    bb(g, -1.8, 1.8, 0, 0.14, -11.5, -10.25, baseMat); bb(g, -1.3, 1.3, 0, 0.07, -12.1, -11.5, baseMat);
+    var leaf = bb(g, 0.86, 0.95, 0, 2.42, -9.75, -8.85, std(0x4a5a64, 0.55)); leaf.position.set(0.88, 1.21, -9.75); leaf.rotation.y = -1.15;
+    bb(g, 1.3, 1.42, 2.15, 2.5, -10.33, -10.25, lampC, false);
+    signPlane(g, '栖霞 18', 1.25, 0.42, -1.5, 2.1, -10.27, Math.PI, { w: 256, h: 96, bg: '#33475a', fg: '#ffffff', size: 56 });
+    bb(g, -12.0, -8.6, 2.58, 2.86, -10.42, -10.08, std(0x9aa2a8, 0.6));
+
+    // ======================= 1F 家具 =======================
+    // —— 玄关 ——
+    bb(g, -2.36, -1.95, 0, 1.0, -8.6, -6.8, cabC); cbf(-2.38, -1.95, 0, 1.0, -8.62, -6.78, 'shoecab');
+    bb(g, 2.0, 2.38, 0, 0.82, -8.8, -7.4, wD); cbf(1.98, 2.4, 0, 0.82, -8.82, -7.38, 'console');
     pottedPlant(g, 2.15, -8.55, 0.42, 0.82);
-    // 车库里的蓝色小车
-    buildCar(g, -6.2, -6.8, Math.PI, [0.24, 0.5, 0.78], [0.16, 0.24, 0.34]);
-    cbf(-9.0, -3.4, 0, 2.05, -9.4, -4.3, 'car18');
-    bb(g, -12.7, -12.1, 0, 1.9, -9.6, -5.0, MAT.woodD);  // 车库工具架
-    // 厨房
-    bb(g, 3.0, 12.4, 0, 0.9, -9.72, -9.05, MAT.cab); cbf(3.0, 12.4, 0, 0.9, -9.75, -9.02, 'kitchen');
-    bb(g, 2.96, 12.46, 0.9, 0.965, -9.76, -9.0, MAT.counter);
-    bb(g, 4.8, 6.2, 0.955, 0.975, -9.6, -9.12, MAT.steel, false); bb(g, 5.45, 5.52, 0.96, 1.22, -9.42, -9.35, MAT.steel, false);
-    bb(g, 7.4, 8.9, 0.96, 0.985, -9.62, -9.1, MAT.dark, false);
-    bb(g, 3.4, 6.6, 1.62, 2.3, -9.72, -9.36, MAT.cream);
-    bb(g, 12.0, 12.7, 0, 1.95, -9.7, -8.8, emat(0xf2f4f6, 0.35, 0x5a6068, 0.14)); cbf(11.98, 12.72, 0, 1.95, -9.72, -8.78, 'fridge');
-    bb(g, 6.6, 9.4, 0, 0.9, -6.4, -5.2, MAT.cab); cbf(6.6, 9.4, 0, 0.92, -6.4, -5.2, 'island');
-    bb(g, 6.45, 9.55, 0.9, 0.96, -6.52, -5.08, MAT.counter);
-    pendant(g, 8.0, 2.08, -5.8, 0.9, 0.26);
-    // 餐桌
-    bb(g, 8.6, 11.8, 0.72, 0.78, 0.6, 2.05, MAT.woodL); cbf(8.6, 11.8, 0, 0.8, 0.6, 2.05, 'dtable');
-    [[8.85, 0.8], [11.55, 0.8], [8.85, 1.85], [11.55, 1.85]].forEach(function (p) { bb(g, p[0] - 0.06, p[0] + 0.06, 0, 0.72, p[1] - 0.06, p[1] + 0.06, MAT.woodD); });
-    [9.15, 10.2, 11.25].forEach(function (cx2) { chair(g, cx2, 0.1, 0, MAT.woodL); chair(g, cx2, 2.55, Math.PI, MAT.woodL); });
-    pendant(g, 10.2, 2.06, 1.32, 0.9, 0.3);
-    bb(g, 8.0, 12.6, 0.03, 0.05, -0.3, 2.9, MAT.rugA, false);
-    // 客厅（方方家：橙色调）
-    bb(g, -7.0, 0.0, 0.03, 0.055, -2.8, 2.6, MAT.rugA, false);
-    bb(g, -6.4, -2.8, 0, 0.5, -3.5, -3.02, MAT.woodL); cbf(-6.4, -2.8, 0, 0.5, -3.5, -3.0, 'tvstand');
-    bb(g, -6.2, -3.0, 0.95, 2.0, -3.56, -3.5, MAT.dark); bb(g, -6.05, -3.15, 1.05, 1.9, -3.6, -3.56, MAT.screen2, false);
-    bb(g, -6.7, -2.6, 0, 0.44, -0.5, 0.6, MAT.sofa2); cbf(-6.95, -2.35, 0, 0.9, -0.55, 0.9, 'sofa');
-    bb(g, -6.7, -2.6, 0.44, 0.95, 0.5, 0.86, MAT.sofa2);
-    bb(g, -6.98, -6.68, 0, 0.68, -0.55, 0.86, MAT.sofa2); bb(g, -2.62, -2.32, 0, 0.68, -0.55, 0.86, MAT.sofa2);
-    bb(g, -5.6, -4.0, 0.38, 0.44, -2.4, -1.55, MAT.woodL); cbf(-5.6, -4.0, 0, 0.46, -2.4, -1.55, 'coffee');
-    // 方方的工作间（一楼后面，工具与零件）
-    bb(g, -8.0, -1.2, 0, 0.9, 9.1, 9.72, MAT.woodD); cbf(-8.0, -1.2, 0, 0.92, 9.08, 9.74, 'workbench');
-    bb(g, -8.05, -1.15, 0.9, 0.96, 9.05, 9.76, MAT.counter);
-    bb(g, -6.6, -5.4, 0.96, 1.3, 9.5, 9.54, MAT.screen2, false);   // 工作台小屏
-    for (var tb = 0; tb < 5; tb++) bb(g, -7.8 + tb * 0.5, -7.55 + tb * 0.5, 0.96, 1.08, 9.2, 9.5, [MAT.steel, MAT.dark, MAT.bedBlue, MAT.sofa2, MAT.steel][tb], false);
-    bb(g, -8.1, -7.5, 0, 2.0, 5.4, 6.6, MAT.woodD); cbf(-8.12, -7.48, 0, 2.0, 5.38, 6.62, 'shelf_lab');
-    bb(g, -4.0, -2.2, 0, 0.7, 5.6, 6.4, MAT.woodL); cbf(-4.0, -2.2, 0, 0.72, 5.6, 6.4, 'crate18');
-    bb(g, -4.0, -2.2, 0.7, 1.1, 5.8, 6.2, MAT.sofa2, false);
-    signPlane(g, '方方的拆装工作间', 1.9, 0.34, -3.9, 2.62, 5.14, 0, { w: 460, h: 84, bg: '#eef7fb', fg: '#2a6a8a', size: 44, border: true, borderColor: '#8ac0d8' });
-    // 18 号 1F 厕所
+    bb(g, -1.7, 1.7, 0.03, 0.05, -9.6, -8.6, rugC, false);
+    // —— 车库（楼梯底下小门进入；R26 修正后车库范围 z -9.75..-4.2）——
+    buildCar(g, -10.4, -6.9, Math.PI, [0.24, 0.5, 0.78], [0.16, 0.24, 0.34]);
+    cbf(-12.2, -8.6, 0, 2.0, -8.8, -5.0, 'car18');
+    bb(g, -12.7, -12.1, 0, 1.9, -9.6, -4.5, wDD);                                   // 工具架
+    bb(g, -12.68, -12.12, 0.9, 0.98, -9.5, -4.6, wD, false);
+    for (var gb18 = 0; gb18 < 5; gb18++) bb(g, -12.62, -12.18, 0.2, 0.5, -9.2 + gb18 * 0.9, -8.95 + gb18 * 0.9, [metal, darkC, bedC, sofaC, metal][gb18], false);
+    bb(g, -12.2, -8.8, 2.6, 2.86, -10.42, -10.08, std(0x8b9298, 0.6));
+    bb(g, -11.6, -9.2, 2.5, 2.62, -9.6, -9.2, lampC, false);
+    // —— 厨房（东翼）——
+    bb(g, 3.0, 12.4, 0, 0.9, -9.72, -9.05, cabC); cbf(3.0, 12.4, 0, 0.9, -9.75, -9.02, 'kitchen');
+    bb(g, 2.96, 12.46, 0.9, 0.965, -9.76, -9.0, counterC);
+    bb(g, 4.8, 6.2, 0.955, 0.975, -9.6, -9.12, metal, false); bb(g, 5.45, 5.52, 0.96, 1.22, -9.42, -9.35, metal, false);
+    bb(g, 7.4, 8.9, 0.96, 0.985, -9.62, -9.1, darkC, false);
+    var pot18a = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.14, 12), metal); pot18a.position.set(7.9, 1.06, -9.36); g.add(pot18a);
+    var pot18b = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.12, 0.1, 12), std(0x8a4a3a, 0.4)); pot18b.position.set(8.6, 1.04, -9.36); g.add(pot18b);
+    bb(g, 3.4, 6.6, 1.62, 2.3, -9.72, -9.36, wD);
+    bb(g, 11.98, 12.72, 0, 1.95, -9.72, -8.78, emat(0xe6ecf0, 0.35, 0x566068, 0.14)); cbf(11.96, 12.74, 0, 1.95, -9.74, -8.76, 'fridge');
+    bb(g, 11.94, 12.02, 0.9, 1.6, -9.25, -9.15, metal, false);
+    // 中岛 + 高脚凳
+    bb(g, 6.6, 9.4, 0, 0.9, -6.4, -5.2, cabC); cbf(6.6, 9.4, 0, 0.92, -6.4, -5.2, 'island');
+    bb(g, 6.45, 9.55, 0.9, 0.96, -6.52, -5.08, counterC);
+    pendant(g, 8.0, 2.08, -5.8, 0.9, 0.26, lampC);
+    [7.0, 7.9, 8.8].forEach(function (sx) {
+      bb(g, sx - 0.04, sx + 0.04, 0, 0.58, -4.9, -4.82, darkC, false);
+      var st = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.17, 0.08, 12), wD); st.position.set(sx, 0.62, -4.86); g.add(st);
+    });
+    // —— 餐桌（绿植盆栽居中）——
+    bb(g, 8.6, 11.8, 0.72, 0.78, 0.6, 2.05, wD); cbf(8.6, 11.8, 0, 0.8, 0.6, 2.05, 'dtable');
+    [[8.85, 0.8], [11.55, 0.8], [8.85, 1.85], [11.55, 1.85]].forEach(function (p) { bb(g, p[0] - 0.06, p[0] + 0.06, 0, 0.72, p[1] - 0.06, p[1] + 0.06, wDD); });
+    [9.15, 10.2, 11.25].forEach(function (cx2) { chair(g, cx2, 0.1, 0, wD); chair(g, cx2, 2.55, Math.PI, wD); });
+    pottedPlant(g, 10.2, 1.32, 0.62, 0.78);
+    pendant(g, 10.2, 2.06, 1.32, 0.9, 0.3, lampC);
+    bb(g, 8.0, 12.6, 0.03, 0.05, -0.3, 2.9, rugC2, false);
+    // —— 客厅：巨幕 + 远沙发 ——
+    bb(g, -7.2, 1.2, 0.03, 0.055, 1.8, 5.4, rugC, false);
+    bb(g, -4.6, -1.0, 0, 0.5, -3.5, -3.02, wD); cbf(-4.6, -1.0, 0, 0.5, -3.5, -3.0, 'tvstand');
+    bb(g, -4.8, -0.8, 0.95, 2.5, -3.64, -3.56, darkC);                        // 巨幕 3.2m 宽（R26：东移 1.8m 让出楼梯口视线，屏幕朝南正对沙发）
+    bb(g, -4.65, -0.95, 1.05, 2.4, -3.56, -3.52, screenC, false);
+    bb(g, -4.4, -1.2, 0.5, 0.95, -3.5, -3.0, metal, false);
+    // 沙发（退到南侧对面墙边；R26：东移 1.3m 正对巨幕）
+    bb(g, -5.4, -1.3, 0, 0.44, 8.2, 9.3, sofaC); cbf(-5.65, -1.05, 0, 0.9, 8.15, 9.35, 'sofa');
+    bb(g, -5.4, -1.3, 0.44, 0.95, 9.1, 9.45, sofaC);
+    bb(g, -5.68, -5.38, 0, 0.68, 8.2, 9.35, sofaC); bb(g, -1.32, -1.02, 0, 0.68, 8.2, 9.35, sofaC);
+    bb(g, -5.0, -4.2, 0.46, 0.72, 8.5, 8.9, bedC2, false); bb(g, -3.1, -2.3, 0.46, 0.72, 8.5, 8.9, rugC2, false);
+    // 茶几 + 绿植过渡
+    bb(g, -4.0, -2.2, 0.38, 0.44, 3.0, 4.0, wD); cbf(-4.0, -2.2, 0, 0.46, 3.0, 4.0, 'coffee');
+    bb(g, -3.5, -2.7, 0.44, 0.5, 3.3, 3.7, counterC, false);
+    pottedPlant(g, -7.3, 1.6, 0.85, 0); pottedPlant(g, 1.0, 5.0, 0.8, 0);
+    // —— 1F 厕所 ——
     bb(g, 1.9, 2.4, 0.42, 0.98, 8.3, 8.9, MAT.white); bb(g, 1.75, 2.35, 0, 0.42, 8.2, 8.85, MAT.white); cbf(1.7, 2.4, 0, 0.98, 8.15, 8.92, 'toilet18');
-    bb(g, -0.6, 0.9, 0, 0.8, 9.1, 9.7, MAT.cab); bb(g, -0.65, 0.95, 0.8, 0.86, 9.05, 9.74, MAT.counter);
-    bb(g, -0.2, 0.5, 0.86, 0.98, 9.2, 9.6, MAT.steel, false);
+    bb(g, -0.6, 0.9, 0, 0.8, 9.1, 9.7, cabC); bb(g, -0.65, 0.95, 0.8, 0.86, 9.05, 9.74, counterC);
+    bb(g, -0.2, 0.5, 0.86, 0.98, 9.2, 9.6, metal, false);
     bb(g, -0.4, 0.7, 1.3, 2.15, 9.7, 9.74, std(0xbfe0ee, 0.15, 0.4), false);
 
-    // 18 号 2F：走廊 z -1..1.6，x -8.1..10；南侧方方房间（x -12.75..2），北侧工作/电脑室（x -2.5..10），西北储物间（x -12.75..-2.5）
-    wallRun(g, true, -1.0, -8.1, 10.0, BASE, F2 - 0.07, 0.24, [{ a0: -6.6, a1: -5.2, b0: BASE, b1: 5.45 }, { a0: 2.0, a1: 3.4, b0: BASE, b1: 5.45 }], w2, cbf, 'h18_w2');
-    // 那两处门洞分别开在西侧储物间 & 工作电脑室；用隔墙把北侧分成两半：x=-2.5
-    wallRun(g, true, -1.0, -12.75, -8.1, BASE, F2 - 0.07, 0.24, [], w2, cbf, 'h18_w2');
-    wallRun(g, false, -2.5, -9.75, -1.12, BASE, F2 - 0.07, 0.24, [], w2, cbf, 'h18_w2');
-    wallRun(g, true, 1.6, -8.1, 2.0, BASE, F2 - 0.07, 0.24, [{ a0: -3.6, a1: -2.0, b0: BASE, b1: 5.45 }], w2, cbf, 'h18_w2');
-    wallRun(g, false, 2.0, 1.6, 9.75, BASE, F2 - 0.07, 0.24, [{ a0: 3.2, a1: 4.7, b0: BASE, b1: 5.45 }], w2, cbf, 'h18_w2');
-    wallRun(g, false, 10.0, -9.75, 9.75, BASE, F2 - 0.07, 0.24, [], w2, cbf, 'h18_w2');
-    // 2F 门框
-    function fr2X(z, a0, a1) { bb(g, a0 - 0.07, a0 + 0.03, BASE, 5.45, z - 0.08, z + 0.08, MAT.woodD, false); bb(g, a1 - 0.03, a1 + 0.07, BASE, 5.45, z - 0.08, z + 0.08, MAT.woodD, false); bb(g, a0 - 0.07, a1 + 0.07, 5.42, 5.52, z - 0.08, z + 0.08, MAT.woodD, false); }
-    function fr2Z(x, a0, a1) { bb(g, x - 0.08, x + 0.08, BASE, 5.45, a0 - 0.07, a0 + 0.03, MAT.woodD, false); bb(g, x - 0.08, x + 0.08, BASE, 5.45, a1 - 0.03, a1 + 0.07, MAT.woodD, false); bb(g, x - 0.08, x + 0.08, 5.42, 5.52, a0 - 0.07, a1 + 0.07, MAT.woodD, false); }
-    fr2X(-1.0, -6.6, -5.2); fr2X(-1.0, 2.0, 3.4); fr2X(1.6, -3.6, -2.0); fr2Z(2.0, 3.2, 4.7);
+    // ======================= 2F 内墙 / 家具 =======================
+    var w2 = wC, BASE = 3.3;
+    // 走廊北墙（爸爸 / 妈妈房门）
+    wallRun(g, true, -1.0, -12.1, 10.0, BASE, F2 - 0.07, 0.24, [
+      { a0: -7.4, a1: -6.0, b0: BASE, b1: 5.45 },
+      { a0: 2.0, a1: 3.4, b0: BASE, b1: 5.45 }
+    ], w2, cbf, 'h18_w2');
+    // 走廊南墙（方方 / 玲阅房门）
+    wallRun(g, true, 1.6, -12.1, 10.0, BASE, F2 - 0.07, 0.24, [
+      { a0: -6.0, a1: -4.6, b0: BASE, b1: 5.45 },
+      { a0: 4.0, a1: 5.4, b0: BASE, b1: 5.45 }
+    ], w2, cbf, 'h18_w2');
+    // 北 strip 爸妈隔墙 x=-0.5
+    wallRun(g, false, -0.5, -9.75, -1.0, BASE, F2 - 0.07, 0.24, [], w2, cbf, 'h18_w2');
+    // 南 strip 方方/玲阅隔墙 x=0.0
+    wallRun(g, false, 0.0, 1.6, 9.75, BASE, F2 - 0.07, 0.24, [], w2, cbf, 'h18_w2');
+    // 2F 门框（深色门套）
+    function fr2X(z, a0, a1) { bb(g, a0 - 0.07, a0 + 0.03, BASE, 5.45, z - 0.08, z + 0.08, wDD, false); bb(g, a1 - 0.03, a1 + 0.07, BASE, 5.45, z - 0.08, z + 0.08, wDD, false); bb(g, a0 - 0.07, a1 + 0.07, 5.42, 5.52, z - 0.08, z + 0.08, wDD, false); }
+    fr2X(-1.0, -7.4, -6.0); fr2X(-1.0, 2.0, 3.4); fr2X(1.6, -6.0, -4.6); fr2X(1.6, 4.0, 5.4);
+    // 走廊地毯 / 冷白吸顶灯 / 挂画
+    bb(g, -11.8, 9.7, BASE + 0.006, BASE + 0.024, 0.02, 0.62, rugC, false);
+    [[-6.6, -5.2, 4.45, 5.3, screenC], [-2.4, -1.0, 4.6, 5.25, MAT.screen3], [3.6, 5.0, 4.45, 5.3, rugC2], [7.0, 8.4, 4.6, 5.25, screenC]].forEach(function (f) {
+      bb(g, f[0], f[1], f[2], f[3], -0.905, -0.865, MAT.frame, false); bb(g, f[0] + 0.1, f[1] - 0.1, f[2] + 0.1, f[3] - 0.1, -0.87, -0.855, f[4], false);
+    });
+    [-6.0, -1.5, 3.0, 6.8].forEach(function (lx) { bb(g, lx - 0.3, lx + 0.3, F2 - 0.17, F2 - 0.08, 0.05, 0.55, lampC, false); });
 
-    // —— 方方的房间（南侧）——
-    bb(g, -12.4, -10.1, BASE, BASE + 0.38, 3.2, 5.4, MAT.woodL); cbf(-12.4, -10.1, BASE, BASE + 0.7, 3.2, 5.4, 'bed_ff');
-    bb(g, -12.35, -10.15, BASE + 0.38, BASE + 0.54, 3.25, 5.35, MAT.bedCream, false);
-    bb(g, -12.35, -10.15, BASE + 0.54, BASE + 0.66, 4.1, 5.35, MAT.bedBlue, false);
-    bb(g, -12.3, -11.5, BASE + 0.54, BASE + 0.72, 3.3, 3.85, MAT.white, false);
-    bb(g, -12.45, -10.05, BASE + 0.38, BASE + 1.25, 5.4, 5.54, MAT.woodD);
-    bb(g, -9.95, -9.4, BASE, BASE + 0.52, 3.25, 3.85, MAT.woodL); tableLamp(g, -9.68, 3.55, BASE + 0.52);
-    // 书桌 + 笔记本电脑 + 零件盒
-    bb(g, -8.6, -6.4, BASE + 0.72, BASE + 0.78, 9.02, 9.72, MAT.woodL); cbf(-8.6, -6.4, BASE, BASE + 0.8, 9.0, 9.74, 'desk_ff');
-    bb(g, -8.45, -7.4, BASE + 0.78, BASE + 0.82, 9.2, 9.6, MAT.dark, false); bb(g, -8.4, -7.5, BASE + 0.82, BASE + 1.25, 9.58, 9.62, MAT.screen2, false);
+    // —— 方方的房间（西南，1.8m 大床）——
+    var FX0 = -12.75, FX1 = 0.0, FZ0 = 1.6, FZ1 = 9.75, FCY = F2 - 0.07;
+    bb(g, -12.2, -10.4, BASE, BASE + 0.38, 3.2, 5.8, wD); cbf(-12.2, -10.4, BASE, BASE + 0.7, 3.2, 5.8, 'bed_ff');
+    bb(g, -12.15, -10.45, BASE + 0.38, BASE + 0.54, 3.25, 5.75, bedC2, false);
+    bb(g, -12.15, -10.45, BASE + 0.54, BASE + 0.66, 4.1, 5.75, bedC, false);
+    bb(g, -12.1, -11.3, BASE + 0.54, BASE + 0.72, 3.3, 3.85, MAT.white, false);
+    bb(g, -12.25, -10.35, BASE + 0.38, BASE + 1.25, 5.8, 5.94, wDD);
+    bb(g, -12.55, -12.2, BASE, BASE + 0.52, 3.3, 4.1, wD); bb(g, -12.55, -12.2, BASE, BASE + 0.52, 4.9, 5.7, wD);
+    tableLamp(g, -12.37, 3.7, BASE + 0.52); tableLamp(g, -12.37, 5.3, BASE + 0.52);
+    // 书桌 + 电脑
+    bb(g, -8.6, -6.4, BASE + 0.72, BASE + 0.78, 9.02, 9.72, wD); cbf(-8.6, -6.4, BASE, BASE + 0.8, 9.0, 9.74, 'desk_ff');
+    bb(g, -8.45, -7.4, BASE + 0.78, BASE + 0.82, 9.2, 9.6, darkC, false); bb(g, -8.4, -7.5, BASE + 0.82, BASE + 1.25, 9.58, 9.62, screenC, false);
     tableLamp(g, -6.65, 9.4, BASE + 0.78);
-    chair(g, -7.5, 8.4, Math.PI, MAT.bedBlue, BASE);
-    // 书架 + 储物架 + 懒人沙发 + 地毯
-    bb(g, -12.5, -9.0, BASE, BASE + 2.0, 1.8, 2.24, MAT.woodD); cbf(-12.5, -9.0, BASE, BASE + 2.0, 1.78, 2.26, 'shelf_ff');
-    for (var fb2 = 0; fb2 < 22; fb2++) bb(g, -12.3 + (fb2 % 11) * 0.28, -12.1 + (fb2 % 11) * 0.28, BASE + 0.3 + Math.floor(fb2 / 11) * 0.66, BASE + 0.68 + Math.floor(fb2 / 11) * 0.66, 1.82, 2.0, std(bcols[(fb2 * 3) % 6], 0.85), false);
-    bb(g, 1.2, 1.8, BASE, BASE + 1.7, 3.0, 6.0, MAT.woodD); cbf(1.18, 1.82, BASE, BASE + 1.7, 2.98, 6.02, 'shelf_ff2');
-    bb(g, -12.0, -5.0, BASE + 0.03, BASE + 0.055, 4.4, 8.4, MAT.rugB, false);
-    var bean3 = new THREE.Mesh(new THREE.SphereGeometry(0.58, 12, 8), MAT.sofa2); bean3.position.set(-11.2, BASE + 0.36, 7.4); bean3.scale.set(1.1, 0.68, 1.1); g.add(bean3);
-    bb(g, -11.2, -8.8, BASE + 1.1, BASE + 2.2, 9.7, 9.74, MAT.frame, false); bb(g, -11.1, -8.9, BASE + 1.2, BASE + 2.1, 9.68, 9.71, MAT.screen, false);
-    signPlane(g, '方方的房间', 1.4, 0.32, -3.0, 5.68, 1.74, 0, { w: 320, h: 80, bg: '#eaf6fc', fg: '#2a6a8a', size: 44, border: true, borderColor: '#8ac0d8' });
+    chair(g, -7.5, 8.4, Math.PI, sofaC, BASE);
+    // 书架 + 地毯 + 懒人沙发 + 挂画
+    bb(g, -0.34, 0.0, BASE, BASE + 2.0, 3.0, 6.0, wDD); cbf(-0.36, 0.0, BASE, BASE + 2.0, 2.98, 6.02, 'shelf_ff');
+    for (var fb2 = 0; fb2 < 18; fb2++) bb(g, -0.3, -0.04, BASE + 0.3 + Math.floor(fb2 / 6) * 0.66, BASE + 0.68 + Math.floor(fb2 / 6) * 0.66, 3.2 + (fb2 % 6) * 0.45, 3.45 + (fb2 % 6) * 0.45, std(bcols[(fb2 * 3) % 6], 0.85), false);
+    bb(g, -12.0, -0.4, BASE + 0.03, BASE + 0.055, 4.4, 8.4, rugC2, false);
+    var bean3 = new THREE.Mesh(new THREE.SphereGeometry(0.58, 12, 8), sofaC); bean3.position.set(-11.2, BASE + 0.36, 7.4); bean3.scale.set(1.1, 0.68, 1.1); g.add(bean3);
+    bb(g, -11.2, -8.8, BASE + 1.1, BASE + 2.2, 9.7, 9.74, MAT.frame, false); bb(g, -11.1, -8.9, BASE + 1.2, BASE + 2.1, 9.68, 9.71, screenC, false);
+    pottedPlant(g, -1.0, 8.6, 0.5, BASE);
+    signPlane(g, '方方的房间', 1.4, 0.32, -3.0, 5.68, 1.74, 0, { w: 320, h: 80, bg: '#e6eef2', fg: '#2f5a72', size: 44, border: true, borderColor: '#8aa8b8' });
 
-    // —— 方方的工作/电脑室（北侧东）——
-    bb(g, 3.0, 9.7, BASE, BASE + 2.1, -9.7, -9.2, MAT.woodD); cbf(3.0, 9.7, BASE, BASE + 2.1, -9.72, -9.18, 'workwall');
-    for (var wb = 0; wb < 26; wb++) bb(g, 3.2 + (wb % 13) * 0.5, 3.6 + (wb % 13) * 0.5, BASE + 0.3 + Math.floor(wb / 13) * 0.9, BASE + 0.82 + Math.floor(wb / 13) * 0.9, -9.25, -8.95, std(bcols[(wb * 5 + 2) % 6], 0.8), false);
-    bb(g, 5.0, 9.2, BASE + 0.72, BASE + 0.78, -8.4, -7.4, MAT.woodD); cbf(5.0, 9.2, BASE, BASE + 0.8, -8.4, -7.4, 'desk_work');
-    bb(g, 6.0, 8.8, BASE + 0.9, BASE + 1.5, -8.3, -8.22, MAT.dark);
-    bb(g, 6.15, 7.3, BASE + 0.98, BASE + 1.42, -8.25, -8.2, MAT.screen2, false);
-    bb(g, 7.5, 8.65, BASE + 0.98, BASE + 1.42, -8.25, -8.2, MAT.screen3, false);
-    bb(g, 5.8, 6.9, BASE + 0.78, BASE + 0.82, -7.9, -7.6, MAT.dark, false);
-    chair(g, 7.0, -6.9, 0, MAT.dark, BASE);
-    // 3D 打印机（方方的宝贝）
-    bb(g, 9.0, 9.6, BASE, BASE + 0.5, -6.8, -6.2, MAT.white); cbf(9.0, 9.6, BASE, BASE + 0.5, -6.8, -6.2, 'printer');
-    bb(g, 9.05, 9.55, BASE + 0.5, BASE + 1.3, -6.8, -6.2, MAT.dark, false);
-    bb(g, 9.15, 9.45, BASE + 0.55, BASE + 0.8, -6.65, -6.35, MAT.cyan, false);
-    // 零件箱堆
-    [[-1.6, -8.6, MAT.sofa2], [-0.8, -8.4, MAT.bedBlue], [-1.3, -7.6, MAT.sofa2]].forEach(function (q, qi) { bb(g, q[0] - 0.4, q[0] + 0.4, BASE, BASE + 0.55, q[1] - 0.35, q[1] + 0.35, q[2]); });
-    cbf(-2.1, -0.3, BASE, BASE + 0.6, -9.0, -7.2, 'boxes18');
-    bb(g, 3.4, 9.4, BASE + 0.03, BASE + 0.055, -6.0, -2.2, MAT.rugB, false);
-    // —— 18 号 2F 西侧储物间（简单货架）——
-    bb(g, -12.6, -12.0, BASE, BASE + 1.9, -8.8, -4.4, MAT.woodD); cbf(-12.62, -11.98, BASE, BASE + 1.9, -8.82, -4.38, 'store18');
-    bb(g, -8.4, -3.2, BASE, BASE + 1.9, -9.7, -9.2, MAT.woodD); cbf(-8.4, -3.2, BASE, BASE + 1.9, -9.72, -9.18, 'store18b');
-    bb(g, -9.6, -4.0, BASE, BASE + 0.6, -5.2, -3.6, MAT.woodL);
+    // —— 爸爸房（西北，单人标准床）——
+    bb(g, -12.2, -11.0, BASE, BASE + 0.38, -8.8, -6.2, wD); cbf(-12.2, -11.0, BASE, BASE + 0.7, -8.8, -6.2, 'bed_dad');
+    bb(g, -12.15, -11.05, BASE + 0.38, BASE + 0.54, -8.75, -6.25, bedC2, false);
+    bb(g, -12.15, -11.05, BASE + 0.54, BASE + 0.66, -7.8, -6.25, bedC, false);
+    bb(g, -12.1, -11.3, BASE + 0.54, BASE + 0.72, -8.7, -8.2, MAT.white, false);
+    bb(g, -12.55, -12.2, BASE, BASE + 0.52, -8.7, -7.9, wD); tableLamp(g, -12.37, -8.3, BASE + 0.52);
+    bb(g, -3.0, -1.0, BASE, BASE + 2.1, -8.8, -6.0, wDD); cbf(-3.02, -0.98, BASE, BASE + 2.1, -8.82, -5.98, 'ward_dad');
+    bb(g, -6.5, -4.0, BASE + 0.72, BASE + 0.78, -9.6, -8.9, wD); cbf(-6.5, -4.0, BASE, BASE + 0.8, -9.62, -8.88, 'desk_dad');
+    bb(g, -6.2, -4.3, BASE + 0.78, BASE + 1.2, -9.4, -9.36, darkC, false);
+    chair(g, -5.2, -8.2, 0, sofaC, BASE);
+    bb(g, -11.8, -1.2, BASE + 0.03, BASE + 0.055, -8.4, -2.0, rugC, false);
+    bb(g, -7.0, -5.0, BASE + 1.3, BASE + 2.3, -1.14, -1.1, MAT.frame, false); bb(g, -6.9, -5.1, BASE + 1.4, BASE + 2.2, -1.12, -1.08, screenC, false);
+    signPlane(g, '爸爸的房间', 1.3, 0.32, -6.0, 5.68, -0.86, Math.PI, { w: 320, h: 80, bg: '#e6eef2', fg: '#3a464e', size: 44, border: true, borderColor: '#9aa8b0' });
 
+    // —— 妈妈房（东北，单人标准床 + 梳妆）——
+    bb(g, 1.0, 2.2, BASE, BASE + 0.38, -8.8, -6.2, wD); cbf(1.0, 2.2, BASE, BASE + 0.7, -8.8, -6.2, 'bed_mom');
+    bb(g, 1.05, 2.15, BASE + 0.38, BASE + 0.54, -8.75, -6.25, bedC2, false);
+    bb(g, 1.05, 2.15, BASE + 0.54, BASE + 0.66, -7.8, -6.25, emat(0x9aa8b8, 0.92, 0x2c3840, 0.14), false);
+    bb(g, 1.1, 1.9, BASE + 0.54, BASE + 0.72, -8.7, -8.2, MAT.white, false);
+    bb(g, 2.25, 2.8, BASE, BASE + 0.52, -8.7, -7.9, wD); tableLamp(g, 2.5, -8.3, BASE + 0.52);
+    bb(g, 6.0, 9.0, BASE, BASE + 0.85, -9.6, -8.9, wD); cbf(6.0, 9.0, BASE, BASE + 0.85, -9.62, -8.88, 'dresser_mom');
+    bb(g, 6.6, 8.4, BASE + 1.1, BASE + 2.1, -9.68, -9.62, std(0xcfe0ea, 0.15, 0.4), false);
+    bb(g, 10.0, 12.4, BASE, BASE + 2.1, -8.8, -6.0, wDD); cbf(9.98, 12.42, BASE, BASE + 2.1, -8.82, -5.98, 'ward_mom');
+    bb(g, 0.6, 12.2, BASE + 0.03, BASE + 0.055, -8.4, -2.0, rugC2, false);
+    pottedPlant(g, 11.6, -7.0, 0.55, BASE);
+    bb(g, 4.0, 6.0, BASE + 1.3, BASE + 2.3, -1.14, -1.1, MAT.frame, false); bb(g, 4.1, 5.9, BASE + 1.4, BASE + 2.2, -1.12, -1.08, emat(0xb8c4cc, 0.9, 0x3a444c, 0.16), false);
+    signPlane(g, '妈妈的房间', 1.3, 0.32, 6.0, 5.68, -0.86, Math.PI, { w: 320, h: 80, bg: '#e6eef2', fg: '#5a6470', size: 44, border: true, borderColor: '#a8b4bc' });
+
+    // —— 玲阅房（东南，单人床 + 梳妆镜 + 冷色女性化细节）——
+    bb(g, 0.6, 1.8, BASE, BASE + 0.38, 3.2, 5.8, wD); cbf(0.6, 1.8, BASE, BASE + 0.7, 3.2, 5.8, 'bed_ly');
+    bb(g, 0.65, 1.75, BASE + 0.38, BASE + 0.54, 3.25, 5.75, bedC2, false);
+    bb(g, 0.65, 1.75, BASE + 0.54, BASE + 0.66, 4.1, 5.75, emat(0x9a8aa4, 0.92, 0x322a38, 0.14), false);
+    bb(g, 0.7, 1.5, BASE + 0.54, BASE + 0.72, 3.3, 3.85, MAT.white, false);
+    bb(g, 0.25, 0.6, BASE, BASE + 0.52, 3.3, 4.1, wD); tableLamp(g, 0.42, 3.7, BASE + 0.52);
+    // 书桌 + 椅子 + 书
+    bb(g, 3.0, 5.2, BASE + 0.72, BASE + 0.78, 9.02, 9.72, wD); cbf(3.0, 5.2, BASE, BASE + 0.8, 9.0, 9.74, 'desk_ly');
+    bb(g, 3.3, 4.9, BASE + 0.78, BASE + 0.82, 9.2, 9.6, darkC, false); bb(g, 3.4, 4.8, BASE + 0.82, BASE + 1.2, 9.58, 9.62, screenC, false);
+    chair(g, 4.1, 8.4, Math.PI, sofaC, BASE);
+    for (var lb = 0; lb < 5; lb++) bb(g, 3.2 + lb * 0.34, 3.45 + lb * 0.34, BASE + 0.78, BASE + 0.86, 9.3, 9.55, std(bcols[lb % 6], 0.85), false);
+    // 衣柜 + 梳妆台 + 圆镜
+    bb(g, 11.6, 12.5, BASE, BASE + 2.1, 3.0, 6.0, wDD); cbf(11.58, 12.52, BASE, BASE + 2.1, 2.98, 6.02, 'ward_ly');
+    bb(g, 6.0, 8.0, BASE, BASE + 0.78, 3.0, 3.8, wD); cbf(6.0, 8.0, BASE, BASE + 0.78, 3.0, 3.8, 'vanity_ly');
+    var vanMirror = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 20), std(0xd8e2e8, 0.15, 0.4)); vanMirror.rotation.x = Math.PI / 2; vanMirror.position.set(7.0, BASE + 1.35, 3.05); g.add(vanMirror);
+    bb(g, 6.6, 7.4, BASE + 0.78, BASE + 0.84, 3.2, 3.55, counterC, false);
+    // 小书架 + 盆栽 + 挂画 + 地毯
+    bb(g, 0.4, 2.8, BASE, BASE + 1.9, 6.6, 7.0, wDD);
+    for (var lb2 = 0; lb2 < 10; lb2++) bb(g, 0.55 + lb2 * 0.22, 0.75 + lb2 * 0.22, BASE + 0.3, BASE + 0.66, 6.65, 6.95, std(bcols[(lb2 * 2) % 6], 0.85), false);
+    pottedPlant(g, 11.8, 8.6, 0.5, BASE);
+    bb(g, 0.6, 12.2, BASE + 0.03, BASE + 0.055, 4.4, 8.6, rugC2, false);
+    bb(g, 8.0, 10.0, BASE + 1.3, BASE + 2.3, 1.74, 1.78, MAT.frame, false); bb(g, 8.1, 9.9, BASE + 1.4, BASE + 2.2, 1.72, 1.76, emat(0xb8a8b8, 0.9, 0x342c38, 0.16), false);
+    signPlane(g, '玲阅的房间', 1.4, 0.32, 8.0, 5.68, 1.74, 0, { w: 320, h: 80, bg: '#efeaf2', fg: '#5a4a62', size: 44, border: true, borderColor: '#b8a8c0' });
+
+    // ---------- 室内点光源（冷白 / 冷蓝）----------
     function pt(x, y, z, color, intensity, dist) { var l = new THREE.PointLight(color, intensity, dist, 1.7); l.position.set(x, y, z); g.add(l); return l; }
-    pt(-3.6, 2.5, 0.6, 0xffdfae, 0.75, 13);     // 客厅
-    pt(8.4, 2.5, -5.0, 0xffe8c4, 0.55, 11);     // 厨房
-    pt(4.0, 5.6, -6.0, 0xffe8c4, 0.8, 14);      // 工作/电脑室
-    pt(-6.0, 5.6, 5.4, 0xffe8c4, 0.7, 13);      // 方方房间
+    pt(-3.6, 2.5, 0.6, 0xd8e8f5, 0.75, 13);     // 客厅
+    pt(8.4, 2.5, -5.0, 0xdcecff, 0.55, 11);     // 厨房
+    pt(-6.0, 5.6, 5.4, 0xdcecff, 0.7, 13);      // 方方房
+    pt(4.0, 5.6, -6.0, 0xdcecff, 0.7, 14);      // 北侧爸妈房
+
     remapHouseGroup(g, HMAP18, 4.5 / 3.3, 'h18');
     return g;
   }
@@ -1552,6 +1721,18 @@
     // 躺椅 + 盆栽
     [0, 1].forEach(function (i) { bb(G, -501.8 + i * 1.5, -501.1 + i * 1.5, 0.36, 0.48, 1024.6, 1026.4, std(0xf3ead6, 0.7)); bb(G, -501.8 + i * 1.5, -501.1 + i * 1.5, 0.48, 1.1, 1026.25, 1026.38, std(0xf3ead6, 0.7)); });
     [-504.5, -489.2].forEach(function (px3, pi) { var pm = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.23, 0.46, 10), std(pi % 2 ? 0x9aa0a4 : 0xb86a48, 0.85)); pm.position.set(px3, 0.33, 1010.8); G.add(pm); var pl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 1), MAT.plant); pl.position.set(px3, 0.88, 1010.8); pl.castShadow = true; G.add(pl); });
+    // —— 18 号后院补充：遮阳伞圆桌 / 第二组躺椅 / 花境 / 小树 ——
+    bb(G, -487.6, -487.5, 0.1, 2.6, 1024.9, 1025.0, std(0x9a9fa4, 0.5, 0.4));
+    var umb2 = new THREE.Mesh(new THREE.ConeGeometry(2.2, 0.8, 12), std(0x5f7688, 0.8)); umb2.position.set(-487.55, 2.9, 1024.95); umb2.castShadow = true; G.add(umb2);
+    var tbl2 = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.08, 16), std(0xdfe6ea, 0.7)); tbl2.position.set(-487.55, 0.82, 1024.95); G.add(tbl2);
+    var tleg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.72, 8), std(0x70757a, 0.6)); tleg2.position.set(-487.55, 0.46, 1024.95); G.add(tleg2);
+    XF.world.addCircle(-487.55, 1024.95, 1.0, 0, 0.86, 'table');
+    [2, 3].forEach(function (i) { bb(G, -501.8 + i * 1.5, -501.1 + i * 1.5, 0.36, 0.48, 1024.6, 1026.4, std(0xdfe6ea, 0.7)); bb(G, -501.8 + i * 1.5, -501.1 + i * 1.5, 0.48, 1.1, 1026.25, 1026.38, std(0xdfe6ea, 0.7)); });
+    if (XF.world.props) XF.world.props.addTree(-478.5, 1026.5, 0.95);
+    hedgeLine(G, -506.0, 1036.8, -474.0, 1036.8, 0.9, 0.55, hedgeMat);
+    bb(G, -505.0, -475.0, 0.1, 0.35, 1035.6, 1036.6, std(0xb8a88e, 0.95), false);
+    var fcol2 = [0x8fa1ad, 0xb9c8d2, 0x9aa8b8, 0xc8b8d0, 0xf0ece0, 0x8fa1ad];
+    for (var fb4 = 0; fb4 < 14; fb4++) { var fx4 = -504.5 + fb4 * 2.15; var flm2 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 5), std(fcol2[fb4 % 6], 0.75)); flm2.position.set(fx4, 0.58, 1036.1 + ((fb4 * 3) % 3 - 1) * 0.15); G.add(flm2); }
 
     // ======================= 邻居院子（草坪 + 越野围栏）=======================
     NBS.forEach(function (n, ni) {

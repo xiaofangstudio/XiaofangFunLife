@@ -122,7 +122,15 @@
     boardgame: { id: 'boardgame', name: '《方岛大富翁》', kind: '杂物', price: 49, desc: '环岛线、中央车站、商场全在棋盘上。' },
     popcorn: { id: 'popcorn', name: '焦糖爆米花', kind: '食物', price: 14, satiety: 22, desc: '一大桶，焦糖味甜得刚刚好。' },
     coke: { id: 'coke', name: '冰镇可乐', kind: '食物', price: 8, satiety: 15, desc: '看电影必备，冰块加满。' },
-    movie_ticket: { id: 'movie_ticket', name: '云端影城电影票', kind: '杂物', price: 32, desc: '当场场次，热映《方岛奇遇》。' }
+    movie_ticket: { id: 'movie_ticket', name: '千达影城电影票', kind: '杂物', price: 32, desc: '当场场次，热映《方岛奇遇记》。' },
+    sam_roast_chicken: { id: 'sam_roast_chicken', name: '河马烤鸡', kind: '食物', price: 39, satiety: 55, desc: '河马先生招牌，皮脆肉嫩，一整个够全家吃。' },
+    sam_milk: { id: 'sam_milk', name: '河马先生纯牛奶', kind: '食物', price: 22, satiety: 18, desc: '一整箱 12 盒，会员价黄牌天天都有。' },
+    sam_muffin: { id: 'sam_muffin', name: '河马麻薯面包', kind: '食物', price: 26, satiety: 30, desc: '外脆里糯，试吃台阿姨总切最大的一块。' },
+    hotpot_set: { id: 'hotpot_set', name: '海中捞四宫格锅底', kind: '食物', price: 88, satiety: 70, desc: '麻辣、番茄、菌汤、清水四宫格，一锅吃遍四种味。' },
+    hotpot_beef: { id: 'hotpot_beef', name: '海中捞雪花肥牛', kind: '食物', price: 48, satiety: 45, desc: '涮八秒就卷边，蘸上自己调的小料绝了。' },
+    hotpot_shrimp_slide: { id: 'hotpot_shrimp_slide', name: '海中捞虾滑', kind: '食物', price: 36, satiety: 30, desc: '服务员帮忙下锅，Q 弹到会弹牙。' },
+    hotpot_tripe: { id: 'hotpot_tripe', name: '海中捞鲜毛肚', kind: '食物', price: 42, satiety: 32, desc: '七上八下，脆得很。' },
+    cinema_combo: { id: 'cinema_combo', name: '千达观影套餐', kind: '食物', price: 45, satiety: 40, desc: '大桶焦糖爆米花 + 两杯冰可乐，看电影标配。' }
   };
 
   // 商店（与岛上实体店一一对应）
@@ -166,11 +174,12 @@
     mall_gift: { id: 'mall_gift', name: '钟表礼品', hours: [10, 22], stock: ['postcard', 'cloudmallow', 'hairclip', 'skymagnet', 'perfume'] },
     mall_pharmacy: { id: 'mall_pharmacy', name: '方岛药房', hours: [8, 22], stock: ['bandaid', 'feverpatch', 'petdrops', 'tissue'] },
     mall_pet: { id: 'mall_pet', name: '宠物生活馆', hours: [9, 21], stock: ['catfood', 'catsand', 'catwand', 'petdrops', 'plush_cat'] },
-    mall_supermarket: { id: 'mall_supermarket', name: '丰年惠市', hours: [8, 22], stock: ['bread', 'water', 'chips', 'soda', 'apple', 'orange', 'grape', 'dragonfruit', 'catfood', 'catsand', 'tissue', 'soap', 'snackbox', 'coconut'] },
+    mall_samclub: { id: 'mall_samclub', name: '河马先生', hours: [9, 22], stock: ['bread', 'water', 'chips', 'soda', 'apple', 'orange', 'grape', 'dragonfruit', 'catfood', 'catsand', 'tissue', 'soap', 'snackbox', 'coconut', 'sam_roast_chicken', 'sam_milk', 'sam_muffin'] },
+    mall_hotpot: { id: 'mall_hotpot', name: '海中捞火锅', hours: [10, 23], stock: ['hotpot_set', 'hotpot_beef', 'hotpot_shrimp_slide', 'hotpot_tripe', 'soda', 'coconut'] },
     mall_books: { id: 'mall_books', name: '书咖·文创', hours: [9, 21], stock: ['cwb', 'notebook', 'pen', 'postcard', 'cloudmallow'] },
     mall_arcade: { id: 'mall_arcade', name: '星光电玩城', hours: [10, 23], stock: ['plush_cat', 'toy_bear', 'marble', 'chips', 'soda'] },
     mall_play: { id: 'mall_play', name: '桌游吧·卡牌屋', hours: [10, 23], stock: ['boardgame', 'cwb', 'notebook', 'pen', 'chips'] },
-    mall_cinema: { id: 'mall_cinema', name: '云端影城·卖品部', hours: [9, 24], stock: ['popcorn', 'coke', 'cloudmallow', 'movie_ticket'] },
+    mall_cinema: { id: 'mall_cinema', name: '千达影城·卖品部', hours: [9, 24], stock: ['popcorn', 'coke', 'cinema_combo', 'movie_ticket'] },
     mall_tailor: { id: 'mall_tailor', name: '改衣坊·裁缝铺', hours: [9, 21], stock: ['hairclip', 'handcream', 'scarf', 'tee'] },
     mall_food_light: { id: 'mall_food_light', name: '轻食吧', hours: [10, 21], stock: ['apple', 'orange', 'grape', 'water', 'fangjuan'] },
     // —— 天空王国新城（买完会拿在手上，按 G 可以递给别人）——

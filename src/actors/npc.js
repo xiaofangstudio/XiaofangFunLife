@@ -36,7 +36,9 @@
     scene.add(grp);
     var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelSprite(opts.label || actor.name), transparent: true, depthWrite: false }));
     var hgt = actor.root && actor.root.scale ? actor.root.scale.y * 0.96 : 0.96;
-    sp.scale.set(1.5, 0.38, 1); sp.position.y = hgt + 0.34;
+    // 猫的体型只有方块人的一半，名牌等比缩小，否则会盖住整张脸
+    if (opts.cat) { sp.scale.set(0.96, 0.24, 1); sp.position.y = hgt + 0.22; }
+    else { sp.scale.set(1.5, 0.38, 1); sp.position.y = hgt + 0.34; }
     grp.add(sp);
     var rec = {
       id: id, actor: actor, group: grp, sprite: sp,
