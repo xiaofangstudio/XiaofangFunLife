@@ -13,16 +13,17 @@
     roombed: { x: -562.6, z: 1004.9, r: 2.6, yMin: 3.0, name: '上下铺前' },
     roompc: { x: -569.0, z: 1007.8, r: 2.6, yMin: 3.0, name: '书桌电脑前' },
     kitchen: { x: -551.5, z: 993.2, r: 3.2, name: '一楼厨房' },
-    living: { x: -560.8, z: 1001.2, r: 4, name: '一楼客厅' },
-    stairdoor: { x: -563.8, z: 1001.4, r: 2.6, name: '楼梯下的小门' },
+    living: { x: -550.5, z: 1000.8, r: 4.5, name: '一楼客厅' },
+    stairdoor: { x: -569.5, z: 999.0, r: 3.2, name: '楼梯下的暗门' },
     beach: { x: -560, z: 1064, r: 9, dir: 1, name: '栖霞海滩' },
     fangfang: { x: -492, z: 988, r: 5, dir: -1, name: '方方家院门口' },
     community: { x: -705, z: 1012, r: 10, dir: 1, name: '社区花园' },
     convenience: { x: -945, z: 360, r: 5, dir: 1, name: '便利方 24H' },
     biduofan: { x: -898, z: 360, r: 5, dir: 1, name: '比多饭' },
-    station: { x: 0, z: -106, r: 8, dir: -1, name: '方岛中央车站' },
-    family: { x: 11.8, z: -100.2, r: 4.5, name: '出站口接站处' },
-    plaza: { x: 0, z: -50, r: 9, dir: 1, name: '站前广场' },
+    station: { x: 0, z: -786, r: 8, dir: -1, name: '方岛中央车站' },
+    family: { x: 0, z: -778, r: 5, name: '出站口接站处' },
+    stationLot: { x: 0, z: -982, r: 12, name: '站后崖壁停车场' },
+    plaza: { x: 0, z: -50, r: 9, dir: 1, name: '中心广场' },
     eye: { x: 150, z: 282, r: 7, dir: 1, name: '方岛之眼' },
     mall: { x: -200, z: 232, r: 7, dir: 1, name: '方岛中心商场' },
     digital: { x: 240, z: -114, r: 6, dir: 1, name: '数码港' },
@@ -46,8 +47,8 @@
     bay: { x: 640, z: 1000, r: 9, dir: 1, name: '碧波湾' },
     // —— 家里（一楼 / 二楼）可供“坐下、摸摸、递东西”的互动锚点 ——
     hall: { x: -560, z: 991.6, r: 3, name: '一楼玄关' },
-    homesofa: { x: -565.1, z: 998.8, r: 3, name: '客厅沙发' },
-    hometable: { x: -548.8, z: 1002.0, r: 3, name: '一楼餐厅' },
+    homesofa: { x: -548.8, z: 1001.1, r: 3.2, name: '客厅沙发' },
+    hometable: { x: -553.2, z: 996.9, r: 3, name: '一楼餐厅' },
     roomwin: { x: -566.6, z: 1007.8, r: 2.4, yMin: 3.0, name: '房间落地窗' },
     roomdoor: { x: -566.0, z: 1003.0, r: 2.4, yMin: 3.0, name: '房门口' },
     // —— 方方家（18 号）：玄关 / 沙发 / 大屏 / 厨房 / 冰箱 / 灶台 / 餐桌 ——
@@ -151,7 +152,19 @@
     kd_happy: { x: -8164, z: 2890.6, r: 8, name: '欢乐岛 · 水滑梯' },
     kd_happyPool: { x: -8130, z: 2900.4, r: 7, name: '欢乐岛 · 造浪池' },
     kd_explore: { x: -8090, z: 2503.6, r: 7, name: '探险岛 · 入口' },
-    kd_ferry: { x: -8130, z: 3822.5, r: 10, name: '康岛度假专线 · 码头' }
+    kd_ferry: { x: -8130, z: 3822.5, r: 10, name: '康岛度假专线 · 码头' },
+    // —— 室内锚点：方岛学院 五（3）班教室（room=室内 id，lx/lz=室内本地坐标；世界坐标由 runner 按室内 origin 解析）——
+    classDoor: { room: 'classroom', lx: 0, lz: 3.1, r: 2.2, ry: 0, name: '五（3）班教室 · 后门口' },
+    classSeat: { room: 'classroom', lx: -1.2, lz: 1.55, r: 1.9, name: '五（3）班教室 · 小方的座位' },
+    classFront: { room: 'classroom', lx: 0, lz: -1.45, r: 2.1, name: '五（3）班教室 · 讲台前' },
+    classFang: { room: 'classroom', lx: -3.6, lz: 1.0, r: 1.8, name: '五（3）班教室 · 方方的座位' },
+    classZhu: { room: 'classroom', lx: 1.2, lz: 1.25, r: 1.8, name: '五（3）班教室 · 朱嘉乐的座位' },
+    classLi: { room: 'classroom', lx: 3.6, lz: 1.25, r: 1.8, name: '五（3）班教室 · 李雨欣的座位' },
+    classLiDesk: { room: 'classroom', lx: 3.5, lz: 2.7, r: 2.0, name: '五（3）班教室 · 李雨欣桌前' },
+    classWindow: { room: 'classroom', lx: -4.9, lz: -1.2, r: 1.9, name: '五（3）班教室 · 窗边' },
+    classBoard: { room: 'classroom', lx: 1.5, lz: -3.0, r: 2.0, name: '五（3）班教室 · 黑板前' },
+    classStar: { room: 'classroom', lx: 4.9, lz: 3.3, r: 1.9, name: '五（3）班教室 · 班级之星墙' },
+    classCorner: { room: 'classroom', lx: -4.8, lz: 3.7, r: 1.8, name: '五（3）班教室 · 后墙角落' }
   };
   function loc(k) { return typeof k === 'string' ? PL[k] : k; }
   var OFFS = [[-7, 8], [6, 11], [0, 16], [-12, 19], [12, 22], [-4, 25]];
@@ -167,7 +180,24 @@
   function W(l, text, hint, count, label, flavor) { return { k: 'work', loc: l, text: text, hint: hint || '', count: count || 6, label: label || '动手帮忙', flavor: flavor || '' }; }
   function M(game, text, hint) { return { k: 'mini', game: game, text: text, hint: hint || '' }; }
   function S(lines, text) { return { k: 'say', lines: lines, text: text || '继续' }; }
-  var NAME2ID = { '小方': 'xiaofang', '方琪': 'fangqi', '方佳': 'fangjia', '妈妈': 'mom', '爸爸': 'dad', '玲阅': 'lingyue', '方方': 'fangfang', '廿七': 'cat_q', '林老师': 'teacher', '旁白': '' };
+  var NAME2ID = { '小方': 'xiaofang', '方琪': 'fangqi', '方佳': 'fangjia', '妈妈': 'mom', '爸爸': 'dad', '玲阅': 'lingyue', '方方': 'fangfang', '廿七': 'cat_q', '林老师': 'teacher', '旁白': '',
+    '朱嘉乐': 'zhujiale', '朱佳乐': 'zhujiale', '李雨欣': 'liyuxin', '王涛': 'wangtao', '小雅': 'xiaoya', '小张': 'xiaozhang' };
+  // 主线新登场同学的演员档案（五（3）班）：朱嘉乐（闹腾王）、李雨欣（学习委员）
+  (function () {
+    var npc = XF.data && XF.data.npc; if (!npc || !npc.npcs) return;
+    if (!npc.npcs.zhujiale) npc.npcs.zhujiale = {
+      id: 'zhujiale', name: '朱嘉乐', full: '朱嘉乐', color: 0x58b6e6, hair: 'short', hairColor: 0x0f3453,
+      accessories: [], outfit: 0xbfe8d8, outfitStyle: 'tee', height: 1.03, eye: 'happy',
+      idle: ['hop', 'arms', 'look'], voice: '嗓门贼大、一刻也闲不住',
+      bio: '五（3）班最坐不住的男生。爱起哄、爱接话，被老师点名次数全班第一。'
+    };
+    if (!npc.npcs.liyuxin) npc.npcs.liyuxin = {
+      id: 'liyuxin', name: '李雨欣', full: '李雨欣', color: 0x3f92cc, hair: 'ponytail', hairColor: 0x113a5a,
+      accessories: ['hairpin_yellow'], outfit: 0xffd6e4, outfitStyle: 'child', height: 0.96, eye: 'capsule',
+      idle: ['lookhand', 'look', 'hair'], voice: '清亮、倔强、有主见',
+      bio: '五（3）班学习委员。平时话不多，字写得最工整，发起火来谁都拦不住。'
+    };
+  })();
   function mkLines(lines) {
     var out = [];
     (lines || []).forEach(function (l) {
@@ -180,11 +210,24 @@
         if (l.opts) n.opts = l.opts.slice();
         if (l.next !== undefined) n.next = l.next;
         if (l.cb) n.cb = l.cb;
+        if (l.emo) n.emo = l.emo;
+        if (l.pose) n.pose = l.pose;
+        if (l.hop) n.hop = l.hop;
+        if (l.sfx) n.sfx = l.sfx;
         out.push(n); return;
       }
       var name = l[0], text = l[1], kind = l[2] || (name === '旁白' ? 'narr' : (name === '小方' && l[3] === 'thought' ? 'thought' : 'say'));
       if (name === '小方' && l[3] === 'thought') kind = 'thought';
-      out.push({ who: NAME2ID[name] || '', name: name, text: text, kind: kind });
+      var tn = { who: NAME2ID[name] || '', name: name, text: text, kind: kind };
+      if (l[2] === 'thought') tn.kind = 'thought';
+      if (l[3] && typeof l[3] === 'object') { // ['林老师', '……', 'say', { emo:'angry', pose:'wave', hop:1 }]
+        if (l[3].kind) tn.kind = l[3].kind;
+        if (l[3].emo) tn.emo = l[3].emo;
+        if (l[3].pose) tn.pose = l[3].pose;
+        if (l[3].hop) tn.hop = l[3].hop;
+        if (l[3].cb) tn.cb = l[3].cb;
+      }
+      out.push(tn);
     });
     // 用 tag 定位选项跳转与下一句，写剧情时不用数行号
     var tags = {};
@@ -198,10 +241,13 @@
   var B1 = [];
   function ch(def) { B1.push(def); }
   // U：走到某个点按 E 触发一段对话（可带一二三选项）——「坐下 / 摸摸 / 递东西」都用它
-  function U(l, label, text, hintOrLines, maybeLines) {
+  // 第 6 个参数 cast 可给这一步单独指定在场人物站位（覆盖章节 cast），如 [{id:'zhujiale', lx:2.3, lz:2.0, ry:2.1}]
+  function U(l, label, text, hintOrLines, maybeLines, cast) {
     var lines = Array.isArray(hintOrLines) ? hintOrLines : (maybeLines || []);
     var hint = Array.isArray(hintOrLines) ? '' : (hintOrLines || '');
-    return { k: 'use', loc: l, label: label, text: text, hint: hint, lines: lines };
+    var o = { k: 'use', loc: l, label: label, text: text, hint: hint, lines: lines };
+    if (cast) o.cast = cast;
+    return o;
   }
   // 环岛线：剧情里的“坐车”直接接到下一站站台（真实列车随时可以在站台自己坐）
   function jumpTo(stationId, where, msg) {
@@ -244,10 +290,54 @@
       if (P0.snapCamera) P0.snapCamera();
     };
   }
+  // 室内本地坐标 → 世界坐标（运行时按室内 origin 解析；PL 的室内锚点也走这里）
+  function roomWorld(l) {
+    if (!l || !l.room) return l;
+    var I = XF.world && XF.world.interiors, d = I && I.list ? I.list[l.room] : null;
+    if (d && d.origin) return { x: d.origin.x + (l.lx || 0), z: d.origin.z + (l.lz || 0), y: l.y !== undefined ? l.y : 0.12, room: l.room };
+    return { x: l.lx || 0, z: l.lz || 0, y: l.y !== undefined ? l.y : 0.12, room: l.room };
+  }
+  // 临时演员就位：按角色 id 叫出来（没有就现场 spawn），摆到室内锚点/相对偏移处
+  function castAt(id, l, ry, opt) {
+    opt = opt || {};
+    return function () {
+      var N = XF.actors && XF.actors.npc; if (!N || !N.place) return;
+      var A = XF.actors;
+      if (!N.get(id)) {
+        if (!A || !A.createFromProfile || !XF.engine || !XF.engine.scene) return;
+        try {
+          var prof = XF.data.npc.byId(id) || { name: id };
+          var rec = N.spawn(XF.engine.scene, id, 0, 0, { ry: 0, y: 0.06, actor: A.createFromProfile(id), label: prof.name || id });
+          rec.hidden = true; rec.group.visible = false;
+        } catch (e) { return; }
+      }
+      var ll = typeof l === 'string' ? PL[l] : l;
+      var w = roomWorld(ll);
+      N.place(id, w.x, w.z, ry === undefined ? 0 : ry, w.y === undefined ? 0.06 : w.y);
+      N.setVisible(id, true);
+      var r2 = N.get(id);
+      if (r2 && r2.actor) { try { if (r2.actor.setEmotion) r2.actor.setEmotion(opt.emo || 'normal'); if (r2.actor.setPose) r2.actor.setPose(opt.pose || 'idle'); } catch (e) { } }
+    };
+  }
+  // 走进某间室内（把玩家送进教室并落到本地坐标）
+  function enterRoom(room, lx, lz, ry) {
+    return function () {
+      var P0 = XF.player, I = XF.world && XF.world.interiors; if (!P0 || !I || !I.enter) return;
+      var d = I.list && I.list[room], org = (d && d.origin) || { x: 0, z: 0 };
+      if (!I.current || I.current.id !== room) I.enter(room);
+      P0.teleport(org.x + (lx || 0), 0.16, org.z + (lz || 0), ry || 0, true);
+      if (P0.snapCamera) P0.snapCamera();
+    };
+  }
+  // 章内自由探索步骤 R：loc 处是“回到主线”的标记；spots 为可选互动点（loc 锚点 或 相对 loc 的 dx/dz）
+  function R(l, text, hint, cfg) {
+    cfg = cfg || {};
+    return { k: 'roam', loc: l, text: text, hint: hint || '', spots: cfg.spots || [], backLabel: cfg.back || '回到主线', backLines: cfg.backLines || [], r: cfg.r, cast: cfg.cast };
+  }
 
   ch({ t: '方岛，我们来啦！', sub: '中央车站 → 栖霞17号', time: [8, 55], wx: 'sunny', start: 'family', reward: 80,
-    introText: '走出中央车站，先去和接站的爸妈会合',
-    intro: [['旁白', '水晶碗穹顶高得有些吓人，清晨的阳光被滤成均匀柔和的乳白色，照亮每一个角落，却又不刺眼。'], ['旁白', '小方背着洗得发白的旧背包，牵着方琪，跟着方佳走出出站通道。空气里是消毒水、面包和一点点海的味道。'], ['方琪', '哥哥你看！那个大屋顶上写着——方岛中央车站！'], ['小方', '爸、妈在那边。', 'thought']],
+    introText: '走出中央车站，穿过安检大厅去和接站的爸妈会合',
+    intro: [['旁白', '水晶碗穹顶高得有些吓人，清晨的阳光被滤成均匀柔和的乳白色，照亮每一个角落，却又不刺眼。'], ['旁白', '小方背着洗得发白的旧背包，牵着方琪，跟着方佳走出出站通道。空气里是消毒水、面包和一点点海的味道。'], ['方琪', '哥哥你看！那个大大的玻璃碗——上面写着方岛中央车站！'], ['小方', '爸、妈在那边。', 'thought']],
     steps: [
       U('family', '走到出站口，和爸妈抱一下', '接站人群最前面，妈妈正踮着脚朝这边挥手。', [
         ['旁白', '还没走到闸机，小方就一眼看到接站人群最前面的两个身影。爸爸换下了那身旧工装，穿着挺括不少的深蓝色外套；妈妈头发梳得整整齐齐，眼睛已经红了。'],
@@ -266,7 +356,15 @@
         { tag: 'z', name: '方佳', text: '别堵在通道口，后面的人过不去了。走吧，回家。' },
         ['旁白', '一家人挤在一起往出站口走。海风从门外吹进来，带着一点咸咸的、崭新的味道。']
       ]),
-      G('home', '跟家人回栖霞 17 号——海边的新家', '新家在栖霞社区 17 号，一栋浅米色石材配深棕色木料的双层小别墅。'),
+      U('stationLot', '走到站后停车场——车就挑在崖壁上', '出站口往后，穿过玻璃连廊就是露天停车场。护栏外，下面是直落的海。', [
+        ['旁白', '停车场挑在站后的崖壁上，一排排车辆安静停着。护栏外面，海浪一下一下拍在崖脚，风带着咸味。'],
+        ['爸爸', '这边，最东边那排。你妈昨晚还特意来看过车位。'],
+        ['方琪', '哇——车车停在海边！会不会掉下去呀？'],
+        ['妈妈', '不会，傻孩子。来，上车，我们回家。'],
+        ['旁白', '方佳拉开后座车门，把行李塞进去。白色小车轻轻一震，浮起，沿着崖边车道驶出停车场。'],
+        ['旁白', '车窗外，海面和城市一起往后退。导航提示音响起：前往栖霞社区 17 号。']
+      ]),
+      G('home', '跟家人回栖霞 17 号——海边的新家', '坐爸爸的车回家。新家在栖霞社区 17 号，一栋浅米色石材配深棕色木料的双层小别墅。'),
       U('hall', '推开新家的入户门，站在玄关', '门锁是电子感应的，爸爸用识别器贴了一下。', [
         ['旁白', '门“嘀”一声轻响，自动向内打开。一股崭新的、混着木材和淡淡油漆味的空气涌出来——中间还夹着一丝极其熟悉的味道。'],
         ['爸爸', '车库在左手边，以后车就睡这儿。'],
@@ -7403,15 +7501,177 @@ ch({ t: '台风天', sub: '整座方岛都在等风来', time: [14, 0], wx: 'rai
       ],
       end: [['旁白', '家里多了三团小毛球，连空气都变软了。']]
     },
-    { t: '雷霆与静流', sub: '日子如齿轮 · 新设备联网配对', time: [9, 30], wx: 'sunny', start: 'room', reward: 190,
-      introText: '家里添了新智能设备，小方负责把它联网',
-      intro: [['旁白', '快递箱里是一台新的智能喂食器和一只环境监测小站。'], ['小方', '雷霆——就是这些设备的动静。静流——就是日子本身。'], ['方琪', '听不懂，但听起来很厉害。']],
-      steps: [
-        U('roompc', '在电脑前给新设备配网、取名', '书桌电脑前。', [['旁白', '“滴——联网成功。”小方给喂食器取名“雷霆一号”，环境小站叫“静流”。'], ['小方', '雷霆负责准点开饭，静流负责报温湿度。'], ['方方', '（消息）名字起得很有中二气质。']]),
-        G('living', '把设备摆到猫窝旁边试运行', '一楼客厅。'),
-        S([['旁白', '喂食器准点“咔哒”一声落下猫粮，环境小站屏幕上的数字安安静静地跳了一下。'], ['小方', '好，机器转着，日子过着。']], '看了一会儿设备指示灯')
+    { t: '雷霆与静流', sub: '五（3）班教室 · 被搅乱的语文课 · 挺身而出', time: [10, 0], wx: 'sunny', start: 'classSeat', reward: 190,
+      // 示范章：整章在五（3）班教室室内开演，六位角色在场（含两位新登场同学：朱嘉乐、李雨欣）
+      castRoom: 'classroom',
+      cast: [
+        { id: 'fangfang', lx: -3.6, lz: 1.05, ry: 3.14 },
+        { id: 'zhujiale', lx: 1.2, lz: 1.05, ry: 3.14 },
+        { id: 'liyuxin', lx: 3.6, lz: 1.05, ry: 3.14 },
+        { id: 'teacher', lx: 0, lz: -2.8, ry: 0 },
+        { id: 'wangtao', lx: 1.2, lz: 3.2, ry: 3.14 },
+        { id: 'xiaoya', lx: -3.6, lz: 3.2, ry: 3.14 }
       ],
-      end: [['旁白', '平凡的一天，也是被认真维护着的一天。']]
+      introText: '林老师临时去礼堂开会，教室里放起了电影——直到那个“刺耳的声音”又站了起来',
+      intro: [
+        ['旁白', '上午最后一节语文课。林老师去大礼堂开紧急短会，班长点开了《动物王国大冒险》。片头音乐刚响——'],
+        { name: '方方', text: '看片！看片！一天天的，总算能喘口气了！', emo: 'happy', pose: 'wave' },
+        ['小方', '……只要后排那位别再站起来就行。', 'thought'],
+        { name: '旁白', text: '电影刚放到草原大迁徙。你决定——', opts: [
+          { t: '认真看电影，别惹事', go: 'i1' },
+          { t: '和方方小声吐槽', go: 'i2' },
+          { t: '回头瞄一眼朱嘉乐', go: 'i3' }
+        ] },
+        { tag: 'i1', name: '小方', text: '（把下巴搁在课桌上）安静看完这二十分钟，就是胜利。', kind: 'thought', next: 'iz' },
+        { tag: 'i2', name: '方方', text: '（压低声音）你看那只角马，跑得比朱嘉乐交作业还快！', emo: 'happy', next: 'iz' },
+        { tag: 'i3', name: '旁白', text: '他正坐立不安地扭来扭去，屁股底下像垫了一颗随时会炸的电容器。', next: 'iz' },
+        { tag: 'iz', name: '旁白', text: '就在这时——“啪！”一声拍桌，把电影里的象群都震得停了一拍。' }
+      ],
+      steps: [
+        U('classSeat', '在座位上看电影，听朱嘉乐拍桌大喊', '五（3）班教室 · 小方的座位。走近按 E。', [
+          { name: '朱嘉乐', text: '看看看！看个屁啊看！平均分年级第几？倒数！还有心思看电影？！', emo: 'angry', pose: 'cheer', hop: 1 },
+          ['小方', '（后槽牙咬得咯吱响）', 'thought'],
+          { name: '方方', text: '又来了……一天天的，这货又开始了！', emo: 'angry' },
+          ['旁白', '没人理他。电影继续放着，同学们只是皱了皱眉。'],
+          { name: '旁白', text: '朱嘉乐还在拍桌子。你打算——', opts: [
+            { t: '忍一忍，别理他', go: 'a' },
+            { t: '起身制止他', go: 'b' },
+            { t: '小声骂一句“有毛病”', go: 'c' }
+          ] },
+          { tag: 'a', name: '小方', text: '（深呼吸）不生气，不生气。当他是背景噪音。', kind: 'thought', emo: 'angry', next: 'z' },
+          { tag: 'b', name: '小方', text: '朱嘉乐，你不想看可以出去，别影响大家。', emo: 'angry', pose: 'wave', next: 'b2' },
+          { tag: 'b2', name: '朱嘉乐', text: '（斜你一眼）哟，好学生说话了？你算老几啊！', emo: 'angry', hop: 1, next: 'z' },
+          { tag: 'c', name: '方方', text: '（悄悄竖了个大拇指）骂得好，但小声点，别被他听见。', next: 'z' },
+          { tag: 'z', name: '旁白', text: '朱嘉乐见没人接茬，反而更来劲了——他清了清嗓子，把英语书举过了头顶。' }
+        ]),
+        U('classFang', '凑到方方课桌边，听朱嘉乐扯着嗓子“朗读英语”', '五（3）班教室 · 方方的座位。', [
+          { name: '朱嘉乐', text: 'A—ban—don！A！B！A！N！D！O！N！B—a—na—na！香蕉！香蕉！', emo: 'happy', pose: 'cheer', hop: 1 },
+          ['旁白', '声音洪亮刺耳，把电影的音效撞得七零八落，教室里的空气紧绷成一根弦。'],
+          { name: '方方', text: '（把笔一摔）香蕉都能拼错，他在这装什么热爱学习？！', emo: 'angry' },
+          ['小方', '（小声）方方，冷静……', 'thought'],
+          { name: '旁白', text: '方方攥着拳头就要站起来。你——', opts: [
+            { t: '按住方方的肩膀', go: 'a' },
+            { t: '跟着起哄：“香蕉同学，请坐下”', go: 'b' },
+            { t: '捂住耳朵，默念“静流”', go: 'c' }
+          ] },
+          { tag: 'a', name: '方方', text: '（被按回椅子上，气鼓鼓地）我就说一句！就一句！', emo: 'angry', next: 'z' },
+          { tag: 'b', name: '朱嘉乐', text: '谁？谁说的？！有本事站出来说！', emo: 'angry', hop: 1, next: 'z' },
+          { tag: 'c', name: '小方', text: '雷霆是雷霆，我是静流……我是静流……', kind: 'thought', next: 'z' },
+          { tag: 'z', name: '旁白', text: '就在这时，前排“唰”地站起来一个人——是学习委员李雨欣。' }
+        ]),
+        U('classLi', '走到李雨欣桌前，看她站起来回击朱嘉乐', '五（3）班教室 · 李雨欣的座位。', [
+          { name: '李雨欣', text: '朱！嘉！乐！你学的这是个什么蛋？！要学滚出去学！', emo: 'angry', pose: 'cheer', hop: 1 },
+          { name: '朱嘉乐', text: '你管得着吗你！装什么装！', emo: 'angry', hop: 1 },
+          ['旁白', '朱嘉乐被当众揭短，涨红着脸冲过去，双手一掀——“哗啦！”课桌翻倒在地，桌角重重刮过李雨欣的脸颊。'],
+          { name: '方方', text: '这个混蛋！人家李雨欣多好的一个女孩子！', emo: 'angry' },
+          { name: '旁白', text: '李雨欣捂着见红的脸颊，眼圈一下子红了。你——', opts: [
+            { t: '冲上去，挡在李雨欣身前', go: 'a' },
+            { t: '一把拽住朱嘉乐的胳膊', go: 'b' },
+            { t: '转身冲出教室去找林老师', go: 'c' }
+          ] },
+          { tag: 'a', name: '小方', text: '朱嘉乐，你闹够了没有！这是教室，不是你撒野的地方！', emo: 'angry', pose: 'wave', next: 'a2' },
+          { tag: 'a2', name: '朱嘉乐', text: '（梗着脖子）少管闲事！她先骂我的！', emo: 'angry', next: 'z' },
+          { tag: 'b', name: '旁白', text: '你死死拽住他的胳膊。他挣了两下没挣开，脸涨成了猪肝色。', next: 'z' },
+          { tag: 'c', name: '旁白', text: '你刚冲到门口，身后突然传来“啪”的一声脆响——', next: 'z2' },
+          { tag: 'z', name: '旁白', text: '李雨欣抹了把泪，扬起手，“啪”地一记耳光结结实实扇在朱嘉乐脸上。', next: 'z2' },
+          { tag: 'z2', name: '朱嘉乐', text: '你敢打我？！你等着！我这就去告诉林老师！', emo: 'surprised', hop: 1, next: 'z3' },
+          { tag: 'z3', name: '旁白', text: '他捂着哭腔冲出了教室。有人递来纸巾，班长跑过去扶李雨欣。可——林老师还没回来。', cb: hideNpc('zhujiale') }
+        ], [{ id: 'zhujiale', lx: 2.35, lz: 2.05, ry: 2.15 }, { id: 'liyuxin', lx: 3.55, lz: 1.55, ry: -1.3 }]),
+        G('schoolyard', '跑出教学楼，去学院前广场迎开完会的林老师', '林老师在大礼堂开会，回教学楼必经前广场。'),
+        U('schoolyard', '把教室里发生的事一五一十告诉林老师', '方岛学院前广场。', [
+          { name: '林老师', text: '什么？朱嘉乐把课桌都掀了？！', emo: 'surprised' },
+          ['小方', '李雨欣的脸被桌角划破了，朱嘉乐还在教室里闹。'],
+          { name: '林老师', text: '不像话！走，跟我回教室！', emo: 'angry', pose: 'wave' },
+          ['旁白', '林老师把文件夹往腋下一夹，高跟鞋敲得地面“哒哒”响。你赶紧跟上去。'],
+          { name: '旁白', text: '（跟着林老师推门回到五（3）班教室）', cb: enterRoom('classroom', 0, 3.0, Math.PI) }
+        ], [{ id: 'teacher', room: '', lx: -2.2, lz: 2.0, ry: 0.5 }]),
+        { k: 'say', text: '林老师铁青着脸回到教室，朱嘉乐被罚站到后墙角落',
+          cast: [{ id: 'teacher', lx: 0, lz: -2.8, ry: 0 }, { id: 'zhujiale', lx: -4.8, lz: 3.9, ry: 1.2 }],
+          lines: [
+            { name: '林老师', text: '朱、嘉、乐！你给我闭嘴！立刻滚到后墙那边站着去！学！我看着你学！', emo: 'angry', pose: 'wave', hop: 1 },
+            ['旁白', '朱嘉乐贴着墙站着，捡起一本数学书“认真阅读”——书却是倒着拿的，眼珠子还偷偷往幕布上瞟。'],
+            { name: '方方', text: '（憋笑）倒着看数学书，他这是要练反重力？', emo: 'happy' },
+            ['旁白', '林老师被教务处叫出去拿冰块和登记表。前脚刚走，后排就传来凳子挪动的声响——']
+          ] },
+        U('classDoor', '走到门边开关旁，朱嘉乐“啪啪啪”把全教室的灯都打开', '五（3）班教室 · 后门口。', [
+          ['旁白', '“啪、啪、啪——”头顶的日光灯一盏接一盏全亮了，幕布反出一片刺眼的白。'],
+          { name: '朱嘉乐', text: '你们看不到电影，我就看不到书了吗？！我这都是为了营造良好的学习光线环境！', emo: 'happy', pose: 'cheer', hop: 1 },
+          { name: '小方', text: '朱嘉乐！你干什么？！灯开这么亮，幕布反光，什么都看不清了！', emo: 'angry', pose: 'wave' },
+          { name: '方方', text: '（低声）这家伙就是泄气的煤气罐，离近了都怕中毒。', emo: 'angry' },
+          { name: '旁白', text: '全班的目光一下子全落在你身上。你——', opts: [
+            { t: '伸手把灯关回去', go: 'a' },
+            { t: '叉着腰跟他讲道理', go: 'b' },
+            { t: '看向方方，等她开口', go: 'c' }
+          ] },
+          { tag: 'a', name: '旁白', text: '你抬手“啪”地按灭了两排灯。教室重新暗下来，只剩幕布上那一小片晃动的光。', next: 'z' },
+          { tag: 'b', name: '小方', text: '你不想看可以趴着睡，没人有义务陪你耗着。', emo: 'angry', next: 'b2' },
+          { tag: 'b2', name: '朱嘉乐', text: '你……你管我！我这是热爱学习！', emo: 'angry', next: 'z' },
+          { tag: 'c', name: '方方', text: '看什么看！我又没说他不敢……（深吸一口气）朱嘉乐，你安静五分钟会掉块肉吗？', emo: 'angry', next: 'z' },
+          { tag: 'z', name: '旁白', text: '就在这时，门口传来一声轻轻的咳嗽。林老师抱着一袋冰块站在那儿，谁也不知道她听了多久。' }
+        ], [{ id: 'zhujiale', lx: -0.5, lz: 4.15, ry: 2.9 }, { id: 'teacher', hide: true }]),
+        R('classSeat', '课间十分钟 · 在五（3）班教室里自由活动', '林老师回办公室取语文书去了。四处走走，和同学说说话、看看教室；准备好了就回座位等林老师回来上课。', {
+          r: 2.4, back: '回到座位，等林老师回来上课',
+          backLines: [
+            ['旁白', '你回到自己的座位上坐好。窗外的风把窗帘吹起一角，教室里安静下来。'],
+            { name: '林老师', text: '都坐好了？上课。', emo: 'normal' }
+          ],
+          cast: [{ id: 'teacher', hide: true }, { id: 'zhujiale', lx: -4.8, lz: 3.9, ry: 1.2 }, { id: 'liyuxin', lx: 3.55, lz: 1.55, ry: 3.14 }, { id: 'fangfang', lx: -3.6, lz: 1.05, ry: 3.14 }],
+          spots: [
+            { loc: 'classFang', label: '和方方说说话', lines: [
+              { name: '方方', text: '刚才真解气！李雨欣那一巴掌，打得我都想鼓掌。', emo: 'happy' },
+              ['小方', '你还说。刚才要不是李雨欣先站起来，你差点就冲上去了。'],
+              { name: '方方', text: '……那你可别告诉林老师。', emo: 'surprised' }
+            ] },
+            { loc: 'classLiDesk', label: '去看看李雨欣的伤', lines: [
+              ['李雨欣', '没事，就一点划痕。冰块敷着，已经不疼了。'],
+              ['小方', '刚才……你别往心里去。朱嘉乐就是嘴欠。'],
+              ['李雨欣', '我知道。可我就是忍不了他那样糟蹋课堂。'],
+              ['旁白', '她低头把翻倒的课本一本一本码齐，背又挺直了。']
+            ] },
+            { loc: 'classBoard', label: '看看黑板上的板书', lines: [
+              ['旁白', '黑板上还留着林老师的粉笔字：“静水流深”。旁边不知被谁偷偷画了一只举着香蕉的小人。'],
+              ['方方', '（凑过来）那可不是我画的！……好吧，是我画的。']
+            ] },
+            { loc: 'classWindow', label: '去窗边透口气', lines: [
+              ['旁白', '你把窗推开一条缝，风灌进来，把刚才那股火气一点点吹散。操场上传来别班上体育课的哨声。'],
+              ['小方', '雷霆是雷霆，静流是静流……', 'thought']
+            ] },
+            { loc: 'classStar', label: '看看班级之星墙', lines: [
+              ['旁白', '“班级之星”那栏贴着李雨欣的照片，下面有一行小字：“认真，是最安静的力量。”'],
+              ['小方', '……还真是。', 'thought']
+            ] },
+            { loc: 'classCorner', label: '瞄一眼罚站的朱嘉乐', lines: [
+              { name: '朱嘉乐', text: '（瞪你一眼）看什么看，我已经在反省了！', emo: 'angry' },
+              ['小方', '（指了指他手里的书）你书还倒着呢。'],
+              { name: '朱嘉乐', text: '……我这是倒背如流！', emo: 'surprised' }
+            ] }
+          ]
+        }),
+        U('classBoard', '林老师拿冰块回来，在黑板上写下“课外诵读”', '五（3）班教室 · 讲台前。', [
+          { name: '林老师', text: '上课。把语文书翻到第 52 页，今天进行课外诵读拓展——大家有没有读过关于小动物的课外书？', emo: 'normal', pose: 'wave' },
+          ['旁白', '她转身在黑板上写下四个字：课外诵读。底下立刻响起几声议论。'],
+          { name: '朱嘉乐', text: '老师！老师！我知道！我看过《红楼演义》！四大名著！可厚了！', emo: 'happy', pose: 'cheer', hop: 1 },
+          ['旁白', '教室里响起一片压抑的、肩膀直抖的闷笑。林老师的嘴角几不可察地抽搐了一下。'],
+          { name: '旁白', text: '方方用胳膊肘捅了捅你，憋笑憋得脸都红了。你——', opts: [
+            { t: '把脸埋进语文书里憋笑', go: 'a' },
+            { t: '小声纠正：“那是《红楼梦》”', go: 'b' },
+            { t: '看方方一眼，交换一个“你懂的”眼神', go: 'c' }
+          ] },
+          { tag: 'a', name: '旁白', text: '你把整张脸埋进书页，肩膀却不听话地一抖一抖。', next: 'z' },
+          { tag: 'b', name: '小方', text: '（小声）那是《红楼梦》……', kind: 'thought', next: 'z' },
+          { tag: 'c', name: '方方', text: '（用口型比划）红——楼——演——义——', next: 'z' },
+          { tag: 'z', name: '林老师', text: '（敲了敲黑板）安静。第 52 页，翻开。', emo: 'normal' }
+        ], [{ id: 'teacher', lx: 0.25, lz: -2.9, ry: 0.3 }, { id: 'zhujiale', lx: -4.8, lz: 3.9, ry: 1.2 }]),
+        { k: 'say', text: '把语文书翻到第 52 页',
+          cast: [{ id: 'teacher', lx: 0.25, lz: -2.9, ry: 0.3 }, { id: 'zhujiale', lx: -4.8, lz: 3.9, ry: 1.2 }],
+          lines: [
+            ['小方', '雷霆是那些刺耳的噪音，静流……是我们没让它把日子搅乱。', 'thought'],
+            { name: '方方', text: '下次他再发癫，我可不一定忍得住。', emo: 'happy' },
+            { name: '李雨欣', text: '（小声对你说）谢谢。刚才……你站出来了。', emo: 'happy' },
+            ['旁白', '李雨欣脸上的红痕还清晰着，但她的背挺得很直。阳光移过黑板，“静水流深”四个字亮了一瞬。']
+          ] }
+      ],
+      end: [['旁白', '雷霆再响，也盖不过静流——那节课之后，大家都记住了李雨欣挺直背影的样子。']]
     },
     { t: '喵生大事', sub: '智能窗帘滑开 · 猫崽睁开眼', time: [10, 0], wx: 'sunny', start: 'living', reward: 200,
       introText: '智能窗帘缓缓滑开，猫崽出生这件“喵生大事”有了新进展',
@@ -7475,13 +7735,70 @@ ch({ t: '台风天', sub: '整座方岛都在等风来', time: [14, 0], wx: 'rai
     }
   ];
 
+  // ============ 薄弱章节补齐注入（数据在 src/data/story_upgrades.js → XF.data.storyUp）============
+  var UP = (XF.data && XF.data.storyUp) || {};
+  // 在对话末尾追加一段“玩家选择”：prompt → opts（go 到 ch0/ch1/…）→ 各自反应 → chz 合流
+  function applyChoice(lines, c) {
+    var out = (lines || []).slice();
+    var prompt = typeof c.prompt === 'string' ? { name: c.who || '旁白', text: c.prompt } : c.prompt;
+    prompt.opts = (c.opts || []).map(function (o, i) { return { t: o.t, go: 'ch' + i }; });
+    out.push(prompt);
+    (c.opts || []).forEach(function (o, i) {
+      var ln = { tag: 'ch' + i, name: o.name || '旁白', text: o.text || '……', next: 'chz' };
+      if (o.kind) ln.kind = o.kind;
+      if (o.emo) ln.emo = o.emo; if (o.pose) ln.pose = o.pose; if (o.hop) ln.hop = o.hop;
+      out.push(ln);
+    });
+    var z = c.after || ['旁白', '……'];
+    out.push({ tag: 'chz', name: z[0] || '旁白', text: z[1] || '……', kind: z[2] });
+    return out;
+  }
+  // 地点任务：去 place（G）→ 按 E 完成任务（U，可带选择）→ 可选返回（G）
+  function upErrand(e) {
+    var out = [];
+    out.push(G(e.place, e.goText, e.goHint || ''));
+    var lines = (e.lines || [['旁白', '……']]).slice();
+    if (e.choice) lines = applyChoice(lines, e.choice);
+    var placeName = (loc(e.place) || {}).name || '';
+    out.push(U(e.place, e.label || '查看', e.text || e.goText, e.hint || ('走到「' + placeName + '」，按 E'), lines));
+    if (e.back) out.push(G(e.back, e.backText || '回到原来的地方', e.backHint || ''));
+    return out;
+  }
+  function applyUpgrade(def, up) {
+    var intro = (def.intro || []).slice(), steps = [];
+    if (up.choice && up.choice.step === -1) intro = applyChoice(intro, up.choice);
+    (def.steps || []).forEach(function (st, i) {
+      var s2 = st;
+      if (up.choice && up.choice.step === i) {
+        s2 = Object.assign({}, st);
+        if (st.k === 'say' || st.k === 'use' || st.k === 'talk') s2.lines = applyChoice(st.lines || [], up.choice);
+      }
+      steps.push(s2);
+      if (up.errand && up.errand.after === i) steps = steps.concat(upErrand(up.errand));
+      if (up.roam && up.roam.after === i) {
+        var rm = up.roam;
+        steps.push(R(rm.loc, rm.text, rm.hint, { spots: rm.spots, back: rm.back, backLines: rm.backLines, r: rm.r, cast: rm.cast }));
+      }
+    });
+    return { intro: intro, steps: steps };
+  }
+
   // ============ 构建章节 ============
   var chapters = [], dialogues = {};
-  function roundSpot(l) { return { x: l.x, z: l.z, r: l.r || 6, y: l.y, yMin: l.yMin, name: l.name || '' }; }
+  function roundSpot(l) {
+    if (!l) return null;
+    var o = { x: l.x, z: l.z, r: l.r || 6, y: l.y, yMin: l.yMin, name: l.name || '' };
+    if (l.room) { o.room = l.room; o.lx = l.lx || 0; o.lz = l.lz || 0; o.ry = l.ry; }
+    return o;
+  }
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
   function buildBook(defs, bookNo) {
-    defs.forEach(function (def, i) {
+    defs.forEach(function (def0, i) {
       var n = (bookNo === 1 ? 0 : B1.length) + i + 1, cid = 'ch' + n, key = 'b' + bookNo + '_' + (i + 1);
+      var def = def0, introLines = def.intro || [['旁白', def.sub || def.t]], stepDefs = def.steps || [];
+      // 薄弱章节补齐：对话选项 / 自由探索 / 地点任务（见文件末尾 UP 表）
+      var up = (typeof UP !== 'undefined') ? UP[n] : null;
+      if (up) { var u = applyUpgrade(def, up); introLines = u.intro; stepDefs = u.steps; }
       var chObj = {
         id: cid, num: '第' + n + '章', kicker: 'BOOK ' + bookNo + ' · CH ' + pad2(n), book: bookNo,
         title: def.t, sub: def.sub || '', time: def.time || [9, 0], wx: def.wx || 'sunny',
@@ -7490,9 +7807,11 @@ ch({ t: '台风天', sub: '整座方岛都在等风来', time: [14, 0], wx: 'rai
         reward: def.reward || 80, onEnd: def.onEnd || '', objectives: [],
         introText: def.introText || ('进入 ' + def.sub), summary: def.sub || def.t
       };
-      var ik = key + '_intro'; dialogues[ik] = mkLines(def.intro || [['旁白', def.sub || def.t]]);
-      chObj.objectives.push({ type: 'dialog', key: ik, text: chObj.introText });
-      (def.steps || []).forEach(function (st, si) {
+      if (def.cast) chObj.cast = def.cast;
+      if (def.castRoom) chObj.castRoom = def.castRoom;
+      var ik = key + '_intro'; dialogues[ik] = mkLines(introLines);
+      chObj.objectives.push({ type: 'dialog', key: ik, text: chObj.introText, cast: def.introCast });
+      stepDefs.forEach(function (st, si) {
         var l = st.loc ? loc(st.loc) : null;
         if (st.k === 'go') {
           chObj.objectives.push({ type: 'goto', x: l.x, z: l.z, r: l.r || 6, yMin: l.yMin, locName: l.name || '', text: st.text, hint: st.hint || ('前往：' + (l.name || '目标地点')) });
@@ -7519,18 +7838,55 @@ ch({ t: '台风天', sub: '整座方岛都在等风来', time: [14, 0], wx: 'rai
             type: 'use', x: l.x, z: l.z, r: Math.max(2.2, l.r || 3.2), yMin: l.yMin, locName: l.name || '',
             text: st.text, hint: st.hint || ('走近「' + (l.name || '目标') + '」，按 E'), label: st.label || '查看', dlg: uk
           });
+        } else if (st.k === 'roam') {
+          // 章内自由探索：可选互动点 + “回到主线”标记
+          var rl = loc(st.loc) || {};
+          var spots = (st.spots || []).map(function (sp, pi) {
+            var sl = sp.loc ? loc(sp.loc) : null;
+            var so = { label: sp.label || '看看', r: sp.r || 2.6, note: sp.note || '' };
+            var sk2 = key + '_roam' + si + '_s' + pi;
+            dialogues[sk2] = mkLines(sp.lines && sp.lines.length ? sp.lines : [['旁白', '……']]); so.dlg = sk2;
+            if (sl) { if (sl.room) { so.room = sl.room; so.lx = sl.lx || 0; so.lz = sl.lz || 0; } else { so.x = sl.x; so.z = sl.z; } }
+            else if (rl.room) { so.room = rl.room; so.lx = (rl.lx || 0) + (sp.dx || 0); so.lz = (rl.lz || 0) + (sp.dz || 0); }
+            else { so.x = (rl.x || 0) + (sp.dx || 0); so.z = (rl.z || 0) + (sp.dz || 0); }
+            return so;
+          });
+          var rk = key + '_roam' + si + '_back';
+          dialogues[rk] = mkLines(st.backLines && st.backLines.length ? st.backLines : [['旁白', '……']]);
+          var ro = {
+            type: 'roam', x: rl.x, z: rl.z, r: st.r || Math.max(4, rl.r || 5), yMin: rl.yMin, locName: rl.name || '',
+            text: st.text, hint: st.hint || '自由探索：四处走走看看，准备好了就按 E 回到主线', spots: spots, backLabel: st.backLabel || '回到主线', dlg: rk
+          };
+          if (rl.room) { ro.room = rl.room; ro.lx = rl.lx || 0; ro.lz = rl.lz || 0; }
+          chObj.objectives.push(ro);
         }
-        // 站台/站厅类锚点在运行时按环岛线真实几何解析
         var lastO = chObj.objectives[chObj.objectives.length - 1];
+        // 室内锚点：记下 room/lx/lz，世界坐标运行时按室内 origin 解析
+        if (l && lastO && l.room && st.k !== 'say' && st.k !== 'mini') { lastO.room = l.room; lastO.lx = l.lx || 0; lastO.lz = l.lz || 0; }
+        // 站台/站厅类锚点在运行时按环岛线真实几何解析
         if (l && lastO && st.k !== 'say' && st.k !== 'mini') {
           if (l.plat) lastO.plat = l.plat;
           if (l.lobby) lastO.lobby = l.lobby;
           if (l.gate) lastO.gate = l.gate;
           if (l.stair) lastO.stair = l.stair;
         }
+        if (st.cast && lastO) lastO.cast = st.cast;
       });
       var ok = key + '_end'; dialogues[ok] = mkLines(def.end || [['旁白', '……']]);
       chObj.objectives.push({ type: 'dialog', key: ok, text: '章节尾声' });
+      // 自动收集本章的说话人作为“在场 cast”（没有显式 def.cast 时使用）
+      var seen = {}, autoCast = [];
+      function scan(kd) {
+        (dialogues[kd] || []).forEach(function (ln) {
+          var w = ln.who; if (w && w !== 'xiaofang' && !seen[w]) { seen[w] = 1; autoCast.push(w); }
+        });
+      }
+      chObj.objectives.forEach(function (o) {
+        if (o.type === 'dialog') scan(o.key);
+        else if (o.dlg) scan(o.dlg);
+        if (o.spots) o.spots.forEach(function (sp) { scan(sp.dlg); });
+      });
+      chObj.autoCast = autoCast.slice(0, 5);
       chObj.objCount = chObj.objectives.length;
       chapters.push(chObj);
     });

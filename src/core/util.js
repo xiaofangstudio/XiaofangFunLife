@@ -93,10 +93,13 @@
       for (i = 0; i < geoms.length; i++) if (geoms[i].attributes && geoms[i].attributes.color) { hasColor = true; break; }
       for (i = 0; i < geoms.length; i++) {
         g = geoms[i];
-        if (!g.index) { g = g.toNonIndexed(); }
-        p = g.attributes.position.array; n = g.attributes.normal.array;
+        // 注意：这里原来写着 if (!g.index) g = g.toNonIndexed();
+        // 非索引几何调用 toNonIndexed 会触发 three 的警告（每次合并几千条 console.warn，构建直接慢一大截），
+        // 而下面的代码本来就同时支持索引/非索引，所以直接删掉这一步。
+        p = g.attributes.position.array;
+        n = g.attributes.normal ? g.attributes.normal.array : null;
         u = g.attributes.uv ? g.attributes.uv.array : null;
-        for (var k = 0; k < p.length; k++) { pos.push(p[k]); nor.push(n[k]); }
+        for (var k = 0; k < p.length; k++) { pos.push(p[k]); nor.push(n ? n[k] : (k % 3 === 2 ? 1 : 0)); }
         if (u) for (k = 0; k < u.length; k++) uv.push(u[k]);
         else for (k = 0; k < p.length / 3; k++) { uv.push(0, 0); }
         if (hasColor) {

@@ -60,6 +60,20 @@
     r.y = r.baseY = (y !== undefined ? y : groundAt(x, z)); r.ry = ry || 0; r.moving = false;
     r.group.position.set(x, r.y, z); r.group.rotation.y = r.ry;
   };
+  // R35：带路动画——不瞬移，让 NPC 从当前位置真实走到目标点（复用 update 里的行走/步态）
+  // 太远（>80m）或不可见时直接 place：那种距离角色只是个小点，玩家看不见「瞬移」；
+  // 但视野里近处的伙伴一定是走过去的，不会一闪就换位置。
+  N.walkTo = function (id, x, z, ry, y, speed) {
+    var r = N.list[id]; if (!r) return false;
+    var P2 = XF.player;
+    var far = !P2 || !r.group.visible || Math.hypot(P2.x - r.x, P2.z - r.z) > 80 || Math.hypot(P2.x - x, P2.z - z) > 320;
+    if (far || y !== undefined) { N.place(id, x, z, ry, y); return false; }
+    r.tx = x; r.tz = z; r.moving = true; r.manual = false;
+    r.faceT = 0; r.wanderT = 8;
+    r._walkSpeed = speed || 2.1;
+    r._walkRy = ry;
+    return true;
+  };
   N.setVisible = function (id, vis) {
     var r = N.list[id]; if (!r) return;
     r.hidden = !vis; r.group.visible = vis;
@@ -89,28 +103,30 @@
       // 小走动
       if (r.manual) {
         // R10：外部驱动器（方琪自主上下楼/坐床）已写好 x/z/y/ry/moving/speed，这里只负责同步组变换与动画
+      } else if (r.moving) {
+        // R35：剧情带路与闲逛共用推进。以前移动逻辑埋在 wanderR 分支里，
+        // 剧情 NPC（wanderR=0）即使 walkTo 设了 moving 也永远不走，看着像瞬移。
+        var dx = r.tx - r.x, dz = r.tz - r.z, d = Math.sqrt(dx * dx + dz * dz);
+        if (d < 0.15) { r.moving = false; r.speed = 0; if (r._walkRy !== undefined) { r.ry = r._walkRy; r._walkRy = undefined; } }
+        else {
+          var v = Math.min(r._walkSpeed || 1.5, d * 1.2);
+          var mx = r.x + dx / d * v * dt, mz = r.z + dz / d * v * dt;
+          // 不走进楼里/树里；剧情带路被挡时停在原地，不再穿墙过去
+          if (r.followY && XF.player && XF.player.solidAt && XF.player.solidAt(mx, r.y + 0.8, mz)) {
+            if (r._walkRy !== undefined) { r.moving = false; r.speed = 0; r.ry = r._walkRy; r._walkRy = undefined; }
+            else { r.tx = r.homeX; r.tz = r.homeZ; r.wanderT = 2 + Math.random() * 3; }
+          } else { r.x = mx; r.z = mz; }
+          var want = Math.atan2(dx, dz);
+          r.ry = lerpAngle(r.ry, want, 1 - Math.exp(-8 * dt));
+          r.speed = v;
+        }
+        if (r.faceT > 0) r.faceT -= dt;
       } else if (r.wanderR > 0 && r.faceT <= 0) {
         r.wanderT -= dt;
-        if (r.wanderT <= 0 && !r.moving) {
+        if (r.wanderT <= 0) {
           var a = Math.random() * Math.PI * 2, rad = Math.random() * r.wanderR;
           r.tx = r.homeX + Math.cos(a) * rad; r.tz = r.homeZ + Math.sin(a) * rad;
           r.moving = true; r.wanderT = 4 + Math.random() * 6;
-          // 若玩家在附近，优先不背对
-        }
-        if (r.moving) {
-          var dx = r.tx - r.x, dz = r.tz - r.z, d = Math.sqrt(dx * dx + dz * dz);
-          if (d < 0.15) { r.moving = false; r.speed = 0; }
-          else {
-            var v = Math.min(1.5, d * 1.2);
-            var mx = r.x + dx / d * v * dt, mz = r.z + dz / d * v * dt;
-            // 不走进楼里/树里（若前方是实心碰撞体就换个目标点）
-            if (r.followY && XF.player && XF.player.solidAt && XF.player.solidAt(mx, r.y + 0.8, mz)) {
-              r.tx = r.homeX; r.tz = r.homeZ; r.wanderT = 2 + Math.random() * 3;
-            } else { r.x = mx; r.z = mz; }
-            var want = Math.atan2(dx, dz);
-            r.ry = lerpAngle(r.ry, want, 1 - Math.exp(-8 * dt));
-            r.speed = v;
-          }
         }
       } else { r.speed = 0; if (r.faceT > 0) r.faceT -= dt; }
       // 贴地：每帧按脚下真实地面（人行道 0.14 / 公园 0.16 / 路面 0）更新高度，绝不悬空或陷地

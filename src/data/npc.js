@@ -47,10 +47,12 @@
       bio: '小方爸爸。工程师，参与过方岛之眼和能源站的设计，沉默但靠谱。'
     },
     fangfang: {
-      id: 'fangfang', name: '方方', full: '周方方', color: BLUE.deeper, hair: 'none', hairColor: 0x0f4467,
-      accessories: [], outfit: 0xffe2b8, outfitStyle: 'tee', height: 1.0, eye: 'capsule',
+      // R35：小说里的方方是「深色小方」——深蓝身体、无头发、不穿衣服。
+      // 这是 R20「方族全员浅蓝」的唯一例外，用 darkBody 显式标记，身体色不会被自动提亮。
+      id: 'fangfang', name: '方方', full: '周方方', color: 0x1a5f8c, darkBody: true, hair: 'none', hairColor: 0x0f4467,
+      accessories: [], outfit: null, outfitStyle: null, height: 1.0, eye: 'capsule',
       idle: ['arms', 'legshake', 'lookup'], voice: '精力过剩，点子王',
-      bio: '死党邻居，硬件天才 + 吃货 + 点子王。看到电子垃圾眼睛会发光。'
+      bio: '死党邻居，硬件天才 + 吃货 + 点子王。看到电子垃圾眼睛会发光。深色小方，没头发也不穿衣服。'
     },
     fangfang_dad: {
       id: 'fangfang_dad', name: '陈叔叔', full: '陈立铭', color: BLUE.deeper, hair: 'short', hairColor: 0x0f4467,

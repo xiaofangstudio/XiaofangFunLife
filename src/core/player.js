@@ -20,6 +20,27 @@
   };
   XF.player = P;
 
+  // ---------- R31：可行走薄垫层 ----------
+  // 草坪 / 铺装 / 木栈道 / 门廊石台这些“视觉薄板”常常只画了网格、没进碰撞体，
+  // 结果角色站在上面时脚底还按地形高度算，整个人半截陷进路面（栖霞社区方方陷地即由此而来）。
+  // 统一把这些薄板顶面登记成 pad，supportHeight / groundHeight 都认，角色就踩在看得见的地面上。
+  XF.world = XF.world || {};
+  if (!XF.world.pads) XF.world.pads = [];
+  XF.world.addPad = function (x0, x1, z0, z1, y, tag) {
+    if (!(x1 > x0) || !(z1 > z0) || !(y >= 0.02 && y <= 0.5)) return;
+    XF.world.pads.push({ x0: x0, x1: x1, z0: z0, z1: z1, y: y, tag: tag || '' });
+  };
+  XF.world.padAt = function (x, z, py, maxY) {
+    var pads = XF.world.pads, best = -Infinity;
+    var lim = (py === undefined || py === null) ? (maxY || 1e9) : py + (maxY || 0.45);
+    for (var i = 0; i < pads.length; i++) {
+      var p = pads[i];
+      if (p.y > lim || p.y <= best) continue;
+      if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) best = p.y;
+    }
+    return best === -Infinity ? null : best;
+  };
+
   // ---------- 碰撞网格 ----------
   P.buildGrid = function () {
     var cols = XF.world.colliders || [];
@@ -127,6 +148,7 @@
   };
 
   P.teleport = function (x, y, z, ry, snap) {
+    P.riding = null;   // R31：任何传送都会离开真实交通工具车厢
     P.x = x; P.y = y === undefined ? 0.3 : y; P.z = z; P.vx = P.vy = P.vz = 0; P.onGround = false;
     if (ry !== undefined && ry !== null) {
       P.yaw = ry;
@@ -201,6 +223,11 @@
   P.supportHeight = function (px, pz, py) {
     var stepH = 0.45;
     var best = P.baseGround(px, pz);
+    // R31：视觉薄板（草坪/铺装/门廊/栈道）顶面——踩在看得见的地面上，别陷进路面
+    if (XF.world.padAt) {
+      var pad = XF.world.padAt(px, pz, py, stepH + 0.06);
+      if (pad !== null && pad > best) best = pad;
+    }
     // 电梯轿厢：站在轿厢范围内时，脚下的支撑面就是轿厢地板（轿厢升到二层也踩得住）
     var tr = XF.world && XF.world.transit;
     if (tr && tr.skyElevator && tr.SKY && py > 150) {
@@ -231,6 +258,8 @@
   P.update = function (dt) {
     if (dt > 0.1) dt = 0.1;
     var I = XF.input;
+    // R31：正在乘坐真实交通工具（缆车等）——人在车厢里自己走动/坐着，交给交通系统接管位移
+    if (P.riding && XF.transport && XF.transport.rideUpdate) { XF.transport.rideUpdate(dt); return; }
     if (P.inputLocked || P.hidden) {
       // 对话/过场/坐车：仅更新动画与相机（相机由外部控制时可跳过）
       P.vx = P.vz = 0;
@@ -354,7 +383,7 @@
     var dx = Math.sin(P.yaw) * cp, dy = sp, dz = Math.cos(P.yaw) * cp;
     // —— 第一人称（V 键切换）：机位贴眼睛、朝前看、隐藏角色本体 ——
     if (P.firstPerson) {
-      var ey = P.y + 1.02 + (speed > 1.2 ? Math.sin(performance.now() * 0.012) * 0.014 * Math.min(1, speed / 4.5) : 0);
+      var ey = P.y + 1.02 + (P.eyeBoost || 0) + (speed > 1.2 ? Math.sin(performance.now() * 0.012) * 0.014 * Math.min(1, speed / 4.5) : 0);
       var kf = (P.camSnap || Math.abs(P.camPos.y - ey) > 3) ? 1 : 1 - Math.exp(-26 * dt);
       P.camPos.x += (P.x - P.camPos.x) * kf; P.camPos.y += (ey - P.camPos.y) * kf; P.camPos.z += (P.z - P.camPos.z) * kf;
       P.camLook.x = P.camPos.x + dx * 10; P.camLook.y = P.camPos.y + dy * 10; P.camLook.z = P.camPos.z + dz * 10;

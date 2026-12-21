@@ -204,6 +204,14 @@
     [[-40, 78], [40, 78], [-40, -78], [40, -78], [-104, 78], [104, 78], [-104, -78], [104, -78], [60, 62], [-60, 62]].forEach(function (p) {
       K.lamp(g, hx + p[0], hz + p[1], 4.2, M.lamp);
     });
+    // 考据：小方趣生活2 第52章 中转枢纽到达大厅：导向长椅与指路牌
+    [[-22, 76], [22, 76], [-22, 30], [22, 30]].forEach(function (p) {
+      var t = new THREE.Group(); t.position.set(hx + p[0], DY, hz + p[1]); g.add(t);
+      box(t, 2.6, 0.16, 0.8, 0, 0.5, 0, M.teak);
+      box(t, 2.6, 0.6, 0.12, 0, 0.62, -0.36, M.teak);
+      box(t, 0.14, 0.5, 0.7, -1.1, 0, 0, M.steelDark); box(t, 0.14, 0.5, 0.7, 1.1, 0, 0, M.steelDark);
+    });
+    c.sg('到达大厅 → 缆车站台 · 停车区 · 科普馆', 0, DY + 2.6, 52, 0, 22, 1.4, { tw: 1024, th: 112, bg: '#14496b', fg: '#eaf7ff', size: 52 });
     // 高杆探照灯（港湾感）
     [[-140, -100], [140, 100], [140, -100], [-140, 100]].forEach(function (p) {
       cyl(g, 0.3, 0.42, 13, hx + p[0], DY, hz + p[1], M.steel, 8);
@@ -520,6 +528,12 @@
       if (i === 3) { for (var fp = 0; fp < 14; fp++) { var fa = fp * 0.45; sph(g, 0.16, c.cx + p.x + Math.cos(fa) * (p.r * 0.75), y + 0.5, c.cz + p.z + Math.sin(fa) * (p.r * 0.75), fp % 2 ? M.pink : M.white, 6, 5); } }
     });
     K.parts.hsPools = pools.map(function (p) { return { x: c.cx + p.x, z: c.cz + p.z }; });
+    // 考据：小方趣生活2 第57章 温泉岛：假山奇石簇与阔叶绿植
+    [[-58, 6], [-52, -10], [56, 16], [30, 38]].forEach(function (p, i) {
+      c.rock(p[0], p[1], 1.7 + (i % 2) * 0.5, 4400 + i);
+      c.rock(p[0] + 1.6, p[1] - 1.0, 1.1, 4410 + i);
+      c.bush(p[0] - 1.6, p[1] + 1.2, 1.0, 4420 + i);
+    });
 
     // ---- 木栈道 / 石板小径 ----
     boardwalk(c, [[0, 58], [-6, 46], [-22, 38], [-30, 36]], 2.4);
@@ -661,6 +675,22 @@
       c.pine(p[0], p[1], p[2], 6100 + i);
     });
     [[-152, 62, 1.8], [154, 40, 1.6], [152, -52, 2.0], [-150, -58, 1.7], [-100, 82, 1.3], [96, 88, 1.4]].forEach(function (p, i) { c.rock(p[0], p[1], p[2], 6200 + i); });
+    // 考据：小方趣生活2 第59章 极光穹顶室外：雪圈滑道、防护网、装备租赁架
+    var slx = -38, slz = 72, sly = c.gy(slx, slz);
+    box(g, 8, 0.3, 16, slx, sly, slz, M.snowIce).rotation.x = 0.12;
+    K.fence(g, slx - 4.4, slz - 8, slx - 4.4, slz + 8, 1.0, M.white, 2.2);
+    K.fence(g, slx + 4.4, slz - 8, slx + 4.4, slz + 8, 1.0, M.white, 2.2);
+    for (var st = 0; st < 3; st++) K.torusY(g, 1.0, 0.3, c.cx + slx - 5.5, sly + 0.3 + st * 0.55, c.cz + slz + 6, [M.pink, M.blue, M.yellow][st], 18);
+    // 装备租赁架（南门东侧）
+    var gx2 = 36, gz2 = 70, gy2 = c.gy(gx2, gz2);
+    box(g, 0.18, 2.2, 6, gx2 - 1.2, gy2, gz2, M.steelDark);
+    box(g, 0.18, 2.2, 6, gx2 + 1.2, gy2, gz2, M.steelDark);
+    box(g, 2.8, 0.16, 6.2, gx2, gy2 + 2.1, gz2, M.steel);
+    for (var bd2 = 0; bd2 < 4; bd2++) {
+      var bb = box(g, 0.22, 2.0, 0.6, gx2 - 0.9 + bd2 * 0.6, gy2 + 0.1, gz2 - 2 + bd2 * 1.3, [M.red, M.blue, M.teal, M.orange][bd2]);
+      bb.rotation.z = 0.12;
+    }
+    c.sg('雪具租赁 · 雪圈 / 雪板 / 头盔', gx2, gy2 + 3.0, gz2, 0, 12, 1.3, { tw: 768, th: 96, bg: '#155a7c', fg: '#ffffff', size: 46 });
     // 缆车站到南门的步道
     c.ribbon([[stx, stz - 8], [90, 58], [56, 64], [26, 70]], 3.0, M.pathWhite, 0.08, { segs: 24 });
     c.ribbon([[-120, 46], [-88, 60], [-40, 66], [-18, 70]], 3.0, M.pathWhite, 0.08, { segs: 24 });
@@ -785,7 +815,8 @@
       }
     }
     terracePool(tx, tz, 5.2, M.waterMilky, '天然温泉池 · 40℃');
-    terracePool(tx + 9, tz - 5, 4.4, M.water, null);
+    // 考据：小方趣生活2 第63章 火山岛：儿童戏水池木牌
+    terracePool(tx + 9, tz - 5, 4.4, M.water, '儿童戏水池 · 水温适宜');
     terracePool(tx - 10, tz + 6, 4.6, M.waterMilky, null);
     // 更衣室 / 冲洗区（石+木小屋）
     var chx = tx - 9, chz = tz - 9, chy = c.gy(chx, chz);
@@ -809,6 +840,16 @@
     c.steam(qx - 0.4, qy + 0.5, qz - 0.2, 5, 0.7, 0.8);
     c.sg('温泉源头 · 请勿触碰沸泉', qx, qy + 2.6, qz + 4.6, 0, 10, 1.2, { tw: 768, th: 96, bg: '#5a2a16', fg: '#ffe4b0', size: 48 });
     cyl(g, 0.08, 0.08, 2.2, c.cx + qx - 4.2, qy, c.cz + qz + 4.6, M.woodDark, 6); cyl(g, 0.08, 0.08, 2.2, c.cx + qx + 4.2, qy, c.cz + qz + 4.6, M.woodDark, 6);
+    // 考据：小方趣生活2 第63章 火山岛：地质步道指示牌、泉眼鹅卵石
+    (function () {
+      var sx2 = -40, sz2 = 62, sy2 = c.gy(sx2, sz2);
+      cyl(g, 0.09, 0.09, 1.9, c.cx + sx2, sy2, c.cz + sz2, M.woodDark, 6);
+      c.sg('火山地质步道 → 观测台', sx2, sy2 + 2.1, sz2, 0, 6.4, 1.0, { tw: 512, th: 96, bg: '#3a2618', fg: '#ffe2a8', size: 44 });
+      for (var peb = 0; peb < 8; peb++) {
+        var pa = peb * 0.78;
+        c.rock(qx + Math.cos(pa) * 2.4, qz + Math.sin(pa) * 2.2, 0.4 + (peb % 3) * 0.15, 7700 + peb);
+      }
+    })();
 
     // ---- 植被：低坡森林 + 高坡稀疏针叶 ----
     var rng = U.rng(7102), n = 0;
@@ -873,6 +914,20 @@
       box(g, 0.7, 0.4, 0.5, c.cx + p[0] + 0.9, y + 0.1, c.cz + p[1], M.wood);
       sph(g, 0.22, c.cx + p[0] - 0.8, y + 0.35, c.cz + p[1] + 0.4, M.red, 8, 6);
     });
+    // 考据：小方趣生活2 第64章 绿坪：三明治盒、橙汁瓶与蒲公英球
+    [[-14, 34], [10, 30], [-6, 20], [18, 40]].forEach(function (p) {
+      var y = c.gy(p[0], p[1]);
+      box(g, 0.7, 0.18, 0.5, c.cx + p[0] + 0.9, y + 0.06, c.cz + p[1] - 0.5, M.sand);
+      cyl(g, 0.13, 0.16, 0.42, c.cx + p[0] + 0.5, y + 0.08, c.cz + p[1] + 0.2, M.orange, 8);
+    });
+    for (var dp = 0; dp < 10; dp++) {
+      var da = dp * 2.2, dr = 14 + (dp % 4) * 10;
+      var dx2 = Math.cos(da) * dr, dz2 = Math.sin(da) * dr * 0.9;
+      if (K.normR(c.I, dx2, dz2) > 0.84) continue;
+      var dy2 = c.gy(dx2, dz2);
+      cyl(g, 0.03, 0.04, 0.7, c.cx + dx2, dy2, c.cz + dz2, M.leafDark, 5);
+      sph(g, 0.22, c.cx + dx2, dy2 + 0.78, c.cz + dz2, M.white, 8, 6);
+    }
     // 帐篷 × 3（三角帐篷）
     function tent(lx, lz, ry, col) {
       var y = c.gy(lx, lz), t = new THREE.Group(); t.position.set(c.cx + lx, y, c.cz + lz); t.rotation.y = ry; g.add(t);
@@ -994,6 +1049,15 @@
           cyl(t, 0.1, 0.16, 0.4, g2[0], 1.3, 0.5, M.chrome, 8);
           g2[1].forEach(function (mm, k2) { cyl(t, 0.3 - k2 * 0.05, 0.3 - k2 * 0.05, 0.3, g2[0], 1.7 + k2 * 0.3, 0.5, mm, 10); });
         });
+      } else if (i === 1) {
+        // 考据：小方趣生活2 第61章 糖罐子：橱窗棒棒糖 + 马卡龙
+        for (var lp = 0; lp < 4; lp++) {
+          cyl(t, 0.03, 0.03, 0.7, -1.9 + lp * 1.2, 1.3, 0.5, M.white, 5);
+          sph(t, 0.22, -1.9 + lp * 1.2, 1.75, 0.5, [M.pink, M.yellow, M.teal, M.purple][lp], 8, 6);
+        }
+        for (var mk2 = 0; mk2 < 3; mk2++) {
+          cyl(t, 0.3, 0.3, 0.14, 1.6, 1.3 + mk2 * 0.16, 0.4, [M.pink, M.yellow, M.teal][mk2], 10);
+        }
       } else {
         // 食材/蒸笼点缀
         for (var d = 0; d < 3; d++) cyl(t, 0.5, 0.5, 0.3, -1.8 + d * 1.2, 1.3, 0.4, d === 1 ? M.white : M.rockWarm, 12);
@@ -1045,6 +1109,11 @@
     c.sg('风味岛观景平台', vx, vy + 3.3, vz - 6.2, PI, 11, 1.4, { tw: 768, th: 112, bg: '#1b4f6a', fg: '#ffffff', size: 54 });
     cyl(g, 0.12, 0.12, 2.8, c.cx + vx - 5.6, vy, c.cz + vz - 6.2, M.woodDark, 8); cyl(g, 0.12, 0.12,2.8, c.cx + vx + 5.6, vy, c.cz + vz - 6.2, M.woodDark, 8);
     K.collBox(c.cx + vx, c.cz + vz, 22, 12, vy - 0.3, vy + 0.45, 'platform');
+    // 考据：小方趣生活2 第61章 观景台南面海面：金色反光条
+    for (var gr = 0; gr < 3; gr++) {
+      var strip = box(g, 16 - gr * 3, 0.02, 0.7, c.cx + vx, K.SEA + 0.05, c.cz + vz + 8 + gr * 3.2, M.gold);
+      strip.userData.noMerge = true;
+    }
     // 观景台旁椰子树 / 石头
     [[-18, 56, 1.1, 9201], [20, 56, 1.05, 9202], [-22, 40, 1.0, 9203], [40, 30, 1.0, 9204], [-36, 10, 1.05, 9205], [38, -8, 0.95, 9206], [-42, -30, 1.0, 9207], [40, -46, 1.05, 9208]].forEach(function (p) { c.palm(p[0], p[1], p[2], p[3]); });
     [[-70, 30, 1.6], [70, 20, 1.3], [-60, -30, 1.2], [64, -22, 1.4], [-30, 62, 1.0], [40, 60, 1.2]].forEach(function (p, i) { c.rock(p[0], p[1], p[2], 9300 + i); });

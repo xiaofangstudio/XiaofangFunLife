@@ -487,7 +487,11 @@
 
   function update(dt) {
     if (!gateOk()) return;
-    if (!play.built) { buildAll(); if (!play.built) return; registerInteractables(); }
+    // 同 scifi_sky：建场失败也不要每帧重试，否则每帧都会往场景里再塞一整套设施
+    if (!play.built) {
+      try { buildAll(); registerInteractables(); } catch (eB) { try { console.warn('[skyplay] build failed:', eB); } catch (e2) { } }
+      play.built = true;
+    }
     updateTour(dt);
     updateKart(dt);
     updateStar(dt);

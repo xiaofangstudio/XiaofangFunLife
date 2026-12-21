@@ -127,15 +127,26 @@
     var cv = U.canvas(512, 512, function (ctx, w, h) {
       ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
       var r = U.rng(7311), s = w / (n || 4);
-      for (var i = 0; i < (n || 4); i++) for (var j = 0; j < (n || 4); j++) {
-        var v = 198 + Math.floor(r() * 18);
-        ctx.fillStyle = 'rgb(' + v + ',' + (v + 1) + ',' + (v + 2) + ')';
-        ctx.fillRect(i * s + 2, j * s + 2, s - 4, s - 4);
+      // 仿古石板：奇数行错缝半块 + 每块独立明暗面差 + 倒角高光，不再是对齐的瓷砖网格
+      for (var j = 0; j < (n || 4); j++) {
+        var off = (j & 1) ? s * 0.5 : 0;
+        for (var i = -1; i < (n || 4) + 1; i++) {
+          var v = 186 + Math.floor(r() * 40);
+          var x0 = i * s + off + 2, y0 = j * s + 2;
+          ctx.fillStyle = 'rgb(' + v + ',' + (v + 1) + ',' + (v + 2) + ')';
+          ctx.fillRect(x0, y0, s - 4, s - 4);
+          ctx.fillStyle = 'rgba(255,255,255,.10)';
+          ctx.fillRect(x0, y0, s - 4, 3);
+          ctx.fillStyle = 'rgba(0,0,0,.08)';
+          ctx.fillRect(x0, y0 + s - 7, s - 4, 3);
+        }
       }
       ctx.strokeStyle = line; ctx.lineWidth = 2.4;
       for (var q = 0; q <= (n || 4); q++) {
-        ctx.beginPath(); ctx.moveTo(q * s, 0); ctx.lineTo(q * s, h); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(0, q * s); ctx.lineTo(w, q * s); ctx.stroke();
+      }
+      for (var q2 = 0; q2 <= (n || 4) * 2; q2++) {
+        var vx = q2 * s * 0.5; ctx.beginPath(); ctx.moveTo(vx, 0); ctx.lineTo(vx, h); ctx.stroke();
       }
     });
     if (XF.cache && XF.cache.put) XF.cache.put(ck, cv);
@@ -435,6 +446,15 @@
       ln.position.set(wx(ix * 20), wy(20.2), wz(-103)); S.group.add(ln);
       for (var hz = -2; hz <= 2; hz++) box(ix * 20, 23.4, -103 + hz * 18, 0.06, 6.4, 0.06, MAT.steel);
     }
+    // 考据：小方趣生活1 第21章 穹顶星点灯（拱顶下散布的冷暖星点小灯）
+    (function () {
+      var sr = U.rng(3141);
+      for (var st = 0; st < 26; st++) {
+        var sx3 = -70 + sr() * 140, sz3 = -135 + sr() * 65;
+        var dot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), st % 3 ? MAT.glowWarm : MAT.glowCyan);
+        dot.position.set(wx(sx3), wy(22.6), wz(sz3)); dot.castShadow = false; S.group.add(dot);
+      }
+    })();
     // 吊挂导向牌
     var dirs = [
       ['← 售票 / 便利店', -50, -70, Math.PI * 0.5],
@@ -618,6 +638,20 @@
       box(bx - 1.1, 9.2, -160, 0.1, 0.44, 0.6, MAT.steel);
       box(bx + 1.1, 9.2, -160, 0.1, 0.44, 0.6, MAT.steel);
     });
+    // 考据：小方趣生活1 第21章 站台行李（长椅旁成排登机箱，不压黄线与上车口）
+    (function () {
+      var lugCols = [0xe06a55, 0x3e93bd, 0xe0b34a, 0x5aa86a, 0xc87ad0];
+      [-70, -30, 30, 70].forEach(function (bx, i) {
+        for (var l = 0; l < 2; l++) {
+          var lx2 = bx - 0.8 + l * 1.6, lz2 = -153.5;
+          var lmat = new THREE.MeshStandardMaterial({ color: lugCols[(i + l) % 5], roughness: 0.6 });
+          var bag = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.0, 0.55), lmat);
+          bag.position.set(wx(lx2), wy(9.55), wz(lz2)); bag.castShadow = true; S.group.add(bag);
+          var handle = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.06), MAT.dark);
+          handle.position.set(wx(lx2), wy(10.12), wz(lz2)); S.group.add(handle);
+        }
+      });
+    })();
     [-60, 0, 60].forEach(function (cx) {
       box(cx, 14.2, -170, 0.5, 10.4, 0.5, MAT.white);
       var s = sign('新生号 · 1 站台', 9, 1.5, cx, 12.4, -171.2, 0, { size: 62, bg: '#0f3f57', fg: '#eaf8ff' });
@@ -818,6 +852,14 @@
     var t = paveTexture('#c6d0d7', 'rgba(140,158,170,.45)', 5); t.repeat.set(8, 40);
     var walk = new THREE.Mesh(new THREE.PlaneGeometry(34, 226), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }));
     walk.rotation.x = -Math.PI / 2; walk.position.set(wx(0), wy(0.035), wz(205)); walk.receiveShadow = true; S.group.add(walk);
+    // 35 章考据：「主干道彻夜不灭的景观灯带勾出城市流畅的骨骼」——沿街两侧各一条嵌入式暖光带
+    (function () {
+      var stripB = new W.Builder();
+      [-13.6, 13.6].forEach(function (sx) {
+        stripB.box(0.55, 0.06, 226, wx(sx), wy(0.075), wz(205));
+      });
+      S.group.add(stripB.mesh(MAT.glowWarm, false, false));
+    })();
     // 两侧绿化带 + 行道树
     var trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.9 });
     [-1, 1].forEach(function (sd) {
@@ -976,6 +1018,12 @@
       sp.scale.set(s[3], s[4], s[5]); sp.position.set(wx(s[0]), wy(s[1]), wz(s[2]));
       sp.castShadow = true; S.group.add(sp);
     });
+    // 考据：小方趣生活1 第21章 傍晚金色反光——檐口暖金泛光条（不改主灯，仅沿壳体檐口勾边）
+    [[cx, cz + 29.2, 86, 0.3, 0.18], [cx, cz - 29.2, 86, 0.3, 0.18], [cx - 43.2, cz, 0.3, 58, 0.18], [cx + 43.2, cz, 0.3, 58, 0.18]].forEach(function (e) {
+      var eave = new THREE.Mesh(new THREE.BoxGeometry(e[2], e[4], e[3]), MAT.glowWarm);
+      eave.position.set(wx(e[0]), wy(25.6), wz(e[1])); eave.castShadow = false; S.group.add(eave);
+      var eave2 = eave.clone(); eave2.position.y = wy(15.6); S.group.add(eave2);
+    });
     // 真实客房窗：四面 3D 窗框 + 玻璃 + 窗内不同房型陈设（六层，六大房型轮换）
     var HOTEL_KEYS = ['c01_hotelA', 'c01_hotelB', 'c01_hotelC', 'c01_hotelD', 'c01_hotelE', 'c01_hotelF'];
     var hotelFas = [];
@@ -1060,6 +1108,58 @@
     ll.position.set(wx(cx), wy(9.8), wz(cz)); S.group.add(ll);
     var carpet = new THREE.Mesh(new THREE.PlaneGeometry(22, 12), new THREE.MeshStandardMaterial({ color: 0x244a63, roughness: 0.9 }));
     carpet.rotation.x = -Math.PI / 2; carpet.position.set(wx(cx), wy(0.07), wz(cz + 6)); S.group.add(carpet);
+    // 考据：小方趣生活1 第21章 大堂水晶吊灯（主灯球体保留，周围垂一圈多面水晶吊坠）
+    (function () {
+      var crystalMat = new THREE.MeshStandardMaterial({ color: 0xf4fbff, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85, emissive: 0x9fd8ee, emissiveIntensity: 0.25 });
+      for (var k = 0; k < 6; k++) {
+        var a = k / 6 * Math.PI * 2;
+        var wire = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.8, 6), MAT.steel);
+        wire.position.set(wx(cx + Math.cos(a) * 1.2), wy(10.0), wz(cz + Math.sin(a) * 1.2)); S.group.add(wire);
+        var cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), crystalMat);
+        cr.position.set(wx(cx + Math.cos(a) * 1.2), wy(9.45), wz(cz + Math.sin(a) * 1.2)); cr.castShadow = false; S.group.add(cr);
+      }
+      var halo = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.05, 6, 32), MAT.glowWarm);
+      halo.rotation.x = Math.PI / 2; halo.position.set(wx(cx), wy(10.3), wz(cz)); S.group.add(halo);
+    })();
+    // 考据：小方趣生活1 第21章 大理石地面拼花（中央圆形大理石镶花）
+    (function () {
+      var md = U.canvas(512, 512, function (ctx, w, h) {
+        ctx.fillStyle = '#e9e2d4'; ctx.fillRect(0, 0, w, h);
+        var rg = ctx.createRadialGradient(256, 256, 30, 256, 256, 250);
+        rg.addColorStop(0, '#f6f1e6'); rg.addColorStop(0.7, '#ddd3c1'); rg.addColorStop(1, '#c9bda7');
+        ctx.fillStyle = rg; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(120,100,70,.55)'; ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.arc(256, 256, 210, 0, 6.3); ctx.stroke();
+        ctx.beginPath(); ctx.arc(256, 256, 120, 0, 6.3); ctx.stroke();
+        ctx.fillStyle = 'rgba(150,128,88,.5)';
+        for (var i = 0; i < 8; i++) { var a = i / 8 * Math.PI * 2; ctx.beginPath(); ctx.ellipse(256 + Math.cos(a) * 165, 256 + Math.sin(a) * 165, 40, 16, a, 0, 6.3); ctx.fill(); }
+      });
+      var med = new THREE.Mesh(new THREE.PlaneGeometry(11, 11), new THREE.MeshStandardMaterial({ map: U.tex(md, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }), roughness: 0.4, metalness: 0.05 }));
+      med.rotation.x = -Math.PI / 2; med.position.set(wx(cx), wy(0.08), wz(cz - 4)); med.receiveShadow = true; S.group.add(med);
+    })();
+    // 考据：小方趣生活1 第21章 大堂热带盆栽（棕榈 ×2 + 龟背竹，贴墙不堵通道）
+    (function () {
+      var potMat = MAT.white2, leafA = MAT.green, leafB = MAT.green2;
+      [[cx - 37, cz - 21, 1], [cx + 37, cz - 21, 1]].forEach(function (p, pi) {
+        cyl(p[0], 0.35, p[1], 0.5, 0.62, 0.7, 10, potMat);
+        var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 2.6, 8), new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.9 }));
+        trunk.position.set(wx(p[0]), wy(1.9), wz(p[1])); trunk.castShadow = true; S.group.add(trunk);
+        for (var k = 0; k < 5; k++) {
+          var la = k / 5 * Math.PI * 2;
+          var lf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 1), k % 2 ? leafA : leafB);
+          lf.position.set(wx(p[0] + Math.cos(la) * 0.7), wy(3.2 + (k % 2) * 0.3), wz(p[1] + Math.sin(la) * 0.7));
+          lf.scale.set(1.3, 0.55, 1.3); lf.castShadow = true; S.group.add(lf);
+        }
+      });
+      // 龟背竹（沙发旁）
+      cyl(cx - 15, 0.3, cz + 19, 0.45, 0.55, 0.6, 10, potMat);
+      for (var b = 0; b < 4; b++) {
+        var ba = b / 4 * Math.PI * 2 + 0.5;
+        var bl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 1), b % 2 ? leafB : leafA);
+        bl.position.set(wx(cx - 15 + Math.cos(ba) * 0.5), wy(1.35 + (b % 2) * 0.35), wz(cz + 19 + Math.sin(ba) * 0.5));
+        bl.scale.set(1.15, 0.7, 1.15); bl.castShadow = true; S.group.add(bl);
+      }
+    })();
     // 自动门（贴着外墙）
     cbox(cx, cz + 28, 9, 1.2, 0, 3.4, 'door');
   }
@@ -1122,7 +1222,36 @@
     [1.0, 2.5].forEach(function (yy) {
       var strip = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.06, 0.08), new THREE.MeshBasicMaterial({ color: 0x5fc8ff }));
       strip.position.set(wx(podX), wy(y0 + yy), wz(podZ + 4.36)); S.group.add(strip);
+      // 考据：小方趣生活1 第21章 舱壁呼吸灯带（幽蓝 + 暖黄两条，内侧壁对称）
+      var stripW = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.06, 0.08), MAT.glowWarm);
+      stripW.position.set(wx(podX), wy(y0 + yy), wz(podZ - 4.36)); S.group.add(stripW);
     });
+    // 考据：小方趣生活1 第21章 上铺弧形楼梯：踏板自带柔和感应夜灯（踏面边暖黄细条）+ 隐藏扶手
+    (function () {
+      var stairX = podX - 2.5;
+      for (var i = 0; i < 5; i++) {
+        var sy = 0.23 + i * 0.46, sz = podZ - 3.4 + i * 0.55;
+        box(stairX, y0 + sy, sz, 1.1, 0.46, 0.55, podMat);
+        var edge = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.06), MAT.glowWarm);
+        edge.position.set(wx(stairX), wy(y0 + sy + 0.2), wz(sz + 0.26)); edge.castShadow = false; S.group.add(edge);
+      }
+      var hand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.0, 6), MAT.steel);
+      hand.rotation.x = Math.atan2(2.3, 2.2); hand.position.set(wx(stairX - 0.5), wy(y0 + 2.2), wz(podZ - 2.2)); S.group.add(hand);
+    })();
+    // 考据：小方趣生活1 第21章 下铺舱门口豆袋懒人沙发 + 固定式小边桌
+    (function () {
+      var bag = new THREE.Mesh(new THREE.SphereGeometry(0.8, 14, 10), new THREE.MeshStandardMaterial({ color: 0x5a6b7a, roughness: 0.95 }));
+      bag.position.set(wx(RX + 9), wy(y0 + 0.45), wz(RZ + 3.5)); bag.scale.set(1, 0.72, 1); bag.castShadow = true; S.group.add(bag);
+      box(RX + 11.6, y0 + 0.24, RZ + 3.2, 0.8, 0.48, 0.8, MAT.wood);
+      box(RX + 11.6, y0 + 0.5, RZ + 3.2, 0.9, 0.06, 0.9, MAT.white2);
+    })();
+    // 考据：小方趣生活1 第21章 书桌上的无线充电板（圆盘 + 充电指示灯）
+    (function () {
+      var pad = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 18), MAT.dark);
+      pad.position.set(wx(RX + 12.4), wy(y0 + 0.84), wz(RZ + 2.4)); S.group.add(pad);
+      var padRing = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.025, 6, 18), MAT.glowCyan);
+      padRing.rotation.x = Math.PI / 2; padRing.position.set(wx(RX + 12.4), wy(y0 + 0.87), wz(RZ + 2.4)); S.group.add(padRing);
+    })();
     // 舱帘
     box(podX + 1.76, y0 + 1.1, podZ, 0.08, 1.8, 7.4, new THREE.MeshStandardMaterial({ color: 0x4c5560, roughness: 0.95 }));
     box(podX + 1.76, y0 + 2.7, podZ, 0.08, 1.5, 7.4, new THREE.MeshStandardMaterial({ color: 0x4c5560, roughness: 0.95 }));
@@ -1247,6 +1376,36 @@
     var coreLight = new THREE.PointLight(0x3f7cff, 1.2, 22, 2);
     coreLight.position.set(wx(cx), wy(3.2), wz(cz - 2)); S.group.add(coreLight);
     sign('蓝石生物 · 灾难的象征', 10, 1.2, cx, 6.4, cz - 2, 0, { size: 52, bg: '#101c26', fg: '#9fd0ff' });
+    // 考据：小方趣生活1 第21章 地缝游走动态影像幕（发光长条屏：雪山地缝游走/扑击姿态，内部幽光缓动）
+    S.memorialScreens = S.memorialScreens || [];
+    (function () {
+      var rng = U.rng(2021);
+      var rc = U.canvas(1024, 256, function (ctx, w, h) {
+        ctx.fillStyle = '#0a1622'; ctx.fillRect(0, 0, w, h);
+        // 地裂缝隙
+        ctx.strokeStyle = 'rgba(90,180,255,.5)'; ctx.lineWidth = 3;
+        for (var c = 0; c < 5; c++) {
+          var y = 40 + c * 44;
+          ctx.beginPath(); ctx.moveTo(0, y);
+          for (var x = 0; x <= w; x += 60) ctx.lineTo(x, y + (rng() - 0.5) * 30);
+          ctx.stroke();
+        }
+        // 游走生物剪影（节肢轮廓 + 幽光眼）
+        for (var k = 0; k < 3; k++) {
+          var bx = 160 + k * 320, by = 120 + (k % 2) * 40;
+          ctx.fillStyle = 'rgba(20,40,60,.9)';
+          ctx.beginPath(); ctx.ellipse(bx, by, 46, 22, 0, 0, 6.3); ctx.fill();
+          ctx.strokeStyle = 'rgba(60,120,160,.8)'; ctx.lineWidth = 3;
+          for (var l = -2; l <= 2; l++) { ctx.beginPath(); ctx.moveTo(bx + l * 14, by); ctx.lineTo(bx + l * 22, by + 22); ctx.stroke(); }
+          ctx.fillStyle = '#7fd8ff'; ctx.beginPath(); ctx.arc(bx + 30, by - 4, 5, 0, 6.3); ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(150,220,255,.7)'; ctx.font = '600 30px "Microsoft YaHei"'; ctx.textAlign = 'center';
+        ctx.fillText('地缝游走 · 蓝石生物复原影像', w / 2, 40);
+      });
+      var rm = new THREE.Mesh(new THREE.PlaneGeometry(16, 3.4), new THREE.MeshBasicMaterial({ map: U.tex(rc, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }), transparent: true, depthWrite: false, toneMapped: false }));
+      rm.position.set(wx(cx + 36.6), wy(3.2), wz(cz + 2)); rm.rotation.y = -Math.PI / 2; S.group.add(rm);
+      S.memorialScreens.push(rm);
+    })();
     // 全息投影柱
     cyl(cx - 22, 2.4, cz + 2, 2.2, 2.6, 4.6, 20, new THREE.MeshBasicMaterial({ color: 0x6fd8ff, transparent: true, opacity: 0.18, depthWrite: false }));
     ccircle(cx - 22, cz + 2, 2.4, 0, 4.6, 'expo');
@@ -1494,6 +1653,22 @@
       var ring = new THREE.Mesh(new THREE.RingGeometry(20 + r * 8, 20.4 + r * 8, 60), new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.35, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.set(wx(cx), wy(0.05), wz(cz)); S.group.add(ring);
     }
+    // 考据：小方趣生活1 第22章 步行道两侧开满不知名小花（沿塔基广场外圈花簇，避开南门通道）
+    (function () {
+      var flowerCols = [0xf28ca2, 0xf5d166, 0xc8a8e0, 0xffffff];
+      for (var i = 0; i < 12; i++) {
+        var fa = i / 12 * Math.PI * 2;
+        if (Math.abs(fa - Math.PI / 2) < 0.55) continue; // 南门留出通道
+        var fr = 34 + (i % 3) * 3;
+        var fx2 = cx + Math.cos(fa) * fr, fz2 = cz + Math.sin(fa) * fr;
+        var bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 1), MAT.green2);
+        bush.position.set(wx(fx2), wy(0.35), wz(fz2)); bush.scale.set(1.2, 0.6, 1.2); bush.castShadow = true; S.group.add(bush);
+        for (var f = 0; f < 4; f++) {
+          var fl = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), new THREE.MeshStandardMaterial({ color: flowerCols[(i + f) % 4], roughness: 0.85 }));
+          fl.position.set(wx(fx2 + (f - 1.5) * 0.3), wy(0.85), wz(fz2 + ((f % 2) - 0.5) * 0.5)); S.group.add(fl);
+        }
+      }
+    })();
     // 塔基（可走进的观光大厅）
     cyl(cx, 5, cz, 13, 14, 10, 32, MAT.white2);
     cyl(cx, 10.1, cz, 13.4, 13.4, 0.5, 32, MAT.gold);
@@ -1506,17 +1681,44 @@
     // 真门洞（直通塔基观光大厅）
     box(cx, 4.9, cz + 13.0, 11, 0.4, 0.8, MAT.gold);
     sign('观云台', 16, 3.0, cx, 8.0, cz + 13.1, 0, { size: 120, sub: 'SKY OBSERVATORY · 400M', subSize: 34, bg: '#123f57', fg: '#ffe9b0' });
+    // 考据：小方趣生活1 第22章 入口票价电子屏（票价场次：30方币双人套餐，限时半小时）
+    (function () {
+      var fc = U.canvas(512, 256, function (ctx, w, h) {
+        ctx.fillStyle = '#0d2f42'; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(140,220,255,.4)'; ctx.lineWidth = 6; ctx.strokeRect(6, 6, w - 12, h - 12);
+        ctx.fillStyle = '#ffe9b0'; ctx.font = '900 52px "Microsoft YaHei"'; ctx.textAlign = 'center';
+        ctx.fillText('30 方币 · 双人套餐', w / 2, 100);
+        ctx.fillStyle = '#dff6ff'; ctx.font = '600 32px "Microsoft YaHei"';
+        ctx.fillText('限时半小时 · 当日场次', w / 2, 168);
+      });
+      var fscreen = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 3.0), new THREE.MeshBasicMaterial({ map: U.tex(fc, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }), toneMapped: false }));
+      fscreen.position.set(wx(cx + 15), wy(5.4), wz(cz + 13.0)); S.group.add(fscreen);
+    })();
     // 塔身
     cyl(cx, 42, cz, 4.6, 8.0, 64, 24, MAT.gold);
     for (var k = 0; k < 10; k++) {
       var tr = new THREE.Mesh(new THREE.TorusGeometry(6.2 - k * 0.18, 0.12, 6, 28), new THREE.MeshStandardMaterial({ color: 0xe8d6a8, roughness: 0.3, metalness: 0.7 }));
       tr.rotation.x = Math.PI / 2; tr.position.set(wx(cx), wy(12 + k * 6.2), wz(cz)); S.group.add(tr);
     }
+    // 考据：小方趣生活1 第22章 塔身竖向暖金灯带（顺塔身上下的暖金竖条）
+    for (var v = 0; v < 8; v++) {
+      var va = v / 8 * Math.PI * 2;
+      var vstrip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 62, 0.18), MAT.glowWarm);
+      vstrip.position.set(wx(cx + Math.cos(va) * 6.4), wy(42), wz(cz + Math.sin(va) * 6.4));
+      vstrip.castShadow = false; S.group.add(vstrip);
+    }
     // 观景球顶（只在头顶，不挡视线）
     var sph = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 18), new THREE.MeshStandardMaterial({ color: 0xcfd8de, roughness: 0.28, metalness: 0.72 }));
     sph.scale.set(12.4, 6.2, 12.4); sph.position.set(wx(cx), wy(94), wz(cz)); S.group.add(sph);
     var under = new THREE.Mesh(new THREE.CylinderGeometry(12.0, 12.0, 0.4, 32), new THREE.MeshStandardMaterial({ color: 0xb9c3ca, roughness: 0.4, metalness: 0.5 }));
     under.position.set(wx(cx), wy(87.8), wz(cz)); S.group.add(under);
+    // 考据：小方趣生活1 第22章 球体夜间轮廓灯（赤道环 + 两条子午弧，夜里如温暖气泡）
+    var sphEq = new THREE.Mesh(new THREE.TorusGeometry(12.3, 0.09, 6, 48), MAT.glowWarm);
+    sphEq.rotation.x = Math.PI / 2; sphEq.position.set(wx(cx), wy(94), wz(cz)); S.group.add(sphEq);
+    [0, Math.PI / 2].forEach(function (ma) {
+      var mer = new THREE.Mesh(new THREE.TorusGeometry(12.3, 0.07, 6, 40), MAT.glowCyan);
+      mer.rotation.y = ma; mer.scale.set(1, 0.5, 1); mer.position.set(wx(cx), wy(94), wz(cz)); S.group.add(mer);
+    });
     // 观景层地板 + 栏杆
     cyl(cx, 80, cz, 12.2, 12.2, 0.5, 40, MAT.white2);
     ccircle(cx, cz, 12.1, 79.4, 80.26, 'skyplatform');
@@ -1562,6 +1764,9 @@
       var post2 = post.clone(); post2.position.z = -2.2; car.add(post2);
     }
     var carLight = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.06, 4.0), MAT.glowCyan); carLight.position.y = 3.5; car.add(carLight);
+    // 考据：小方趣生活1 第22章 三面透明轿厢内环形扶手（悬空水晶盒里的一圈扶手）
+    var carRail = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.05, 6, 28), MAT.steel);
+    carRail.rotation.x = Math.PI / 2; carRail.position.y = 1.55; car.add(carRail);
     car.position.set(wx(ex), wy(0.8), wz(ez));
     S.group.add(car);
     S.elev = { car: car, y: 0.8, state: 'idle', target: 0.8, riding: false, x: ex, z: ez };
@@ -1682,25 +1887,241 @@
   // 剧情/场景用的小道具：机器狗小铁
   // =====================================================================
   function buildDog() {
+    // 考据：小方趣生活1 第22章 机器狗「小铁」：哑光深灰机身、蓝色关节呼吸灯、黑色镜头眼、金属摇尾、背储物箱
     var g = new THREE.Group();
     var bodyMat = new THREE.MeshStandardMaterial({ color: 0x3b444c, roughness: 0.45, metalness: 0.5 });
     var body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.6), bodyMat); body.position.y = 0.55; body.castShadow = true; g.add(body);
     var head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.5), bodyMat); head.position.set(0.62, 0.7, 0); g.add(head);
+    // 黑色光学镜头眼（镜面黑瞳 + 一点冷光反射）
+    var lensMat = new THREE.MeshStandardMaterial({ color: 0x0a0e12, roughness: 0.15, metalness: 0.6 });
     [-0.2, 0.2].forEach(function (z) {
-      var eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshBasicMaterial({ color: 0x7fe0ff }));
+      var eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), lensMat);
       eye.position.set(0.89, 0.72, z); g.add(eye);
+      var glint = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: 0x9fe8ff }));
+      glint.position.set(0.96, 0.76, z + 0.03); g.add(glint);
     });
+    // 金属摇尾（挂在尾枢上，便于缓慢左右摆动）
+    var tailPivot = new THREE.Group(); tailPivot.position.set(-0.6, 0.72, 0); g.add(tailPivot);
     var tail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 0.6, 6), new THREE.MeshStandardMaterial({ color: 0x8a949c, roughness: 0.4, metalness: 0.6 }));
-    tail.position.set(-0.62, 0.72, 0); tail.rotation.z = 0.9; g.add(tail);
+    tail.position.set(-0.28, 0.1, 0); tail.rotation.z = 0.9; tailPivot.add(tail);
+    S.dogTail = tailPivot;
     [[0.4, 0.2], [0.4, -0.2], [-0.4, 0.2], [-0.4, -0.2]].forEach(function (p) {
       var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 6), bodyMat);
       leg.position.set(p[0], 0.25, p[1]); g.add(leg);
+      // 关节处蓝色呼吸灯条
+      var joint = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshBasicMaterial({ color: 0x5fc8ff }));
+      joint.position.set(p[0], 0.42, p[1]); g.add(joint);
     });
+    // 背部可开合储物箱
+    var boxMat = new THREE.MeshStandardMaterial({ color: 0x2c343b, roughness: 0.5, metalness: 0.45 });
+    var pack = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.3, 0.45), boxMat);
+    pack.position.set(-0.1, 0.95, 0); pack.castShadow = true; g.add(pack);
+    var packLid = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.06, 0.49), boxMat);
+    packLid.position.set(-0.1, 1.12, 0); g.add(packLid);
     var glow = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: 0x5fc8ff }));
     glow.position.set(0, 0.4, 0.31); g.add(glow);
+    S.dogGlow = glow;
     g.position.set(wx(-116), wy(0.12), wz(158)); g.visible = false;
     S.group.add(g); S.dog = g;
     ccircle(-116, 158, 0.8, 0, 1.2, 'dog');
+  }
+
+  // =====================================================================
+  // 英雄故居保护区（小方1 第34–38章）：小院栅栏/老树/立牌/展板/石板路/仿古路灯，
+  // 一楼客厅陈列 + 二楼旧房复原；纯装饰，不加碰撞盒、不堵通道。
+  // =====================================================================
+  function buildHeroResidence() {
+    var HX = 205, HZ = 270;
+    // —— 仿古石板路（南门 → 院门）——
+    var st = paveTexture('#c7c0b2', 'rgba(130,118,96,.5)', 5); st.repeat.set(3, 10);
+    var path = new THREE.Mesh(new THREE.PlaneGeometry(6, 58), new THREE.MeshStandardMaterial({ map: st, roughness: 0.8 }));
+    path.rotation.x = -Math.PI / 2; path.position.set(wx(HX), wy(0.04), wz(227)); path.receiveShadow = true; S.group.add(path);
+    // 考据：小方趣生活1 第34章 单行线箭头地贴（石板路上的参观方向箭头）
+    [[216], [232], [248]].forEach(function (az) {
+      var ac = U.canvas(128, 256, function (ctx, w, h) {
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(255,255,255,.85)';
+        ctx.beginPath(); ctx.moveTo(64, 20); ctx.lineTo(108, 110); ctx.lineTo(76, 110);
+        ctx.lineTo(76, 236); ctx.lineTo(52, 236); ctx.lineTo(52, 110); ctx.lineTo(20, 110); ctx.closePath(); ctx.fill();
+      });
+      var arrow = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.6), new THREE.MeshBasicMaterial({ map: U.tex(ac, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }), transparent: true, depthWrite: false }));
+      arrow.rotation.x = -Math.PI / 2; arrow.position.set(wx(HX), wy(0.07), wz(az[0])); S.group.add(arrow);
+    });
+
+    // —— 优雅金属栅栏 + 墙脚景观灯带（围合小院，南面留院门）——
+    var fx0 = HX - 17, fx1 = HX + 17, fz0 = HZ - 13, fz1 = HZ + 13;
+    var fenceB = new W.Builder();
+    for (var px = fx0; px <= fx1; px += 4) {
+      fenceB.box(0.18, 1.7, 0.18, wx(px), wy(0.85), wz(fz0));
+      fenceB.box(0.18, 1.7, 0.18, wx(px), wy(0.85), wz(fz1));
+    }
+    for (var pz = fz0 + 4; pz < fz1; pz += 4) {
+      fenceB.box(0.18, 1.7, 0.18, wx(fx0), wy(0.85), wz(pz));
+      fenceB.box(0.18, 1.7, 0.18, wx(fx1), wy(0.85), wz(pz));
+    }
+    // 横向栏杆（四面两段高）
+    [[fz0, fx0, fx1], [fz1, fx0, fx1]].forEach(function (side) {
+      fenceB.box(side[2] - side[1], 0.1, 0.1, wx((side[1] + side[2]) / 2), wy(0.6), wz(side[0]));
+      fenceB.box(side[2] - side[1], 0.1, 0.1, wx((side[1] + side[2]) / 2), wy(1.3), wz(side[0]));
+    });
+    [[fx0, fz0, fz1], [fx1, fz0, fz1]].forEach(function (side) {
+      fenceB.box(0.1, 0.1, side[2] - side[1], wx(side[0]), wy(0.6), wz((side[1] + side[2]) / 2));
+      fenceB.box(0.1, 0.1, side[2] - side[1], wx(side[0]), wy(1.3), wz((side[1] + side[2]) / 2));
+    });
+    S.group.add(fenceB.mesh(MAT.steel, true, false));
+    // 墙脚景观暖灯带
+    var landB = new W.Builder();
+    [[fz0, fx0, fx1], [fz1, fx0, fx1], [fx0, fz0, fz1], [fx1, fz0, fz1]].forEach(function (side) {
+      if (side[0] === fz0 || side[0] === fz1) landB.box(side[2] - side[1], 0.08, 0.1, wx((side[1] + side[2]) / 2), wy(0.1), wz(side[0]));
+      else landB.box(0.1, 0.08, side[2] - side[1], wx(side[0]), wy(0.1), wz((side[1] + side[2]) / 2));
+    });
+    S.group.add(landB.mesh(MAT.glowWarm, false, false));
+
+    // —— 二层朴素小楼（墙面 + 压顶 + 木门 + 窗）——
+    // 34 章考据：老城区「暖木+旧砖」气质——专用暖旧墙材质，不共用新城的冷白 white2
+    var oldWallMat = new THREE.MeshStandardMaterial({ color: 0xcdb9a2, roughness: 0.94, metalness: 0.0 });
+    var houseB = new W.Builder();
+    houseB.box(18, 6.4, 0.4, wx(HX), wy(3.2), wz(HZ - 9));
+    houseB.box(0.4, 6.4, 12, wx(HX - 9), wy(3.2), wz(HZ - 3));
+    houseB.box(0.4, 6.4, 12, wx(HX + 9), wy(3.2), wz(HZ - 3));
+    houseB.box(18, 6.4, 0.4, wx(HX), wy(3.2), wz(HZ + 3));
+    houseB.box(19, 0.5, 13, wx(HX), wy(6.65), wz(HZ - 3));
+    S.group.add(houseB.mesh(oldWallMat, true, true));
+    // 木门 + 门槛台阶
+    box(HX, 1.35, HZ + 3.1, 2.0, 2.7, 0.18, MAT.wood);
+    box(HX, 0.12, HZ + 3.6, 2.6, 0.24, 1.0, MAT.white2);
+    // 窗户（深色玻璃分格）
+    [[HX - 5, HZ - 8.7], [HX + 5, HZ - 8.7], [HX - 8.7, HZ - 3], [HX + 8.7, HZ - 3]].forEach(function (w, i) {
+      var wg = new THREE.Mesh(new THREE.BoxGeometry(i < 2 ? 2.2 : 0.12, 1.8, i < 2 ? 0.12 : 2.2), MAT.glassDark);
+      wg.position.set(wx(w[0]), wy(3.6), wz(w[1])); S.group.add(wg);
+    });
+
+    // —— 歪脖子老树 + 树下保护围栏 + 介绍牌 ——
+    (function () {
+      var tx = HX - 10, tz = HZ - 6;
+      var trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.9 });
+      var t1 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 3.2, 8), trunkMat);
+      t1.position.set(wx(tx), wy(1.6), wz(tz)); t1.rotation.z = 0.18; t1.castShadow = true; S.group.add(t1);
+      var t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 2.2, 8), trunkMat);
+      t2.position.set(wx(tx - 0.5), wy(3.6), wz(tz)); t2.rotation.z = -0.35; t2.castShadow = true; S.group.add(t2);
+      var c1 = new THREE.Mesh(new THREE.IcosahedronGeometry(2.2, 1), MAT.green);
+      c1.position.set(wx(tx - 0.7), wy(4.8), wz(tz)); c1.scale.set(1.2, 0.9, 1.2); c1.castShadow = true; S.group.add(c1);
+      var c2 = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 1), MAT.green2);
+      c2.position.set(wx(tx + 1.2), wy(4.2), wz(tz + 0.6)); c2.castShadow = true; S.group.add(c2);
+      // 树下一圈低矮保护围栏
+      var ringF = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.07, 6, 24), MAT.wood);
+      ringF.rotation.x = Math.PI / 2; ringF.position.set(wx(tx), wy(0.5), wz(tz)); S.group.add(ringF);
+      // 介绍牌
+      sign('歪脖子老树 · 小英雄儿时常在此玩耍', 7, 1.0, tx + 3.2, 1.2, tz + 1.6, 0.3, { size: 40, bg: '#3a3226', fg: '#f2e8d0' });
+    })();
+
+    // —— 前言区立牌（院门内）——
+    sign('二次危机英雄刘小方家庭原址', 10, 1.6, HX, 1.6, HZ + 9.6, 0, { size: 56, sub: 'HERO RESIDENCE · 保护院落', subSize: 28, bg: '#2a3a44', fg: '#f2f8fb' });
+    cyl(HX, 0.8, HZ + 9.6, 0.12, 0.16, 1.6, 8, MAT.steel);
+
+    // —— 历史照片展板（沿东栅栏内侧）——
+    (function () {
+      var board = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.4, 5.2), MAT.dark);
+      board.position.set(wx(HX + 15.6), wy(1.2), wz(HZ - 2)); S.group.add(board);
+      for (var p = 0; p < 3; p++) {
+        var pc = U.canvas(256, 192, function (ctx, w, h) {
+          ctx.fillStyle = '#d8cdb6'; ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = 'rgba(90,70,45,.5)'; ctx.beginPath(); ctx.arc(w / 2, h / 2 - 10, 44, 0, 6.3); ctx.fill();
+          ctx.fillStyle = 'rgba(60,48,30,.6)'; ctx.fillRect(40, h - 44, w - 80, 10);
+        });
+        var pm = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.1), new THREE.MeshBasicMaterial({ map: U.tex(pc, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }) }));
+        pm.position.set(wx(HX + 15.45), wy(1.5), wz(HZ - 3.6 + p * 1.6)); pm.rotation.y = -Math.PI / 2; S.group.add(pm);
+      }
+    })();
+
+    // —— 仿古路灯 ×2（昏黄光晕）——
+    [[HX - 6, HZ + 12], [HX + 6, HZ + 12]].forEach(function (lp) {
+      cyl(lp[0], 1.6, lp[1], 0.1, 0.14, 3.2, 8, MAT.steel);
+      var head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.9), MAT.glowWarm);
+      head.position.set(wx(lp[0]), wy(3.1), wz(lp[1])); S.group.add(head);
+      var halo = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0.25, depthWrite: false }));
+      halo.position.set(wx(lp[0]), wy(2.9), wz(lp[1])); S.group.add(halo);
+    });
+
+    // —— 一楼客厅：防尘罩旧沙发 / 茶几亚克力立牌 / 老照片 / 参观边界 / 玻璃罩旧电视 / 收音机 / 相框 ——
+    (function () {
+      // 旧沙发（罩着防尘罩）
+      var clothMat = new THREE.MeshStandardMaterial({ color: 0xcfd4d8, roughness: 0.95 });
+      box(HX - 4, 0.42, HZ - 4, 4.0, 0.7, 1.8, clothMat);
+      box(HX - 4, 0.85, HZ - 5.0, 4.0, 0.9, 0.25, clothMat);
+      // 茶几 + 亚克力立牌
+      box(HX - 4, 0.36, HZ - 1.4, 2.6, 0.5, 1.4, MAT.wood);
+      var placard = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 0.08), new THREE.MeshStandardMaterial({ color: 0xe8f4f8, roughness: 0.2, transparent: true, opacity: 0.7 }));
+      placard.position.set(wx(HX - 4), wy(1.0), wz(HZ - 1.4)); S.group.add(placard);
+      sign('故居陈列 · 危机时期旧物', 1.6, 0.5, HX - 4, 1.0, HZ - 1.34, 0, { size: 30, bg: 'none', fg: '#33424c' });
+      // 北墙放大老照片（两幅）
+      [[HX - 3, HZ - 8.7], [HX + 3, HZ - 8.7]].forEach(function (ph) {
+        var pc = U.canvas(256, 192, function (ctx, w, h) {
+          ctx.fillStyle = '#cdbfa0'; ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = 'rgba(80,60,38,.45)'; ctx.beginPath(); ctx.ellipse(w / 2, h / 2, 60, 44, 0, 0, 6.3); ctx.fill();
+          ctx.fillStyle = 'rgba(50,40,25,.55)'; ctx.fillRect(30, h - 40, w - 60, 8);
+        });
+        var pm = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.5), new THREE.MeshBasicMaterial({ map: U.tex(pc, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }) }));
+        pm.position.set(wx(ph[0]), wy(2.6), wz(ph[1])); S.group.add(pm);
+      });
+      // 细线参观边界（地面白细线框出"请勿越过"）
+      var lineB = new W.Builder();
+      lineB.box(7.0, 0.02, 0.08, wx(HX + 4), wy(0.06), wz(HZ - 1.2));
+      lineB.box(0.08, 0.02, 3.6, wx(HX + 7.4), wy(0.06), wz(HZ - 3.0));
+      lineB.box(0.08, 0.02, 3.6, wx(HX + 0.6), wy(0.06), wz(HZ - 3.0));
+      S.group.add(lineB.mesh(new THREE.MeshBasicMaterial({ color: 0xeeeeee, transparent: true, opacity: 0.6 }), false, false));
+      // 玻璃罩旧电视（木柜 + 罩内老电视）
+      box(HX + 5, 0.35, HZ - 6.6, 2.2, 0.7, 1.4, MAT.wood);
+      box(HX + 5, 1.05, HZ - 6.6, 1.5, 1.0, 0.9, MAT.dark);
+      var tvGlass = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.3, 1.2), MAT.glass);
+      tvGlass.position.set(wx(HX + 5), wy(1.1), wz(HZ - 6.6)); S.group.add(tvGlass);
+      // 旧收音机（标签注明）
+      box(HX + 7.2, 0.3, HZ - 6.4, 0.9, 0.6, 0.7, MAT.wood);
+      sign('收音机 · 危机时期信息源', 1.6, 0.45, HX + 7.2, 0.9, HZ - 6.0, 0, { size: 26, bg: 'none', fg: '#33424c' });
+      // 老相框（茶几上）
+      var frame = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.05), MAT.wood);
+      frame.position.set(wx(HX - 5.2), wy(0.85), wz(HZ - 1.6)); frame.rotation.y = 0.2; S.group.add(frame);
+    })();
+
+    // —— 二楼旧房：小床 / 书桌 / 书架 / 摊开旧课本 / 铅笔 / 亚克力保护小飞船涂鸦 / 参观隔断 ——
+    (function () {
+      var LY = 3.3; // 二层视觉标高
+      // 小床
+      box(HX - 5, LY + 0.25, HZ - 2, 2.4, 0.5, 1.4, MAT.white);
+      box(HX - 5, LY + 0.55, HZ - 2.4, 2.2, 0.2, 0.6, MAT.blueDeep);
+      // 书桌
+      box(HX + 4, LY + 0.55, HZ - 2, 2.6, 0.1, 1.3, MAT.white);
+      box(HX + 2.9, LY + 0.3, HZ - 2, 0.12, 0.6, 1.1, MAT.steel);
+      box(HX + 5.1, LY + 0.3, HZ - 2, 0.12, 0.6, 1.1, MAT.steel);
+      // 书架（西墙）
+      box(HX - 8.4, LY + 1.1, HZ - 3, 0.5, 2.2, 2.6, MAT.wood);
+      for (var bk = 0; bk < 6; bk++) {
+        var bcol = [0xe06a55, 0x3e93bd, 0xe0b34a, 0x5aa86a, 0xc87ad0, 0xf0f0f0][bk];
+        var book = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, 0.16), new THREE.MeshStandardMaterial({ color: bcol, roughness: 0.7 }));
+        book.position.set(wx(HX - 8.1), wy(LY + 0.6 + (bk % 3) * 0.6), wz(HZ - 3.9 + Math.floor(bk / 3) * 1.2)); S.group.add(book);
+      }
+      // 摊开旧课本 + 铅笔
+      var bookOpen = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.05, 0.7), new THREE.MeshStandardMaterial({ color: 0xf2ecd8, roughness: 0.9 }));
+      bookOpen.position.set(wx(HX + 4), wy(LY + 0.62), wz(HZ - 2)); S.group.add(bookOpen);
+      var pencil = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), new THREE.MeshStandardMaterial({ color: 0xe0b34a, roughness: 0.6 }));
+      pencil.rotation.z = Math.PI / 2; pencil.position.set(wx(HX + 4.7), wy(LY + 0.66), wz(HZ - 1.8)); S.group.add(pencil);
+      // 方形亚克力保护的铅笔小飞船涂鸦板（南墙）
+      var dc = U.canvas(256, 256, function (ctx, w, h) {
+        ctx.fillStyle = '#f6f1e2'; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(60,60,60,.85)'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.ellipse(128, 120, 52, 26, 0, 0, 6.3); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(96, 132); ctx.lineTo(70, 168); ctx.lineTo(104, 150); ctx.closePath(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(160, 132); ctx.lineTo(186, 168); ctx.lineTo(152, 150); ctx.closePath(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(128, 116, 12, 0, 6.3); ctx.stroke();
+        ctx.fillStyle = 'rgba(80,70,50,.8)'; ctx.font = '600 22px "Microsoft YaHei"'; ctx.textAlign = 'center';
+        ctx.fillText('童年涂鸦 · 梦想的起点', w / 2, 226);
+      });
+      var doodle = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshBasicMaterial({ map: U.tex(dc, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }), transparent: true, depthWrite: false }));
+      doodle.position.set(wx(HX + 4), wy(LY + 1.6), wz(HZ + 2.85)); S.group.add(doodle);
+      // 门上参观隔断（二层入口低矮隔离栏）
+      box(HX, LY + 0.4, HZ + 2.4, 3.0, 0.8, 0.1, MAT.wood);
+      sign('童年学习场景复原 · 请勿触摸', 3.2, 0.5, HX, LY + 1.1, HZ + 2.4, 0, { size: 30, bg: '#3a3226', fg: '#f2e8d0' });
+    })();
   }
 
   // =====================================================================
@@ -1737,32 +2158,23 @@
       }
     });
     // 广场：大巴
-    reg({
-      id: 'sky_bus', x: wx(-70), z: wz(44), r: 4.2, label: '坐上接驳大巴（云巅之光酒店）', action: function () {
-        if (XF.ui.hud) XF.ui.hud.toast('车门 “嗤” 地合上，大巴驶入新城清晨的街道');
-        var P = XF.player;
-        P.teleport(wx(-130), wy(0.12), wz(196), Math.PI, true);
-        if (P.snapCamera) P.snapCamera();
+    function skyGoNearestBus(lx, lz) {
+        if (!S.busStops || !S.busStops.length) return;
+        var best = null, bd = 1e9;
+        S.busStops.forEach(function (s) { var d = Math.hypot(s.x - wx(lx), s.z - wz(lz)); if (d < bd) { bd = d; best = s; } });
+        if (best) skyBoard(best);
       }
-    });
-    // 广场：观光车
-    reg({
-      id: 'sky_tram', x: wx(66), z: wz(56), r: 4.0, label: '观光车 · 环城精华线', action: function () {
-        if (XF.ui.hud) XF.ui.hud.toast('观光车安静地滑出去，掠过雕塑和下沉花园，停在观云台脚下');
-        var P = XF.player;
-        P.teleport(wx(0), wy(0.12), wz(292), Math.PI, true);
-        if (P.snapCamera) P.snapCamera();
-      }
-    });
-    // 酒店门口：接驳车回车站
-    reg({
-      id: 'sky_hotel_bus', x: wx(-130), z: wz(196), r: 4.2, label: '酒店门口 · 接驳车去新城枢纽站', action: function () {
-        var P = XF.player;
-        if (XF.ui.hud) XF.ui.hud.toast('接驳车沿着云上街道往回开，停在枢纽站前的广场');
-        P.teleport(wx(0), wy(0.12), wz(46), Math.PI, true);
-        if (P.snapCamera) P.snapCamera();
-      }
-    });
+      reg({
+        id: 'sky_bus', x: wx(-70), z: wz(44), r: 4.2, label: 'B1 环新城线 · 去云巅之光酒店', action: function () { skyGoNearestBus(-70, 44); }
+      });
+      // 广场：观光车（R31 改为真实观光巴士，同样要等车）
+      reg({
+        id: 'sky_tram', x: wx(66), z: wz(56), r: 4.0, label: '观光巴士 · 环城精华线（往观云台）', action: function () { skyGoNearestBus(66, 56); }
+      });
+      // 酒店门口：接驳站
+      reg({
+        id: 'sky_hotel_bus', x: wx(-130), z: wz(196), r: 4.2, label: '酒店门口 · 等 B1 大巴', action: function () { skyGoNearestBus(-130, 196); }
+      });
     // 酒店：电梯上 504 / 504 房门下楼
     reg({
       id: 'sky_hotel_lift', x: wx(-100), z: wz(140), r: 3.2, label: '客房电梯 · 上 5 楼', y: wy(1.4), action: function () {
@@ -2002,38 +2414,80 @@
     return { x: last.x, z: last.z, dx: last.dx, dz: last.dz };
   }
 
+  // R31 真车厢：可进入、可走动、可挑座的大巴（空心中巴，透明车窗，两列 6 排座椅，尾部双开门）
+  var BUS_SEATS = [];
+  (function () {
+    for (var rz = -3.4; rz <= 2.6; rz += 1.2) {
+      BUS_SEATS.push({ x: -0.95, z: rz, y: 0.9, yaw: Math.PI });
+      BUS_SEATS.push({ x: 0.95, z: rz, y: 0.9, yaw: Math.PI });
+    }
+  })();
   function makeBusMesh() {
     var g = new THREE.Group();
-    var body = new W.Builder(), glass = new W.Builder(), trim = new W.Builder();
-    body.box(3.0, 2.7, 10.6, 0, 2.05, 0);
-    body.box(2.82, 0.36, 10.2, 0, 3.52, 0);
-    trim.box(3.04, 0.5, 10.6, 0, 0.85, 0);
-    trim.box(2.7, 0.28, 10.2, 0, 3.72, 0);
-    for (var w = 0; w < 5; w++) {
-      glass.box(0.06, 1.05, 1.55, -1.52, 2.42, -4.0 + w * 1.98);
-      glass.box(0.06, 1.05, 1.55, 1.52, 2.42, -4.0 + w * 1.98);
-    }
-    glass.box(2.5, 1.1, 0.06, 0, 2.5, 5.32);
-    glass.box(2.5, 1.1, 0.06, 0, 2.5, -5.32);
-    g.add(body.mesh(MAT.white, true, true));
-    g.add(glass.mesh(MAT.glassDark, false, false));
-    g.add(trim.mesh(MAT.blue, false, false));
+    function sb(w, h, d, x, y, z, mat, cast) { var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); if (cast) m.castShadow = true; g.add(m); return m; }
+    var whiteM = MAT.white, blueM = MAT.blue;
+    var floorM = new THREE.MeshStandardMaterial({ color: 0x49535c, roughness: 0.82 });
+    var ceilM = new THREE.MeshStandardMaterial({ color: 0xf3f7fa, roughness: 0.9 });
+    var seatM = new THREE.MeshStandardMaterial({ color: 0x2f7fa8, roughness: 0.62 });
+    var seatHi = new THREE.MeshStandardMaterial({ color: 0x56b1da, roughness: 0.58 });
+    var glassWin = new THREE.MeshStandardMaterial({ color: 0xbfe6f7, roughness: 0.06, metalness: 0.25, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide });
+    var darkM = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.8 });
+    var steelM = new THREE.MeshStandardMaterial({ color: 0xcbd6dd, roughness: 0.3, metalness: 0.8 });
+    var lightM = new THREE.MeshBasicMaterial({ color: 0xfff6dd });
+    // 底盘 + 地板 + 车顶 + 顶灯带
+    sb(3.0, 0.22, 10.6, 0, 0.72, 0, whiteM, true);
+    sb(2.84, 0.05, 10.5, 0, 0.855, 0, floorM);
+    sb(3.0, 0.26, 10.6, 0, 3.56, 0, whiteM, true);
+    sb(2.9, 0.05, 10.4, 0, 3.405, 0, ceilM);
+    [-0.62, 0.62].forEach(function (lx2) { sb(0.34, 0.05, 8.6, lx2, 3.36, -0.3, lightM); });
+    // 两侧：下部围板 + 腰线 + 上窗框 + 立柱 + 透明车窗
+    [-1, 1].forEach(function (sx) {
+      sb(0.1, 1.06, 10.6, sx * 1.45, 1.38, 0, whiteM, true);
+      sb(0.11, 0.16, 10.6, sx * 1.45, 1.95, 0, blueM);
+      sb(0.1, 0.5, 10.6, sx * 1.45, 3.2, 0, whiteM);
+      for (var z = -5.1; z <= 5.11; z += 1.7) sb(0.12, 1.26, 0.14, sx * 1.45, 2.42, z, whiteM);
+      sb(0.025, 1.24, 10.0, sx * 1.45, 2.42, 0, glassWin);
+    });
+    // 前后挡风玻璃 + 车头车尾下围
+    sb(2.8, 1.26, 0.03, 0, 2.42, 5.28, glassWin); sb(2.8, 1.26, 0.03, 0, 2.42, -5.28, glassWin);
+    sb(3.0, 0.68, 0.16, 0, 1.12, 5.27, blueM, true); sb(3.0, 0.68, 0.16, 0, 1.12, -5.27, blueM, true);
+    sb(3.0, 0.32, 0.16, 0, 3.28, 5.27, whiteM); sb(3.0, 0.32, 0.16, 0, 3.28, -5.27, whiteM);
+    // 车尾双开门（天蓝门框，中间留 1.2m 上下车通道）
+    [-0.76, 0.76].forEach(function (dx) { sb(0.09, 2.5, 0.1, dx, 2.1, -5.3, blueM); });
+    sb(1.62, 0.1, 0.1, 0, 3.34, -5.3, blueM);
+    // 座椅：两列 × 6 排（带靠背、坐垫、椅腿）
+    BUS_SEATS.forEach(function (s) {
+      sb(0.76, 0.12, 0.6, s.x, 1.1, s.z, seatM);
+      sb(0.76, 0.09, 0.6, s.x, 1.185, s.z, seatHi);
+      sb(0.76, 0.6, 0.1, s.x, 1.5, s.z - 0.3, seatM);
+      sb(0.1, 0.24, 0.32, s.x, 0.98, s.z, darkM);
+    });
+    // 中央扶手杆 + 顶部横杆 + 吊环
+    sb(0.05, 0.05, 9.4, 0, 3.22, -0.5, steelM);
+    [-1.6, 0, 1.6].forEach(function (z) { sb(0.05, 0.5, 0.05, 0, 2.95, z, steelM); });
+    for (var hz = -3.8; hz <= 3.4; hz += 0.9) { var hr = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.022, 6, 12), steelM); hr.position.set(0, 2.96, hz); g.add(hr); }
+    // 驾驶区（车头右侧仪表台 + 方向盘）
+    sb(1.1, 0.72, 0.42, 0.95, 1.22, 4.55, darkM, true);
+    sb(1.0, 0.08, 0.34, 0.95, 1.6, 4.52, seatM);
+    var wh = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 6, 16), darkM); wh.position.set(0.95, 1.5, 4.22); wh.rotation.x = 0.55; g.add(wh);
     // 车轮
     var wheelMat = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.8 });
     [-3.6, 3.4].forEach(function (wz) {
       [-1.52, 1.52].forEach(function (wxx) {
-        var wm = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.26, 12), wheelMat);
+        var wm = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.26, 14), wheelMat);
         wm.rotation.z = Math.PI / 2; wm.position.set(wxx, 0.5, wz); g.add(wm);
+        var hub2 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.28, 10), steelM);
+        hub2.rotation.z = Math.PI / 2; hub2.position.set(wxx, 0.5, wz); g.add(hub2);
       });
     });
-    // 车顶空调 + 线路牌
-    body.box(1.6, 0.3, 3.2, 0, 3.85, -0.6);
+    // 车顶空调 + 前后线路牌
+    sb(1.6, 0.3, 3.2, 0, 3.86, -0.6, whiteM);
     var tex = XF.world.mats.textTexture('B1 新城环线', { w: 384, h: 96, bg: '#123f57', fg: '#ffe9b8', size: 40 });
     var pl = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.42), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-    pl.position.set(0, 3.28, 5.34); g.add(pl);
+    pl.position.set(0, 3.28, 5.355); g.add(pl);
     var tex2 = XF.world.mats.textTexture('新城环线 · 大巴', { w: 384, h: 96, bg: '#123f57', fg: '#eaf8ff', size: 36 });
-    var pl2 = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.4), new THREE.MeshBasicMaterial({ map: tex2, toneMapped: false }));
-    pl2.position.set(-1.54, 2.5, 0); pl2.rotation.y = -Math.PI / 2; g.add(pl2);
+    var pl2 = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.36), new THREE.MeshBasicMaterial({ map: tex2, toneMapped: false }));
+    pl2.position.set(0, 1.18, -5.36); pl2.rotation.y = Math.PI; g.add(pl2);
     return g;
   }
 
@@ -2042,7 +2496,9 @@
     S.buses = [];
     for (var i = 0; i < 3; i++) {
       var m = makeBusMesh(); S.group.add(m);
-      S.buses.push({ obj: m, s: i * busRouteLen / 3, px: 0, pz: 0, ang: 0 });
+      var si0 = [1, 3, 5][i], busRec = { obj: m, s: BUS_STOPS[si0].s, px: 0, pz: 0, ang: 0, wait: [9, 6, 4][i], atStop: si0, justLeft: 0, route: null };
+      busRec.route = { id: 'sky_b1', kind: 'bus', cabin: m, bw: 1.05, bl: 4.7, floorY: 0.9, seats: BUS_SEATS, name: 'B1 环新城线', bus: busRec };
+      S.buses.push(busRec);
     }
     // 站台
     S.busStops = [];
@@ -2077,37 +2533,65 @@
     }
   }
 
+  // R31：真实等车——车不在站台上就直接按 E，不会再瞬移一辆车过来，只会告诉你下一班几分钟到
   function skyBoard(st) {
     var P = XF.player; if (!P) return;
-    if (S.busRide) return;
-    var bus = null, best = 1e9;
+    if (P.riding || S.busRide) return;
+    var si = st ? st.si : -1, stLocal = BUS_STOPS[si];
+    if (!stLocal) return;
     for (var i = 0; i < S.buses.length; i++) {
       var b = S.buses[i];
-      var d = Math.abs(b.s - st.s);
-      d = Math.min(d, busRouteLen - d);
-      if (d < best) { best = d; bus = b; }
+      if (b.wait > 0 && b.atStop === si) { boardBus(b); return; }
     }
-    if (!bus) return;
-    // 车停在站台（最近的车直接靠站，避免久等）
-    bus.s = st.s; bus.wait = 2.2;
-    var target = null, tbest = 1e9;
-    BUS_STOPS.forEach(function (s2) {
-      var d2 = (s2.s - bus.s + busRouteLen) % busRouteLen;
-      if (d2 > 6 && d2 < tbest) { tbest = d2; target = s2; }
-    });
-    S.busRide = { bus: bus, target: target, t: 0 };
-    P.inputLocked = true;
-    if (XF.ui.hud) XF.ui.hud.toast('车门 “嗤” 地打开，你上了 B1 环新城线');
+    var eta = 999;
+    for (var j = 0; j < S.buses.length; j++) {
+      var b2 = S.buses[j];
+      var d = (stLocal.s - b2.s + busRouteLen) % busRouteLen;
+      var tt = d / 7.2 + (b2.wait > 0 ? b2.wait : 0);
+      if (tt < eta) eta = tt;
+    }
+    if (XF.ui.hud) XF.ui.hud.toast('🚌 B1 环新城线 · 最近一班约 ' + Math.max(1, Math.ceil(eta)) + ' 秒后进站，请站台稍候');
+  }
+  function boardBus(b) {
+    var P = XF.player; if (!P || P.riding) return;
+    P.riding = { route: b.route, lx: 0, lz: 2.2, ly: 0.9, seated: null };
+    P.vx = P.vz = P.vy = 0; P.onGround = true; P.inputLocked = false; P.hidden = false;
+    if (XF.ui.hud) XF.ui.hud.toast('🚌 已上「B1 环新城线」· 用 WASD 在车厢里走动，靠近座位按 E 坐');
+    if (XF.audio && XF.audio.ready) XF.audio.sfx('door');
+    if (b.wait < 1.6) b.wait = 1.6;
+  }
+  function busAlight(b) {
+    var P = XF.player, st = BUS_STOPS[b.atStop]; if (!st) return;
+    var dx = st.lx < 0 ? -1.6 : 1.6, dz = 2.9;
+    P.riding = null; P.camSnap = true;
+    P.teleport(wx(st.lx + dx), wy(0.14), wz(st.lz + dz), Math.PI, true);
+    if (XF.ui.hud) XF.ui.hud.toast('“' + st.name + '”到了，车门打开');
     if (XF.audio && XF.audio.ready) XF.audio.sfx('door');
   }
 
   function updateBuses(dt) {
     if (!S.buses) return;
-    var P = XF.player;
+    var P = XF.player, I = XF.input;
+    var prom = '';
+    var KE = '<span class="k">E</span>';
+    var pressE = !!(P && !P.inputLocked && I && I.keyWas && I.keyWas('KeyE') && !(XF.ui && XF.ui.dialogue && XF.ui.dialogue.active));
     for (var i = 0; i < S.buses.length; i++) {
       var b = S.buses[i];
-      if (b.wait > 0) { b.wait -= dt; }
-      else if (!(S.busRide && S.busRide.bus === b)) { b.s = (b.s + 7.2 * dt) % busRouteLen; }
+      if (b.wait > 0) {
+        b.wait -= dt;
+        if (b.wait <= 0) { b.wait = 0; b.atStop = -1; b.justLeft = 0.6; }
+      } else {
+        var ds = (S.busRide && S.busRide.bus === b ? 6.4 : 7.2) * dt;
+        var prev = b.s;
+        b.s = (b.s + ds) % busRouteLen;
+        if (b.justLeft > 0) b.justLeft -= dt;
+        if (b.atStop < 0) {
+          for (var k = 0; k < BUS_STOPS.length; k++) {
+            var dStop = (BUS_STOPS[k].s - prev + busRouteLen) % busRouteLen;
+            if (dStop > 0.0005 && dStop <= ds + 0.02) { b.atStop = k; b.wait = 2.8; b.s = BUS_STOPS[k].s; break; }
+          }
+        }
+      }
       var pt = busPointAt(b.s);
       b.px = pt.x; b.pz = pt.z;
       b.obj.position.set(wx(pt.x), wy(0.1), wz(pt.z));
@@ -2116,6 +2600,33 @@
       b.ang = ang;
       b.obj.visible = true;
     }
+    // 车上的玩家：车厢内走动 / 挑座 / 到站自己下车
+    var rd = P && P.riding && P.riding.route && P.riding.route.id === 'sky_b1' ? P.riding : null;
+    if (rd) {
+      var bb = rd.route.bus, T = XF.transport;
+      if (bb.atStop >= 0 && bb.wait > 0) {
+        var stName = BUS_STOPS[bb.atStop].name;
+        var near = T ? T.nearDoor(rd) : rd.lz < -4.2;
+        if (near || rd.seated) prom = '已到站 <b>' + stName + '</b> · ' + KE + '下车' + (rd.seated ? '（先起身再下车）' : '');
+        else prom = '已到站 <b>' + stName + '</b> · 走到车尾门边 ' + KE + '下车 · ' + KE + '坐/起身';
+        if (pressE && T) {
+          if (rd.seated) { T.toggleSeat(rd); pressE = false; }
+          else if (near) { busAlight(bb); pressE = false; }
+        }
+      } else if (bb.atStop < 0) {
+        var bestD = 1e9, nextS = null;
+        for (var n = 0; n < BUS_STOPS.length; n++) {
+          var dn = (BUS_STOPS[n].s - bb.s + busRouteLen) % busRouteLen;
+          if (dn > 3 && dn < bestD) { bestD = dn; nextS = BUS_STOPS[n]; }
+        }
+        if (nextS) prom = '下一站 <b>' + nextS.name + '</b> · 约 ' + Math.max(1, Math.ceil(bestD / 7.2)) + ' 秒 · WASD 走动 · ' + KE + '坐/起身';
+        if (pressE && T) {
+          if (rd.seated) { T.toggleSeat(rd); pressE = false; }
+          else if (Math.min.apply(null, BUS_SEATS.map(function (s) { return Math.hypot(rd.lx - s.x, rd.lz - s.z); })) < 0.46) { T.toggleSeat(rd); pressE = false; }
+        }
+      }
+    }
+    if (prom && XF.transport) XF.transport._extPrompt = prom;
     var R = S.busRide;
     if (R) {
       var bb = R.bus; bb.s = (bb.s + 6.4 * dt) % busRouteLen;
@@ -2152,6 +2663,7 @@
     buildTower();
     buildClouds();
     buildDog();
+    buildHeroResidence();
     interactionSetup();
     // 云海（开场那块 7000×7000 的云海正好铺到新城脚下）
     if (XF.sky && XF.sky.cloudSea) XF.sky.cloudSea.visible = true;
@@ -2159,6 +2671,17 @@
     if (XF.game && XF.game.registerInteractable) {
       reg({ id: 'sky_hotel_door', x: wx(-130), z: wz(184), r: 3.2, label: '走进云巅之光酒店大堂', action: function () { XF.ui.hud.toast('自动门滑开，雪松和臭氧的清新香气扑面而来'); } });
       reg({ id: 'sky_memorial_door', x: wx(120), z: wz(181), r: 3.2, label: '走进新生纪纪念馆', action: function () { XF.ui.hud.toast('展厅里很安静，只有全息投影低低的嗡鸣'); } });
+    }
+    // R31 自测钩子：?trtest=b1 —— 3s 后在最近站台按 E 等车/上车，定时打印状态
+    if (/[?&]trtest=b1/.test(location.search || '')) {
+      var tlog = function (tag) {
+        try {
+          var P = XF.player, bs = (S.buses || []).map(function (b) { return b.atStop + ':' + b.wait.toFixed(1); }).join('|');
+          console.log('[B1TEST]', tag, 'ply', P.x.toFixed(1), P.y.toFixed(2), P.z.toFixed(1), 'riding', P.riding ? P.riding.route.id : 'no', 'seated', P.riding && P.riding.seated ? 'y' : 'n', 'buses', bs);
+        } catch (e) { console.log('[B1TEST] err', e && e.message); }
+      };
+      setTimeout(function () { try { var P = XF.player, best = null, bd = 1e9; S.busStops.forEach(function (s) { var d = Math.hypot(s.x - P.x, s.z - P.z); if (d < bd) { bd = d; best = s; } }); console.log('[B1TEST] press at', best && best.name, bd.toFixed(1)); if (best) S.skyBoard(best); } catch (e) { console.log('[B1TEST] call err', e && e.message); } }, 3000);
+      [5000, 8000, 11000, 14000, 18000, 22000].forEach(function (d) { setTimeout(function () { tlog('t' + d); if (d === 14000 || d === 22000) { try { var P = XF.player; var best = null, bd = 1e9; S.busStops.forEach(function (s) { var dd = Math.hypot(s.x - P.x, s.z - P.z); if (dd < bd) { bd = dd; best = s; } }); if (!P.riding && best) S.skyBoard(best); } catch (e2) { } } }, d); });
     }
   };
 
@@ -2200,8 +2723,16 @@
       if (a.type === 'spin') a.obj.rotation.y += a.speed * dt;
     }
     if (S.dog && S.dog.visible) {
-      S.dog.position.y = wy(0.12) + Math.sin((performance.now() || 0) * 0.002) * 0.03;
+      var tnow = performance.now() || 0;
+      S.dog.position.y = wy(0.12) + Math.sin(tnow * 0.002) * 0.03;
+      // 考据：小方趣生活1 第22章 金属尾巴慢悠悠左右晃动 + 蓝色关节灯呼吸
+      if (S.dogTail) S.dogTail.rotation.y = Math.sin(tnow * 0.003) * 0.5;
+      if (S.dogGlow) S.dogGlow.material.color.setHSL(0.55, 0.9, 0.55 + Math.sin(tnow * 0.004) * 0.12);
     }
+    // 考据：小方趣生活1 第21章 纪念馆影像幕幽光缓动（透明度呼吸）
+    if (S.memorialScreens) S.memorialScreens.forEach(function (scr, i) {
+      if (scr.material) scr.material.opacity = 0.82 + 0.18 * Math.sin((performance.now() || 0) * 0.002 + i);
+    });
     // 掉下云端：被云托回广场
     if (P && !P.hidden) {
       var inCity = Math.abs(P.x - S.x) < 400 && Math.abs(P.z - S.z) < 600;

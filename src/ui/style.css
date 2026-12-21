@@ -1579,3 +1579,42 @@ html, body{ background:#0a1420; }
   .std-btn{padding:8px 10px;font-size:11px}
   .std-info p{display:none}
 }
+
+/* ================= 性能：关闭 HUD 上的 backdrop-filter（毛玻璃） =================
+   原因：backdrop-filter 会让浏览器每帧把底下的 WebGL 画布读回来做一次高斯模糊；
+   HUD 上常驻的玻璃元素有 .panel / .hud-chip / .quest-box / .keyhint / #interact / #deliveryBar 六七块，
+   4K 下每帧光模糊就要几十毫秒，而且和游戏内画质选项完全无关 —— 这是“最低画质还卡”的主因之一。
+   改成不透明一点的纯色底，观感几乎一致，帧时间直接掉一大截。 */
+:root { --glass: rgba(9, 18, 30, 0.86); --glass-2: rgba(11, 22, 36, 0.95); }
+* { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+
+/* ===== R35：可点击控件光标 + 键盘焦点环 + 低配/手机端减负 ===== */
+button, a[href], input, select, textarea, [onclick], [role="button"], .pcard, .clickable, .cs-row, .opt, .hud-click, .roundbtn { cursor: pointer; }
+.opt { cursor: pointer; }
+button:disabled, input:disabled, select:disabled { cursor: not-allowed; }
+.kb-focus { outline: 3px solid #29d3ff !important; outline-offset: 2px !important; box-shadow: 0 0 0 5px rgba(41, 211, 255, 0.28) !important; border-radius: 8px; }
+html.low-spec .hud-chip, html.low-spec .roundbtn { transition-duration: 0.05s !important; }
+html.low-spec .glass, html.low-spec .panel, html.low-spec .modal { box-shadow: none !important; }
+html.no-gpu canvas#gl { image-rendering: auto; }
+html.is-mobile .roundbtn { width: 42px; height: 42px; }
+html.is-mobile .hud-chip { font-size: 12px; }
+
+/* ===== R36：手机端虚拟摇杆与触屏按钮 ===== */
+#mobCtrl { position: fixed; inset: 0; z-index: 650; pointer-events: none; display: none; opacity: 0; transition: opacity .2s; font-family: inherit; }
+#mobCtrl.on { display: block; opacity: 1; }
+#mobStick { position: absolute; left: 26px; bottom: 34px; width: 138px; height: 138px; border-radius: 50%; pointer-events: auto; touch-action: none;
+  background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.16), rgba(10,24,40,.28)); border: 2px solid rgba(255,255,255,.42); box-shadow: 0 4px 18px rgba(0,0,0,.25); }
+#mobKnob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: 0; transform: translate(-50%,-50%); border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #a8e6ff 55%, #4fb9e8); border: 2px solid rgba(255,255,255,.85); box-shadow: 0 3px 12px rgba(0,0,0,.35); }
+#mobBtns { position: absolute; right: 22px; bottom: 30px; width: 186px; height: 196px; pointer-events: none; }
+.mob-btn { position: absolute; pointer-events: auto; touch-action: none; border: 2px solid rgba(255,255,255,.5); background: rgba(12,28,46,.5); color: #fff; font-weight: 800;
+  border-radius: 50%; width: 58px; height: 58px; font-size: 14px; display: flex; align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; }
+.mob-btn.down { background: rgba(64,170,235,.72); transform: scale(.94); }
+.mob-btn.on { background: rgba(255,176,64,.75); border-color: #ffe0a8; }
+.mob-btn.mob-big { width: 74px; height: 74px; right: 0; bottom: 18px; font-size: 16px; background: rgba(20,120,200,.58); }
+.mob-btn[data-key="Space"] { right: 82px; bottom: 0; }
+.mob-btn[data-key="ShiftLeft"] { right: 86px; bottom: 68px; }
+.mob-btn.mob-sm { width: 46px; height: 46px; font-size: 12px; background: rgba(12,28,46,.42); }
+.mob-btn[data-key="KeyP"] { left: 0; top: 0; }
+.mob-btn[data-key="KeyM"] { left: 54px; top: 0; }
+html.is-mobile .hud-chip { pointer-events: auto; }

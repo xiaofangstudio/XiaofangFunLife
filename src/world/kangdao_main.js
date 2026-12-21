@@ -109,6 +109,13 @@
     // 屋顶水箱 / 设备
     box(g, 5, 2.2, 4, HX + 20, topY + 6.5, tz - 5, M.stone);
     box(g, 4, 1.8, 4, HX - 22, topY + 6.5, tz - 4, M.stone);
+    // 考据：小方趣生活2 第62章 顶层观光厅外观：环形观景望远镜
+    [[-14, tz + 6], [14, tz + 6]].forEach(function (p) {
+      cyl(g, 0.09, 0.12, 1.1, p[0], topY + 0.5, p[1], M.steelDark, 8);
+      var tel = cyl(g, 0.13, 0.19, 0.85, p[0], topY + 1.5, p[1], M.steel, 10);
+      tel.rotation.x = -0.75;
+      cyl(g, 0.05, 0.05, 0.9, p[0] - 0.4, topY + 0.5, p[1], M.steelDark, 6);
+    });
 
     // ---- 3F 屋顶缆车站（西翼屋顶）：玻璃雨棚 + 3 条索道桅杆 ----
     var roofY = baseY + podH + 0.55;
@@ -204,6 +211,15 @@
       var px = -30 + Math.cos(ang) * 49.5, pz = -15 + Math.sin(ang) * 49.5;
       K.palm(g, px, pz, 1.0 + (a % 3) * 0.1, 500 + a);
     }
+    // 考据：小方趣生活2 第60章 酒店后花园海滨步道：花坛、长椅、灯柱
+    [[-44, 30], [-16, 30]].forEach(function (p) {
+      K.flowerPatch(g, p[0], p[1] - 1.4, 6, 3, 610 + p[0], M.pink);
+      var t = new THREE.Group(); t.position.set(p[0], D - 0.22, p[1]); g.add(t);
+      box(t, 2.4, 0.14, 0.7, 0, 0.5, 0, M.teak);
+      box(t, 2.4, 0.6, 0.12, 0, 0.62, -0.34, M.teak);
+      box(t, 0.14, 0.5, 0.6, -1.0, 0, 0, M.steelDark); box(t, 0.14, 0.5, 0.6, 1.0, 0, 0, M.steelDark);
+    });
+    [[-52, 32], [-8, 32]].forEach(function (p) { K.lamp(g, p[0], p[1], 3.2, M.lampWarm); });
     K.parts.poolBlock = { x: -30, z: -15, r: 60 };
   }
 
@@ -247,6 +263,23 @@
       cyl(g, 0.1, 0.14, 0.72, tx, ty, tz, M.woodDark, 8);
       for (var k = 0; k < 4; k++) { var a = k * PI / 2 + 0.4; cyl(g, 0.24, 0.28, 0.46, tx + Math.cos(a) * 1.35, ty, tz + Math.sin(a) * 1.35, M.redDark, 8); }
     }
+    // 考据：小方趣生活2 第56章 老陈记猪脚饭：卤锅、案板、菜单灯箱；大排档棚顶串灯
+    (function () {
+      var py = gy(-70, -167.8);
+      cyl(g, 0.85, 0.75, 0.55, -70, py, -167.8, M.dark, 14);              // 卤锅
+      cyl(g, 0.7, 0.7, 0.1, -70, py + 0.55, -167.8, M.steelDark, 14);    // 锅盖
+      sph(g, 0.16, -70, py + 0.72, -167.8, M.gold, 8, 6);               // 锅盖钮
+      box(g, 1.7, 0.1, 0.85, -74.6, py + 0.05, -167.4, M.wood);         // 案板
+      box(g, 1.5, 0.06, 0.7, -74.6, py + 0.16, -167.4, M.woodDark);
+      sign(g, '卤味猪脚 · 例汤', -70, py + 2.6, -166.7, 0, 5.2, 0.9, { tw: 512, th: 96, bg: '#5a2416', fg: '#ffe6b0', size: 44 });
+      // 棚顶串灯（沿街一串小彩灯）
+      var ly = gy(-70, -166.6) + 3.9;
+      box(g, 84, 0.05, 0.05, -36, ly, -166.6, M.woodDark);
+      for (var bl = 0; bl < 50; bl++) {
+        var bx2 = -78 + bl * 1.68;
+        sph(g, 0.16, bx2, ly - 0.28, -166.6, [M.neonWarm, M.neonPink, M.red, M.yellow][bl % 4], 8, 6);
+      }
+    })();
     // 后街路灯 + 垃圾桶 + 长椅
     [-88, -58, -28, 2].forEach(function (lx) { K.lamp(g, lx, -151, 3.2, M.lampWarm); });
     K.fence(g, -88, -174.6, 12, -174.6, 2.2, M.woodDark, 4);
@@ -327,6 +360,10 @@
     box(g, 10, 0.4, 7, cx, cy + 4.4, cz, M.roofBlue);
     box(g, 5, 2.7, 0.3, cx, cy, cz + 3.05, M.glass);
     sign(g, '金沙便利店', cx, cy + 5.3, cz + 3.6, 0, 7, 1.1, { tw: 512, th: 96, bg: '#f26b4f', fg: '#ffffff', size: 60 });
+    // 考据：小方趣生活2 第62章 沙滩便利店：冷饮冰柜（玻璃门 + 层架）
+    box(g, 1.9, 1.7, 0.75, cx - 2.2, cy + 0.1, cz + 2.4, M.glassDark);
+    box(g, 1.7, 0.12, 0.6, cx - 2.2, cy + 0.5, cz + 2.4, M.white);
+    box(g, 1.7, 0.12, 0.6, cx - 2.2, cy + 1.05, cz + 2.4, M.white);
     K.collBox(cx, cz, 9.2, 6.2, cy - 0.4, cy + 4.6, 'kd_shop');
 
     // ---- 冲洗区 ----
@@ -338,6 +375,29 @@
     }
     box(g, 0.2, 1.9, 2.2, wx + 3.4, wy, wz, M.teak);
     sign(g, '冲洗区', wx + 1.8, wy + 3.3, wz + 0.2, 0, 3.2, 0.7, { tw: 256, th: 80, bg: '#2e6f8a', fg: '#ffffff', size: 48 });
+
+    // 考据：小方趣生活2 第62章 金沙海滩：浮球线、救生岗高椅、救生衣挂钩板
+    for (var bu = 0; bu < 12; bu++) {
+      var bux = 64 + bu * 7.5, buz = 292 + Math.sin(bu * 0.8) * 2;
+      sph(g, 0.3, bux, K.SEA + 0.15, buz, bu % 2 ? M.orange : M.yellow, 8, 6);
+    }
+    (function () {
+      var lx = 92, lz = 268, ly = gy(lx, lz);
+      [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]].forEach(function (o) {
+        box(g, 0.14, 1.9, 0.14, lx + o[0], ly, lz + o[1], M.woodDark);
+      });
+      box(g, 1.8, 0.14, 1.6, lx, ly + 1.9, lz, M.wood);
+      box(g, 1.8, 0.9, 0.12, lx, ly + 2.0, lz - 0.72, M.wood);
+      box(g, 0.12, 0.8, 0.12, lx - 0.7, ly + 1.2, lz, M.woodDark);
+      box(g, 0.12, 0.8, 0.12, lx + 0.7, ly + 1.2, lz, M.woodDark);
+      sign(g, '救生岗', lx, ly + 3.1, lz - 0.7, 0, 3, 0.6, { tw: 256, th: 64, bg: '#1c5c74', fg: '#fff3d0', size: 36 });
+    })();
+    // 救生衣挂钩板（潜水小屋侧墙）
+    box(g, 2.0, 1.5, 0.12, dx - 5.4, dy + 0.6, dzy + 2.6, M.woodDark);
+    for (var v = 0; v < 4; v++) {
+      box(g, 0.4, 0.7, 0.18, dx - 6.1 + v * 0.47, dy + 0.8, dzy + 2.7, M.orange);
+      box(g, 0.18, 0.2, 0.2, dx - 6.1 + v * 0.47, dy + 1.25, dzy + 2.7, M.white);
+    }
 
     // ---- 租伞区 / 躺椅 ----
     var umCols = [M.red, M.yellow, M.teal, M.pink, M.blue, M.orange];
@@ -543,6 +603,67 @@
     K.collBox(cx - rT - 2.2, cz, 6.0, 16.2, cy - 1, cy + 9.2, 'kd_porch');
     K.collCircle(cx, cz, rT + 1.2, cy - 1, cy + wallH, 'kd_tent');
     K.parts.tent = { x: cx, z: cz, r: rT };
+
+    // 考据：小方趣生活2 第58章 马戏帐篷外侧演出海报：小狗钻圈 / 鹦鹉骑车 / 白马 / 摩托飞笼剪影
+    function poster(lx, lz, ry, title, draw) {
+      var cv = document.createElement('canvas'); cv.width = 256; cv.height = 320;
+      var p = cv.getContext('2d');
+      p.fillStyle = '#f6e7c6'; p.fillRect(0, 0, 256, 320);
+      p.strokeStyle = '#8e2438'; p.lineWidth = 5; p.fillStyle = '#8e2438';
+      draw(p);
+      p.fillStyle = '#8e2438'; p.fillRect(0, 262, 256, 58);
+      p.fillStyle = '#ffe9a8'; p.font = 'bold 28px sans-serif'; p.textAlign = 'center'; p.fillText(title, 128, 299);
+      var tex = U.tex(cv, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping });
+      var m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.2), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+      m.position.set(lx, gy(lx, lz) + 2.2, lz); m.rotation.y = ry; m.userData.noMerge = true; g.add(m);
+    }
+    poster(cx - rT - 2.6, cz - 7, -PI / 2, '小狗钻圈', function (p) {
+      p.beginPath(); p.arc(128, 150, 68, 0, TAU); p.stroke();
+      p.beginPath(); p.ellipse(128, 176, 34, 19, 0, 0, TAU); p.fill();
+      p.beginPath(); p.arc(128, 150, 17, 0, TAU); p.fill();
+      p.beginPath(); p.moveTo(118, 138); p.lineTo(112, 124); p.lineTo(124, 132); p.fill();
+      p.beginPath(); p.moveTo(138, 138); p.lineTo(144, 124); p.lineTo(132, 132); p.fill();
+    });
+    poster(cx - rT - 2.6, cz + 7, -PI / 2, '鹦鹉骑车', function (p) {
+      p.beginPath(); p.arc(128, 204, 28, 0, TAU); p.stroke();
+      p.beginPath(); p.ellipse(128, 148, 21, 27, 0, 0, TAU); p.fill();
+      p.beginPath(); p.moveTo(146, 142); p.lineTo(162, 150); p.lineTo(146, 156); p.fill();
+      p.beginPath(); p.ellipse(128, 116, 10, 14, 0, 0, TAU); p.fill();
+    });
+    poster(cx - 12, cz + rT + 0.4, 0, '白马', function (p) {
+      p.fillRect(92, 150, 72, 34);
+      p.fillRect(150, 112, 20, 42);
+      p.fillRect(160, 102, 28, 20);
+      p.fillRect(100, 184, 12, 30); p.fillRect(146, 184, 12, 30);
+    });
+    poster(cx + 12, cz + rT + 0.4, 0, '摩托飞笼', function (p) {
+      p.beginPath(); p.ellipse(128, 150, 68, 78, 0, 0, TAU); p.stroke();
+      p.beginPath(); p.arc(104, 196, 16, 0, TAU); p.stroke();
+      p.beginPath(); p.arc(152, 196, 16, 0, TAU); p.stroke();
+      p.beginPath(); p.moveTo(104, 196); p.lineTo(128, 160); p.lineTo(152, 196); p.stroke();
+      p.beginPath(); p.arc(128, 146, 14, 0, TAU); p.fill();
+    });
+    // 动物雕塑小件（拱门两侧，低面数）
+    function animal(x, z, ry, col, kind) {
+      var t = new THREE.Group(); t.position.set(x, gy(x, z), z); t.rotation.y = ry; g.add(t);
+      if (kind === 'horse') {
+        box(t, 1.5, 0.85, 0.6, 0, 0.5, 0, col);
+        box(t, 0.4, 1.0, 0.4, 0.7, 1.1, 0, col);
+        box(t, 0.55, 0.4, 0.35, 0.95, 1.55, 0, col);
+        [[-0.6, -0.2], [-0.6, 0.2], [0.5, -0.2], [0.5, 0.2]].forEach(function (o) { box(t, 0.18, 0.7, 0.18, o[0], 0, o[1], col); });
+      } else if (kind === 'dog') {
+        box(t, 1.0, 0.55, 0.5, 0, 0.35, 0, col);
+        sph(t, 0.3, 0.7, 0.75, 0, col, 8, 6);
+        cone(t, 0.12, 0.3, 0.55, 0.9, 0.85, 0, col, 6);
+      } else {
+        box(t, 1.6, 1.0, 0.9, 0, 0.55, 0, col);
+        sph(t, 0.42, 0.95, 0.95, 0, col, 8, 6);
+        cyl(t, 0.12, 0.16, 0.7, 1.1, 0.5, 0, col, 8);
+      }
+    }
+    animal(157, 56, 0.4, M.stone, 'elephant');
+    animal(179, 56, -0.5, M.sand, 'horse');
+    animal(157, 68, 1.2, M.stoneWarm, 'dog');
 
     // ---- 跳楼机（(185, 95)，总高 21m）----
     var jx = 185, jz = 95, jy = gy(jx, jz);

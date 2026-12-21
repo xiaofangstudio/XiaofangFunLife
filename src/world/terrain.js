@@ -104,9 +104,9 @@
       geo.translate(CX, 0, CZ);
       var pos = geo.attributes.position;
       var colors = new Float32Array(pos.count * 3);
-      var cA = new THREE.Color(), cCity = new THREE.Color(0x646a72), cConcrete = new THREE.Color(0x8a8f94);
+      var cA = new THREE.Color(), cCity = new THREE.Color(0x7d786e), cConcrete = new THREE.Color(0x9a948a);
       var cSand = new THREE.Color(0xb68a50), cWet = new THREE.Color(0x96784d), cEdge = new THREE.Color(0xa8957a);
-      var cGrass = new THREE.Color(0x3d6a2c), cGrass2 = new THREE.Color(0x5d8a3a);
+      var cGrass = new THREE.Color(0x55792f), cGrass2 = new THREE.Color(0x7d9c42);
       var cDry = new THREE.Color(0x7d773c), cDirt = new THREE.Color(0x6c5a40);
       var cRock = new THREE.Color(0x7a766e), cRockD = new THREE.Color(0x524f49), cPeb = new THREE.Color(0x93886f);
       var cDeep = new THREE.Color(0x1d3d4a), cShallowBed = new THREE.Color(0x3b6c70);

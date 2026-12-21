@@ -41,10 +41,10 @@
   M.build = function () {
     // 沥青
     var c = U.canvas(256, 256, function (ctx, w, h) {
-      ctx.fillStyle = '#3a3d42'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#4d4a44'; ctx.fillRect(0, 0, w, h);
       var r = U.rng(101);
       for (var i = 0; i < 5200; i++) {
-        var g = 40 + Math.floor(r() * 42);
+        var g = 52 + Math.floor(r() * 42);
         ctx.fillStyle = 'rgba(' + g + ',' + (g + 2) + ',' + (g + 5) + ',' + (0.25 + r() * 0.4) + ')';
         ctx.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2);
       }
@@ -57,15 +57,15 @@
 
     // 人行道地砖
     var sw = U.canvas(256, 256, function (ctx, w, h) {
-      ctx.fillStyle = '#9aa0a4'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#a8a294'; ctx.fillRect(0, 0, w, h);
       var r = U.rng(202); var n = 4, s = w / n;
       for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) {
-        var v = 150 + Math.floor(r() * 26);
-        ctx.fillStyle = 'rgb(' + v + ',' + (v + 2) + ',' + (v + 3) + ')';
+        var v = 158 + Math.floor(r() * 26);
+        ctx.fillStyle = 'rgb(' + v + ',' + (v - 3) + ',' + (v - 10) + ')';
         ctx.fillRect(i * s + 1.5, j * s + 1.5, s - 3, s - 3);
         for (var k = 0; k < 30; k++) { ctx.fillStyle = 'rgba(60,60,60,' + (r() * 0.12) + ')'; ctx.fillRect(i * s + r() * s, j * s + r() * s, 2, 2); }
       }
-      ctx.strokeStyle = 'rgba(70,74,78,.65)'; ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(88,82,72,.65)'; ctx.lineWidth = 2;
       for (var q = 0; q <= n; q++) { ctx.beginPath(); ctx.moveTo(q * s, 0); ctx.lineTo(q * s, h); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, q * s); ctx.lineTo(w, q * s); ctx.stroke(); }
     });
     M.sidewalk = new THREE.MeshStandardMaterial({ map: U.tex(sw), roughness: 0.88, metalness: 0.0 });

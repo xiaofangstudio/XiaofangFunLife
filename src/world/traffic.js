@@ -163,33 +163,47 @@
     });
     Tr.intersections = inter;
 
-    // 信号灯：每个路口 4 根杆，每根 3 灯。灯面分别朝东西向车与南北向车。
-    var ewG = [], nsG = [];
-    var poleGeoms = [];
+    // R38 信号灯重做：每个路口 4 根立杆 + 朝路口伸出的横臂，车道上方悬真正的信号灯箱——
+    // 竖排三灯（上红 / 中黄 / 下绿），绿灯位随信号相位切换红 ↔ 绿，路口很远就能看清。
+    var ewG = [], nsG = [], poleGeoms = [], darkG = [];
+    function lamp(level, size) { // level: 0=红 1=黄 2=绿
+      var g = new THREE.BoxGeometry(size[0], 0.21, size[2]);
+      g.translate(level[0], level[1], level[2]); return g;
+    }
     inter.forEach(function (it) {
-      var hwA = it.ew.hw + 1.2, hwB = it.ns.hw + 1.2;
-      [[hwB, hwA], [-hwB, -hwA], [hwB, -hwA], [-hwB, hwA]].forEach(function (o, k) {
+      var hwA = it.ew.hw + 1.4, hwB = it.ns.hw + 1.4;
+      [[hwB, hwA], [-hwB, -hwA], [hwB, -hwA], [-hwB, hwA]].forEach(function (o) {
         var px = it.x + o[0], pz = it.z + o[1];
-        poleGeoms.push(colorCyl(0.1, 0.12, 5.2, 6, px, 2.6, pz, [0.42, 0.46, 0.5], false));
-        // 横向悬臂
-        poleGeoms.push(colorBox(0.14, 0.14, 1.6, px, 5.1, pz, [0.42, 0.46, 0.5]));
-        // 灯箱
-        var bx = px, bz = pz + (pz > it.z ? -1.6 : 1.6) * 0; // 简化：灯箱挂在杆顶
-        // 朝 ew 的灯（面向 z 方向来车）：放在杆顶盒前后面
-        var boxG = new THREE.BoxGeometry(0.34, 0.95, 0.34); boxG.translate(px, 5.4, pz);
-        poleGeoms.push(boxG);
-        // 灯珠（南北向车看的灯在灯箱的 ±z 面；东西向车看灯在 ±x 面？简化：杆位在四角，灯箱同时向两方向）
-        // 东西向灯：朝 -x/+x 方向
-        var g1 = new THREE.BoxGeometry(0.06, 0.2, 0.24); g1.translate(px + 0.19, 5.68, pz); ewG.push(g1);
-        var g2 = new THREE.BoxGeometry(0.06, 0.2, 0.24); g2.translate(px - 0.19, 5.68, pz); ewG.push(g2);
-        // 南北向灯：朝 -z/+z 方向
-        var g3 = new THREE.BoxGeometry(0.24, 0.2, 0.06); g3.translate(px, 5.68, pz + 0.19); nsG.push(g3);
-        var g4 = new THREE.BoxGeometry(0.24, 0.2, 0.06); g4.translate(px, 5.68, pz - 0.19); nsG.push(g4);
+        var dx = px > it.x ? -1 : 1, dz = pz > it.z ? -1 : 1;
+        poleGeoms.push(colorCyl(0.09, 0.11, 5.6, 6, px, 2.8, pz, [0.42, 0.46, 0.5], false));
+        // —— 东西向灯：横臂沿 x 伸向路口，灯箱悬在东西车道上方，灯面朝 ±x（东西向司机看）——
+        poleGeoms.push(colorBox(1.7, 0.12, 0.12, px + dx * 0.85, 5.5, pz, [0.42, 0.46, 0.5]));
+        var hx = px + dx * 1.62;
+        darkG.push((function () { var g = new THREE.BoxGeometry(0.36, 1.2, 0.42); g.translate(hx, 4.86, pz); return g; })());
+        [-1, 1].forEach(function (f) {
+          [[5.24, 0x520f0f], [4.86, 0x54450c]].forEach(function (lv) {
+            var g = new THREE.BoxGeometry(0.07, 0.22, 0.24); g.translate(hx + f * 0.205, lv[0], pz); darkG.push(g);
+          });
+          var g2 = new THREE.BoxGeometry(0.07, 0.22, 0.24); g2.translate(hx + f * 0.205, 4.48, pz); ewG.push(g2);
+        });
+        // —— 南北向灯：横臂沿 z 伸向路口，灯面朝 ±z（南北向司机看）——
+        poleGeoms.push(colorBox(0.12, 0.12, 1.7, px, 5.5, pz + dz * 0.85, [0.42, 0.46, 0.5]));
+        var hz = pz + dz * 1.62;
+        darkG.push((function () { var g = new THREE.BoxGeometry(0.42, 1.2, 0.36); g.translate(px, 4.86, hz); return g; })());
+        [-1, 1].forEach(function (f) {
+          [[5.24, 0x520f0f], [4.86, 0x54450c]].forEach(function (lv) {
+            var g = new THREE.BoxGeometry(0.24, 0.22, 0.07); g.translate(px, lv[0], hz + f * 0.205); darkG.push(g);
+          });
+          var g2 = new THREE.BoxGeometry(0.24, 0.22, 0.07); g2.translate(px, 4.48, hz + f * 0.205); nsG.push(g2);
+        });
       });
     });
-    // 灯箱各面 3 颗灯（红黄绿），这里只做简易：顶部绿/红圆点切换
     Tr.matEWGreen = new THREE.MeshBasicMaterial({ color: 0x35e07a });
     Tr.matNSGreen = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
+    if (darkG.length) {
+      var dm = new THREE.Mesh(U.mergeGeoms(darkG), new THREE.MeshStandardMaterial({ color: 0x171b20, roughness: 0.55, metalness: 0.35 }));
+      dm.name = 'traffic_boxes'; scene.add(dm);
+    }
     if (ewG.length) {
       var mEW = new THREE.Mesh(U.mergeGeoms(ewG), Tr.matEWGreen); mEW.name = 'lights_ew'; scene.add(mEW);
       var mNS = new THREE.Mesh(U.mergeGeoms(nsG), Tr.matNSGreen); mNS.name = 'lights_ns'; scene.add(mNS);

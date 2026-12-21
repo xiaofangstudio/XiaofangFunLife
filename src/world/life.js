@@ -32,6 +32,7 @@
     MAT.sand = std(0xdcc08a, 0.96);
     MAT.red = std(0xc8503c, 0.75);
     MAT.yellow = std(0xd8b03c, 0.75);
+    MAT.shellPink = std(0xf0b6c8, 0.7);
     MAT.teal = std(0x2f7d7a, 0.7);
     MAT.blue = std(0x3f6f9a, 0.72);
     MAT.glow = new THREE.MeshBasicMaterial({ color: 0xfff1cf });
@@ -316,6 +317,29 @@
       addBox(st.x, st.z, 3.4, 1.6, 1.1, 'stall');
       L.stalls.push(st);
     });
+    // 考据：小方趣生活1 第27章 交换集市分区牌 + 桌面小物（望远镜 / 机械青蛙 / 矿石盒）
+    var zones = ['书摊', '童趣角', '家居区', '绿植角落', '自然科学角'];
+    zones.forEach(function (zn, zi) {
+      var zx = -56 + zi * 28, zz = -102;
+      deco.cyl(MAT.woodDark, 0.05, 0.05, 1.4, 6, zx, 0.7, zz);
+      var ztex = XF.world.mats.textTexture(zn, { w: 256, h: 96, bg: '#2f4a3a', fg: '#fff4d8', size: 36 });
+      var zpl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.6), new THREE.MeshBasicMaterial({ map: ztex, toneMapped: false, side: THREE.DoubleSide }));
+      zpl.position.set(zx, 1.35, zz); scene.add(zpl);
+    });
+    stalls.forEach(function (st, si) {
+      if (si % 3 === 0) { // 望远镜模型
+        deco.cyl(MAT.metal, 0.09, 0.11, 0.3, 10, st.x - 0.9, 1.05, st.z);
+        deco.cyl(MAT.dark, 0.11, 0.11, 0.06, 10, st.x - 0.9, 1.22, st.z);
+      } else if (si % 3 === 1) { // 机械青蛙
+        deco.ico(MAT.leaf2, 0.14, st.x - 0.9, 1.02, st.z, 1.3, 0.7, 1);
+        deco.sphere(MAT.dark, 0.035, st.x - 1.0, 1.12, st.z - 0.08, 1, 1, 1);
+        deco.sphere(MAT.dark, 0.035, st.x - 0.8, 1.12, st.z - 0.08, 1, 1, 1);
+      } else { // 矿石盒
+        deco.box(MAT.woodDark, 0.4, 0.16, 0.3, st.x - 0.9, 1.0, st.z);
+        deco.ico(MAT.stone, 0.08, st.x - 1.0, 1.12, st.z - 0.05, 1, 1.3, 1);
+        deco.ico(MAT.stone, 0.07, st.x - 0.82, 1.1, st.z + 0.06, 1, 1.2, 1);
+      }
+    });
     // 广场：长桌 + 彩旗 + 鸽子
     var rng = U.rng(3388);
     for (var f = 0; f < 5; f++) {
@@ -368,6 +392,14 @@
       deco.box(ui % 2 ? MAT.teal : MAT.red, 1.5, 0.03, 0.9, ux + 1.6, 0.28, uz + 0.8);
       addCyl(ux, uz, 0.3, 2.2, 'umbrella');
     }
+    // 考据：小方趣生活1 第4/41章 沙滩玩具：小桶 + 小铲（沙带边缘，不入水）
+    for (var toy = 0; toy < 6; toy++) {
+      var tox = -920 + toy * 95 + rng() * 12, toz = 1210 + rng() * 26;
+      if (T.sd(tox, toz) > -3) continue;
+      deco.cyl(MAT.flags[toy % 6], 0.14, 0.11, 0.2, 8, tox, 0.1, toz);
+      deco.box(MAT.woodDark, 0.05, 0.3, 0.1, tox + 0.2, 0.2, toz + 0.1, 0.4); // 小铲柄
+      deco.box(MAT.flags[(toy + 2) % 6], 0.12, 0.05, 0.14, tox + 0.2, 0.36, toz + 0.1, 0.4); // 铲头
+    }
     // 野餐桌
     [[-916, 1128], [-836, 1136], [-732, 1124], [-636, 1138], [-520, 1126], [-416, 1134]].forEach(function (pt, pi) {
       deco.box(MAT.wood, 1.9, 0.1, 0.9, pt[0], 0.78, pt[1]);
@@ -397,6 +429,44 @@
     deco.box(MAT.blue, 2.1, 0.1, 0.1, px2 + 2.4, 2.3, pz2 + 0.6);
     [-0.7, 0.7].forEach(function (o) { deco.box(MAT.dark, 0.05, 1.4, 0.05, px2 + 2.4 + o, 1.55, pz2 + 0.6); deco.box(MAT.wood, 0.42, 0.08, 0.24, px2 + 2.4 + o, 0.86, pz2 + 0.6); });
     addBox(px2, pz2, 12.4, 9.4, 2.4, 'playground');
+    // 考据：小方趣生活1 第16章 / 小方趣生活3 第122章 社区游乐场：彩虹贝壳滑梯 / 弹跳床 / 蘑菇座椅 / 遮阳棚 / 大榕树气根
+    // 彩虹贝壳滑梯（塔 + 彩条滑道 + 贝壳顶）
+    deco.box(MAT.wood, 1.1, 1.5, 1.1, px2 - 2.4, 0.85, pz2 - 1.6);
+    [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]].forEach(function (o) { deco.cyl(MAT.woodDark, 0.05, 0.05, 1.6, 6, px2 - 2.4 + o[0], 0.8, pz2 - 1.6 + o[1]); });
+    for (var sl = 0; sl < 5; sl++) {
+      var sm = MAT.flags[sl % 6];
+      var seg = new THREE.BoxGeometry(1.5, 0.08, 0.5); seg.rotateZ(-0.5);
+      seg.translate(px2 - 1.4 + sl * 0.18, 1.35 - sl * 0.22, pz2 - 1.2); deco.add(sm, seg);
+    }
+    deco.ico(MAT.shellPink, 0.6, px2 - 2.4, 1.75, pz2 - 1.6, 1, 0.7, 1); // 贝壳顶
+    // 月球重力弹跳床（圆环护栏 + 弹面）
+    var tpX = px2 + 3.8, tpZ = pz2 - 2.0;
+    deco.cyl(MAT.dark, 1.25, 1.25, 0.12, 16, tpX, 0.2, tpZ);
+    var ring = new THREE.TorusGeometry(1.25, 0.07, 6, 18); ring.rotateX(Math.PI / 2); ring.translate(tpX, 0.55, tpZ); deco.add(MAT.teal, ring);
+    for (var tr = 0; tr < 6; tr++) { var ta = tr / 6 * 6.28; deco.cyl(MAT.metal, 0.03, 0.03, 0.5, 5, tpX + Math.cos(ta) * 1.25, 0.35, tpZ + Math.sin(ta) * 1.25); }
+    // 蘑菇座椅 ×3
+    [[px2 - 3.6, pz2 + 2.2], [px2 + 0.4, pz2 + 2.6], [px2 + 3.6, pz2 + 1.6]].forEach(function (mp, mi) {
+      deco.cyl(MAT.white, 0.14, 0.18, 0.42, 8, mp[0], 0.21, mp[1]);
+      deco.cone(MAT.flags[(mi + 2) % 6], 0.5, 0.3, 8, mp[0], 0.55, mp[1]);
+    });
+    // 彩色遮阳棚（四柱 + 条纹棚顶）
+    [[px2 - 4.6, pz2 - 3.6], [px2 + 4.6, pz2 - 3.6], [px2 - 4.6, pz2 + 0.4], [px2 + 4.6, pz2 + 0.4]].forEach(function (o) { deco.cyl(MAT.metal, 0.05, 0.05, 2.6, 6, o[0], 1.3, o[1]); });
+    for (var sh2 = 0; sh2 < 6; sh2++) deco.box(sh2 % 2 ? MAT.white : MAT.flags[sh2 % 6], 1.6, 0.05, 4.2, px2 - 3.9 + sh2 * 1.56, 2.66, pz2 - 1.6);
+    // 大榕树（气根垂落）
+    var trX = px2 - 5.2, trZ = pz2 + 3.4;
+    deco.cyl(MAT.woodDark, 0.22, 0.34, 2.6, 7, trX, 1.3, trZ);
+    deco.ico(MAT.leaf, 1.7, trX, 3.0, trZ, 1.15, 0.9, 1.15);
+    deco.ico(MAT.leaf2, 1.2, trX + 0.9, 2.7, trZ - 0.5, 1, 0.85, 1);
+    for (var rr = 0; rr < 5; rr++) { var ra = rr / 5 * 6.28; deco.cyl(MAT.woodDark, 0.025, 0.015, 1.1, 5, trX + Math.cos(ra) * 1.2, 2.2, trZ + Math.sin(ra) * 1.2); }
+    // 夜光鼠尾草小丛 + 废弃小攀爬架 + 窗台机械盆栽
+    for (var sg2 = 0; sg2 < 8; sg2++) { deco.cone(MAT.leaf3, 0.12, 0.5 + rng() * 0.3, 4, px2 - 5.6 + rng() * 2, 0.25, pz2 + 2.2 + rng() * 1.6); }
+    deco.box(MAT.woodDark, 1.6, 0.1, 0.1, px2 + 5.0, 1.2, pz2 + 3.2, 0.2);
+    deco.box(MAT.woodDark, 0.1, 1.4, 0.1, px2 + 4.3, 0.7, pz2 + 3.2, 0.2);
+    deco.box(MAT.woodDark, 0.1, 1.4, 0.1, px2 + 5.7, 0.7, pz2 + 3.2, 0.2);
+    var mpX = px2 - 4.6, mpZ = pz2 + 0.4;
+    deco.cyl(MAT.red, 0.16, 0.13, 0.26, 10, mpX, 0.13, mpZ);
+    deco.cyl(MAT.metal, 0.02, 0.02, 0.5, 5, mpX, 0.5, mpZ);
+    deco.cone(MAT.leaf2, 0.12, 0.18, 6, mpX + 0.12, 0.72, mpZ);
     // 沙丘草（大量小草丛）
     for (var dg = 0; dg < 320; dg++) {
       var gx3 = -1000 + rng() * 700, gz3 = 1082 + rng() * 208;
@@ -460,6 +530,12 @@
       var rg = new THREE.TorusGeometry(0.28, 0.08, 6, 14); rg.translate(lp[0], 1.28, lp[1]);
       deco.add(MAT.yellow, rg);
       addCyl(lp[0], lp[1], 0.2, 1.3, 'lifering');
+    });
+    // 考据：小方趣生活1 第41章 救生杆（长杆 + 钩）靠在救生圈桩旁
+    [[-960, 1113.6], [-500, 1113.6]].forEach(function (rp) {
+      deco.cyl(MAT.woodDark, 0.04, 0.045, 2.3, 6, rp[0], 1.15, rp[1]);
+      var hook = new THREE.TorusGeometry(0.09, 0.025, 5, 10, Math.PI * 1.4); hook.rotateZ(Math.PI / 2); hook.translate(rp[0], 2.32, rp[1]);
+      deco.add(MAT.metal, hook);
     });
     // 放风筝的人 + 风筝（远处）
     deco.cyl(MAT.dark, 0.14, 0.16, 1.2, 6, -700, 0.6, 1150);

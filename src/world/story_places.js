@@ -83,6 +83,8 @@
     box(O, 1.15, 0.55, 58, 11.6, 16.6, 0, 0xa8b3bc, true);
     box(O, 0.1, 0.08, 58, 11.6, 16.28, 0, 0x66e4ff);
     sign(O, '榕树湾站 · 市内线站台', 8.2, 14.6, 3.2, 0, 6.6, 0.7, '#123c54', '#bff0ff');
+    // 考据：小方趣生活1 第4章 榕树湾站线路牌：市内线 · 栖霞社区
+    sign(O, '市内线 · 栖霞社区', -8.2, 2.2, 3.0, Math.PI / 2, 3.4, 0.6, '#123c54', '#bff0ff');
 
     solid(X, Z, 13.6, 9.6, gy, gy + 5.2, 'banyan_station');
     solid(X + 8.2, Z, 8.6, 22, gy + 11.7, gy + 12.3, 'banyan_platform');
@@ -112,6 +114,21 @@
     box(O, 0.22, 1.05, 5.2, 3.2, 0.52, 0, 0xd9b25f);
     box(O, 5.8, 0.08, 0.2, 0, 0.02, 2.4, 0x18b4dd);
     sign(O, '丰年惠市 · B1 超市  ↓', 0, 2.9, 2.65, 0, 6.8, 0.82, '#8a1f1f', '#ffe9b8');
+    // 考据：小方趣生活1 第25章 丰年惠市入口：购物车列 + 年货堆头一隅
+    function cart(cx, cz) {
+      box(O, 0.9, 0.5, 0.6, cx, 0.65, cz, 0x8a9299, true); // 车筐
+      box(O, 0.06, 0.5, 0.06, cx - 0.42, 0.95, cz - 0.2, 0x4d5962, true); // 扶手
+      box(O, 0.06, 0.5, 0.06, cx - 0.42, 0.95, cz + 0.2, 0x4d5962, true);
+      [-0.32, 0.32].forEach(function (wx) { [-0.2, 0.2].forEach(function (wz) {
+        cyl(O, 0.09, 0.09, 0.06, cx + wx, 0.1, cz + wz, 0x2c3238, 8);
+      }); });
+    }
+    cart(-1.6, 1.4); cart(0, 1.4); cart(1.6, 1.4);
+    box(O, 1.6, 0.5, 1.0, 4.6, 0.25, 1.6, 0x9a6a45, true); // 年货堆头木台
+    for (var fi = 0; fi < 8; fi++) {
+      var fr = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), std(fi % 2 ? 0xd8402f : 0xe8b93a, 0.7));
+      fr.position.set(4.1 + (fi % 4) * 0.32, 0.6 + Math.floor(fi / 4) * 0.22, 1.45 + (fi % 2) * 0.3); O.add(fr);
+    }
     interact('story_mallb1_entry', X, Z + 2.6, gy + 0.3, 3,
       '乘扶梯下到 B1 丰年惠市', function () {
         toast('扶梯向下。“丰年惠市”四个金红大字亮起来，智能购物车排成一列——年货采购开始了。');
@@ -129,6 +146,17 @@
     // 门头小猫爪
     cyl(O, 0.5, 0.5, 0.16, -2.2, 2.9, 5.2, 0xf0b6c8, 12).rotation.x = Math.PI / 2;
     for (var k = 0; k < 3; k++) cyl(O, 0.16, 0.16, 0.16, -2.7 + k * 0.5, 3.45, 5.2, 0xf0b6c8, 8).rotation.x = Math.PI / 2;
+    // 考据：小方趣生活3 第108章 橱窗猫爬架 / 猫窝 / 猫砂盆 / 食盆展示
+    var ctX = -3.4, ctZ = 3.6;
+    cyl(O, 0.08, 0.09, 1.7, ctX, 0.85, ctZ, 0x8a5a3a, 8);              // 猫爬架主柱
+    box(O, 0.8, 0.07, 0.55, ctX, 1.15, ctZ, 0xc98a5a, true);             // 下层跳台
+    box(O, 0.7, 0.07, 0.5, ctX, 1.6, ctZ, 0xc98a5a, true);              // 中层跳台
+    box(O, 0.55, 0.45, 0.55, ctX, 1.95, ctZ, 0xa86a42, true);            // 顶层猫窝筒
+    cyl(O, 0.06, 0.07, 1.3, ctX + 0.55, 0.65, ctZ - 0.2, 0x8a5a3a, 8); // 副柱
+    box(O, 1.1, 0.18, 0.85, 3.2, 0.14, 3.8, 0xf0b6c8, true);            // 猫窝软垫
+    box(O, 0.7, 0.32, 0.5, 1.9, 0.16, 4.3, 0xe8e2d4, true);              // 猫砂盆
+    cyl(O, 0.16, 0.13, 0.14, 2.9, 0.07, 4.3, 0xd8b03c, 10);              // 食盆
+    sign(O, '猫粮 · 猫砂 · 玩具 · 领养', 3.6, 1.1, 5.4, 0, 2.6, 0.6, '#1d5f7a', '#eaf8ff');
     solid(X, Z, 14, 10, gy, gy + 6.2, 'petmart');
     interact('story_petmart', X, Z + 6, gy + 0.3, 3.6,
       '走进宠宠欲动用品超市', function () {
@@ -151,6 +179,24 @@
     for (var n = 0; n < 12; n++) {
       box(O, 0.9, 0.65, 0.65, -9 + (n % 6) * 3.5, 0.33, -2.4 + Math.floor(n / 6) * 4.6, cols[n % 3], true);
     }
+    // 考据：小方趣生活1 第27章 焰火零售点：红灯笼 / 鞭炮圆饼 / 礼盒堆 / 安全线
+    [-8.2, -2.8, 2.8, 8.2].forEach(function (lx) {
+      cyl(O, 0.02, 0.02, 0.4, lx, 3.0, 4.6, 0x6e3a2a, 5); // 挂绳
+      var lg = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), std(0xd8342b, 0.6)); lg.scale.y = 1.15; lg.position.set(lx, 2.7, 4.6); O.add(lg);
+      cyl(O, 0.09, 0.09, 0.06, lx, 2.93, 4.6, 0xe8c66a, 8); // 灯口金环
+      cyl(O, 0.05, 0.02, 0.22, lx, 2.42, 4.6, 0xd8342b, 6); // 流苏
+    });
+    [[-6, 4.4], [0, 4.4], [6, 4.4]].forEach(function (sd) {
+      var disc = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.07, 14), std(0xc82820, 0.6));
+      disc.rotation.x = Math.PI / 2; disc.position.set(sd[0], 1.6, sd[1]); O.add(disc);
+      var band = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 6, 18), std(0xe8c66a, 0.5));
+      band.position.set(sd[0], 1.6, sd[1] + 0.04); O.add(band);
+    });
+    var giftCols = [0xe8c66a, 0xd94f3d, 0x3a8fd0, 0xf08fb0];
+    for (var gi = 0; gi < 6; gi++) {
+      box(O, 0.6, 0.5, 0.6, -9 + (gi % 3) * 0.9, 0.25 + Math.floor(gi / 3) * 0.5, 2.6, giftCols[gi % 4], true);
+    }
+    box(O, 18, 0.03, 0.12, 0, 0.03, 5.0, 0xe8c66a, false); // 地面安全线
     sign(O, '新春焰火 · 官方指定零售点', 0, 4.1, 5.15, 0, 10.4, 0.92, '#8a1f1f', '#ffe9b8');
     interact('story_fireworks', X, Z + 6, gy + 0.3, 4,
       '逛新春焰火零售点', function () {

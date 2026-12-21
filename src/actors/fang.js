@@ -29,6 +29,8 @@
   XF.actors.roundedBox = roundedBox;
 
   var EYE_MAT = new THREE.MeshBasicMaterial({ color: 0x12161c });
+  // 方方是深色小方：深色身体上用亮色胶囊眼，才看得清表情
+  var DARK_BODY_EYE_MAT = new THREE.MeshBasicMaterial({ color: 0xf2f8ff });
   // 贴地软阴影：黑色径向渐变，只留 alpha。没有腿脚的角色靠它「压」在地面上，避免看着像悬空。
   var SHADOW_TEX = (function () {
     var c = document.createElement('canvas'); c.width = 64; c.height = 64; var x = c.getContext('2d');
@@ -65,12 +67,15 @@
 
   function FangActor(opts) {
     opts = opts || {};
-    if (opts.color !== undefined && opts.color !== null && !r20BlueInfo(opts.color).blue) {
+    if (opts.darkBody) {
+      // 方方：深色小方，R20 全员浅蓝铁律的唯一例外；不自动换衣服、不补头发
+      opts.outfit = undefined; opts.hair = 'none';
+    } else if (opts.color !== undefined && opts.color !== null && !r20BlueInfo(opts.color).blue) {
       if (opts.outfit === undefined || opts.outfit === null) { opts.outfit = opts.color; opts.outfitStyle = opts.outfitStyle || 'uniform'; }
       opts.color = undefined;
     }
     var scale = opts.scale || 1;
-    var color = r20BodyBlue(opts.color);
+    var color = opts.darkBody ? (opts.color !== undefined && opts.color !== null ? opts.color : 0x1a5f8c) : r20BodyBlue(opts.color);
     var self = this;
     this.kind = 'fang';
     this.name = opts.name || '方族';
@@ -86,21 +91,35 @@
     body.castShadow = true; body.receiveShadow = true;
     body.position.y = baseY;
     root.add(body); this.body = body;
+    // R35: face parts must ride on the body. Formerly they were root children, so walking lean / breathing scale moved the body but not the eyes -> clipping.
+    // The -baseY offset keeps every child in the original root-local coordinates.
+    var face = new THREE.Group(); face.position.y = -baseY; body.add(face); this.face = face;
     // 高光小方块（额头右上，和封面一样的一点点反光）
     var shine = new THREE.Mesh(roundedBox(0.1, 0.045, 0.02, 0.022, 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.26, depthWrite: false }));
-    shine.position.set(-bw * 0.24, LIFT + bh * 0.84, bd / 2 + 0.008); root.add(shine);
-    // 眼睛：竖胶囊黑眼 ×2，贴在正面（不再浮在身体外，也不会被身体吞掉）
-    var eyeGeo = roundedBox(0.085, 0.2, 0.03, 0.04, 2);
-    var eyeX = bw * 0.19, eyeY = LIFT + bh * 0.68;
-    var eyeL = new THREE.Mesh(eyeGeo, EYE_MAT), eyeR = new THREE.Mesh(eyeGeo, EYE_MAT);
-    eyeL.position.set(-eyeX, eyeY, bd / 2 + 0.012); eyeR.position.set(eyeX, eyeY, bd / 2 + 0.012);
-    root.add(eyeL); root.add(eyeR);
+    shine.position.set(-bw * 0.24, LIFT + bh * 0.84, bd / 2 + 0.008); face.add(shine);
+    // R31：眼睛按 README 铁律三重新起模——宽约头宽 12%、高约 28%、内距约 22%
+    // 并在眼睛外圈做一圈略深于身体的「眼窝凹槽」，黑眼略微内嵌，不再像两块贴片浮在脸上
+    var eyeW = bw * 0.114, eyeH = bh * 0.262;
+    var eyeGeo = roundedBox(eyeW, eyeH, 0.03, eyeW * 0.5, 3);
+    var eyeX = bw * 0.18, eyeY = LIFT + bh * 0.675;
+    var socketMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).offsetHSL(0, 0.02, opts.darkBody ? -0.13 : -0.075), roughness: 0.52, metalness: 0.02 });
+    var socketGeo = roundedBox(eyeW * 1.42, eyeH * 1.23, 0.022, eyeW * 0.62, 3);
+    var eyeMat = opts.darkBody ? DARK_BODY_EYE_MAT : EYE_MAT;
+    var eyeL = new THREE.Mesh(eyeGeo, eyeMat), eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+    [-1, 1].forEach(function (sg) {
+      var sk = new THREE.Mesh(socketGeo, socketMat); sk.position.set(sg * eyeX, eyeY + 0.004, bd / 2 + 0.006); sk.castShadow = false; sk.receiveShadow = true; face.add(sk);
+    });
+    eyeL.position.set(-eyeX, eyeY, bd / 2 + 0.008); eyeR.position.set(eyeX, eyeY, bd / 2 + 0.008);
+    eyeL.castShadow = false; eyeR.castShadow = false;
+    face.add(eyeL); face.add(eyeR);
     this.eyes = [eyeL, eyeR];
-    // 眼里的高光点：让黑眼睛有神
-    var glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false });
-    var glintGeo = roundedBox(0.03, 0.045, 0.01, 0.012, 1);
+    // 眼里的高光点：让黑眼睛有神（带一点微蓝反光，不是红色）
+    var glintMat = new THREE.MeshBasicMaterial({ color: opts.darkBody ? 0x1a5f8c : 0xeaf7ff, transparent: true, opacity: 0.86, depthWrite: false });
+    var glintGeo = roundedBox(eyeW * 0.34, eyeH * 0.22, 0.008, 0.012, 1);
+    this._glints = [];
+    var self2 = this;
     [-eyeX, eyeX].forEach(function (ex) {
-      var q = new THREE.Mesh(glintGeo, glintMat); q.position.set(ex + 0.018, eyeY + 0.045, bd / 2 + 0.026); root.add(q);
+      var q = new THREE.Mesh(glintGeo, glintMat); q.position.set(ex + eyeW * 0.2, eyeY + eyeH * 0.22, bd / 2 + 0.021); face.add(q); self2._glints.push(q);
     });
     // 手：两只小方块。平常收在身体最内部，只有挥手/庆祝时才从体内平滑伸出来。
     var handGeo = roundedBox(0.17, 0.17, 0.17, 0.05, 2);
@@ -121,7 +140,7 @@
     // —— R13：衣服（上衣 + 下装 + 领口/纽扣/拉链/围裙/背带等，按档案 outfitStyle 区分）——
     if (opts.outfit !== undefined && opts.outfit !== null) {
       var style = opts.outfitStyle || 'casual';
-      var og = new THREE.Group(); root.add(og); this.outfitG = og;
+      var og = new THREE.Group(); face.add(og); this.outfitG = og;
       var topMat = new THREE.MeshStandardMaterial({ color: opts.outfit, roughness: 0.84, metalness: 0.0 });
       var topBase = new THREE.Color(opts.outfit);
       var darkMat = new THREE.MeshStandardMaterial({ color: topBase.clone().offsetHSL(0, 0.03, -0.34), roughness: 0.86 });
@@ -205,7 +224,7 @@
     var hMat = new THREE.MeshStandardMaterial({ color: hairCol, roughness: 0.74, metalness: 0.02 });
     var hMatHi = new THREE.MeshStandardMaterial({ color: new THREE.Color(hairCol).offsetHSL(0, 0, 0.07), roughness: 0.68, metalness: 0.02 });
     var hMatLo = new THREE.MeshStandardMaterial({ color: new THREE.Color(hairCol).offsetHSL(0, 0, -0.045), roughness: 0.8, metalness: 0.02 });
-    var hairG = new THREE.Group(); root.add(hairG); this.hairG = hairG;
+    var hairG = new THREE.Group(); face.add(hairG); this.hairG = hairG;
     function addMesh(parent, geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; }
     function addHR(parent, geo, mat, x, y, z, rx, ry, rz) { var m = addMesh(parent, geo, mat, x, y, z); m.rotation.set(rx || 0, ry || 0, rz || 0); return m; }
     // 头顶发帽：比方块头略大，前沿压过额头，正面能看到一圈厚实的头发
@@ -217,7 +236,7 @@
 
     // R15：把一束发尾用「分段圆台 + 关节圆球」拼成光滑的一束（curve: [x,y,z] 点列，radii 对应半径）
     function buildTailGroup(bx0, by0, bz0, curve, radii) {
-      var g = new THREE.Group(); g.position.set(bx0, by0, bz0); root.add(g);
+      var g = new THREE.Group(); g.position.set(bx0, by0, bz0); face.add(g);
       var upV = new THREE.Vector3(0, 1, 0), pA = new THREE.Vector3(), pB = new THREE.Vector3(), dirV = new THREE.Vector3();
       for (var ci = 0; ci < curve.length; ci++) {
         var cp = curve[ci], rr2 = radii[ci];
@@ -340,27 +359,27 @@
       var tl = new THREE.Mesh(roundedBox(bw2 * 0.16, bw2 * 0.50, 0.055, 0.022, 2), bowMat); tl.position.set(bw2 * 0.20, -bw2 * 0.36, 0); tl.rotation.z = 0.32;
       var tr = new THREE.Mesh(roundedBox(bw2 * 0.16, bw2 * 0.50, 0.055, 0.022, 2), bowMat); tr.position.set(-bw2 * 0.20, -bw2 * 0.36, 0); tr.rotation.z = -0.32;
       bow.add(wingL); bow.add(wingR); bow.add(wingL2); bow.add(wingR2); bow.add(knot); bow.add(tl); bow.add(tr);
-      root.add(bow); this.bow = bow;
+      face.add(bow); this.bow = bow;
     } else if (acc === 'hairpin') {
       var pinMat = new THREE.MeshStandardMaterial({ color: opts.accColor || 0xffd23f, roughness: 0.4, emissive: 0x403000, emissiveIntensity: 0.5 });
       var pin = new THREE.Mesh(new THREE.OctahedronGeometry(0.105), pinMat);
-      pin.position.set(-bw * 0.30, top + 0.115, bd * 0.50 + 0.02); pin.scale.set(1.35, 0.85, 0.55); pin.rotation.z = 0.2; root.add(pin);
+      pin.position.set(-bw * 0.30, top + 0.115, bd * 0.50 + 0.02); pin.scale.set(1.35, 0.85, 0.55); pin.rotation.z = 0.2; face.add(pin);
       var pinBar = new THREE.Mesh(roundedBox(0.17, 0.045, 0.045, 0.02, 2), pinMat);
-      pinBar.position.set(-bw * 0.34, top + 0.055, bd * 0.50 + 0.02); pinBar.rotation.z = -0.35; root.add(pinBar);
+      pinBar.position.set(-bw * 0.34, top + 0.055, bd * 0.50 + 0.02); pinBar.rotation.z = -0.35; face.add(pinBar);
     } else if (acc === 'cap') {
       var capMat = new THREE.MeshStandardMaterial({ color: opts.accColor || 0x2c4f7a, roughness: 0.72 });
-      var cap = new THREE.Mesh(roundedBox(bw * 1.04, 0.17, bd * 1.06, 0.07, 2), capMat); cap.position.y = top - 0.02; root.add(cap);
-      var brim = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.92, 0.045, 0.24), capMat); brim.position.set(0, top - 0.05, bd / 2 + 0.1); root.add(brim);
+      var cap = new THREE.Mesh(roundedBox(bw * 1.04, 0.17, bd * 1.06, 0.07, 2), capMat); cap.position.y = top - 0.02; face.add(cap);
+      var brim = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.92, 0.045, 0.24), capMat); brim.position.set(0, top - 0.05, bd / 2 + 0.1); face.add(brim);
     } else if (acc === 'bun') {
-      var bun2 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 9), hMat); bun2.position.set(0, top + 0.04, -bd * 0.18); bun2.scale.y = 0.78; bun2.castShadow = true; root.add(bun2);
+      var bun2 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 9), hMat); bun2.position.set(0, top + 0.04, -bd * 0.18); bun2.scale.y = 0.78; bun2.castShadow = true; face.add(bun2);
     } else if (acc === 'headband') {
-      var hb = new THREE.Mesh(roundedBox(bw * 1.02, 0.11, bd * 1.02, 0.045, 2), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 })); hb.position.y = top - 0.12; root.add(hb);
+      var hb = new THREE.Mesh(roundedBox(bw * 1.02, 0.11, bd * 1.02, 0.045, 2), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 })); hb.position.y = top - 0.12; face.add(hb);
     } else if (acc === 'ribbon') {
-      var rb = new THREE.Mesh(roundedBox(bw * 1.03, 0.14, bd * 1.03, 0.05, 2), new THREE.MeshStandardMaterial({ color: opts.accColor || 0x8a6ad0, roughness: 0.6 })); rb.position.y = top - 0.1; root.add(rb);
+      var rb = new THREE.Mesh(roundedBox(bw * 1.03, 0.14, bd * 1.03, 0.05, 2), new THREE.MeshStandardMaterial({ color: opts.accColor || 0x8a6ad0, roughness: 0.6 })); rb.position.y = top - 0.1; face.add(rb);
     }
     // —— 眼镜独立于头发：可叠加在卷发/马尾/寸头上 ——
     if (wantGlasses) {
-      var gG = new THREE.Group(); root.add(gG); this.glasses = gG;
+      var gG = new THREE.Group(); face.add(gG); this.glasses = gG;
       var gMat = new THREE.MeshStandardMaterial({ color: 0x20242a, roughness: 0.35, metalness: 0.55 });
       var lensMat = new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.16, depthWrite: false });
       [-eyeX, eyeX].forEach(function (ex) {
@@ -512,6 +531,8 @@
     // 说话时眼睛缩放
     if (this.talkT > 0) { this.talkT -= dt; eyeY *= 0.85 + 0.2 * Math.abs(Math.sin(t * 16)); }
     this.eyes[0].scale.y = eyeY; this.eyes[1].scale.y = eyeY;
+    // R31：高光点跟着眼睛一起眨/一起转/一起缩放
+    if (this._glints) { for (var gi = 0; gi < this._glints.length; gi++) { this._glints[gi].scale.y = eyeY; this._glints[gi].rotation.z = this.eyes[gi].rotation.z; this._glints[gi].visible = eyeY > 0.42; } }
     // 起跳挤压
     if (this.hopT > 0) {
       this.hopT -= dt;
@@ -649,6 +670,7 @@
     var accs = prof.accessories || [];
     var opt = { name: prof.name || id, scale: (prof.height || 1.0) * 1.02 };
     opt.color = prof.color !== undefined ? prof.color : 0x3cdbf5;
+    opt.darkBody = !!prof.darkBody;
     opt.hair = prof.hair || 'none';
     opt.hairColor = HAIR_BY_BODY[prof.hairColor] !== undefined ? HAIR_BY_BODY[prof.hairColor] : (prof.hairColor !== undefined ? prof.hairColor : 0x123b5c);
     opt.glasses = accs.indexOf('glasses') >= 0;

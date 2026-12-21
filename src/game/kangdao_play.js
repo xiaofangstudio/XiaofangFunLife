@@ -144,6 +144,11 @@
   }
   function startRide(o) {
     if (S.ride) return false;
+    // R31：缆车全部改成真实乘坐——吊厢自己在钢索上往返跑、进站停车等你上车，车厢里可以走动挑座，到站自己下车
+    if (o && o.kind === 'cable' && XF.transport && XF.transport.realCable) {
+      if (o.price && !ridePay(o.price)) return false;
+      return XF.transport.realCable(o) !== false;
+    }
     var P = XF.player;
     o.t = 0; o._done = false;
     o._back = { x: P.x, y: P.y, z: P.z, ry: P.yaw };
@@ -336,6 +341,17 @@
   }
   function boatRide(toFood) {
     if (S.ride) return;
+    // R31：接驳船改为真实航行——船自己在两个码头之间来回开、靠岸等客，甲板上可走动挑座，到岸自己下船
+    if (XF.transport && XF.transport.realBoat) {
+      XF.transport.realBoat({
+        id: 'kang_ferry', name: '风味岛接驳船', aName: '酒店私家码头', bName: '风味岛木码头', seaY: K.SEA,
+        pts: [[K.x - 150, 0, K.z + 344], [K.x - 118, 0, K.z + 354], [K.x - 70, 0, K.z + 352], [K.x - 14, 0, K.z + 349], [K.x + 30, 0, K.z + 345]],
+        aWait: { x: K.x - 150, z: K.z + 332 }, bWait: { x: K.x + 30, z: K.z + 343 },
+        arrive: [function () { teleportArr(ARR.hDock); }, function () { teleportArr(ARR.foodPier); }],
+        msgStop: ['抵达酒店 · 私家码头', '抵达风味岛 · 木码头'], dur: 11
+      });
+      return;
+    }
     startRide({
       kind: 'boat', title: '⛴ 风味岛接驳船（天蓝色 · 白顶棚）', sub: toFood ? '康岛酒店私家码头 → 风味岛木码头' : '风味岛木码头 → 康岛酒店私家码头', dur: 9.5,
       noBack: true,
@@ -2108,6 +2124,13 @@
       [2900, 6500, 9000].forEach(function (d) { setTimeout(runAuto, d); });
       setTimeout(function () { try { console.log('[KD play] auto state', am[1], 'riding', S.ride ? S.ride.kind + ' t=' + S.ride.t.toFixed(2) : 'no', 'inited', S.inited, 'ticks', S._ticks, 'dt', S._dt, 'ply', (XF.player.x - K.x).toFixed(0), (XF.player.y).toFixed(1), (XF.player.z - K.z).toFixed(0)); } catch (e) {} }, 13000);
       setTimeout(function () { try { console.log('[KD play] auto state2', am[1], 'riding', S.ride ? S.ride.kind + ' t=' + S.ride.t.toFixed(2) : 'no', 'inited', S.inited, 'ticks', S._ticks, 'dt', S._dt, 'ply', (XF.player.x - K.x).toFixed(0), (XF.player.y).toFixed(1), (XF.player.z - K.z).toFixed(0)); } catch (e) {} }, 20000);
+    }
+    // R31 真实缆车自测钩子：?trtest=lotus|hub|boat  （自动走到站台上车并打印状态）
+    var tm = /[?&]trtest=([a-z0-9]+)/i.exec(location.search || '');
+    if (tm && /^(lotus|hub|boat)$/.test(tm[1])) {
+      var trLog = function (tag) { try { var P = XF.player, T = XF.transport, r0 = T && T.routes ? T.routes[(tm[1] === 'boat' ? 'kang_ferry' : 'cable_' + Math.round((tm[1] === 'hub' ? K.x + K.parts.hubMast.x : K.x + K.parts.lotus.mastA.x)) + '_' + Math.round((tm[1] === 'hub' ? K.z + K.parts.hubMast.z : K.z + K.parts.lotus.mastA.z)) + '_' + Math.round((tm[1] === 'hub' ? K.x + K.parts.lotus.mastA.x : K.x + K.parts.hubMast.x)) + '_' + Math.round((tm[1] === 'hub' ? K.z + K.parts.lotus.mastA.z : K.z + K.parts.hubMast.z)))] : null; console.log('[TRTEST]', tag, 'ply', P.x.toFixed(1), P.y.toFixed(2), P.z.toFixed(1), 'riding', P.riding ? P.riding.route.id : 'no', r0 ? ('state=' + r0.state + ' at=' + r0.at + ' moveT=' + r0.moveT.toFixed(1)) : 'no-route', 'routes', T ? Object.keys(T.routes).join(',') : '-'); } catch (e) { console.log('[TRTEST] err', e && e.message); } };
+      setTimeout(function () { try { if (tm[1] === 'hub') hubToLotus(); else if (tm[1] === 'boat') boatRide(true); else lotusToHub(); } catch (e) { console.log('[TRTEST] call err', e && e.message); } }, 3200);
+      [5200, 9000, 14000, 19000].forEach(function (d) { setTimeout(function () { trLog('t' + d); }, d); });
     }
     // 独立机位表（?kdview=名字：直接用相机覆盖，不依赖玩家朝向；tpw=把玩家放到交互点附近）
     var CAMV = {

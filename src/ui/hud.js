@@ -204,9 +204,9 @@
       }
     }
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.el.banner.classList.remove('on'); }
-    // 小地图
+    // 小地图（12.5Hz → 6Hz：省一半 2D 重绘；切后台时干脆不画）
     this._acc += dt;
-    if (this._acc > 0.08) { this._acc = 0; this.drawMinimap(); this.updateNavArrow(); }
+    if (this._acc > 0.16 && !document.hidden) { this._acc = 0; this.drawMinimap(); this.updateNavArrow(); }
   };
 
   // 屏幕边缘的导航指向箭头（目标不在画面里也能找到方向）

@@ -26,9 +26,11 @@
     fountain: [],
     holos: [],
     rings: [],
+    drones: [],
+    robots: [],
     t: 0,
     // 便于静态桩 harness 断言的计数
-    stats: { meshes: 0, bridges: 0, rings: 0, holos: 0, ships: 0, colliders: 0 }
+    stats: { meshes: 0, bridges: 0, rings: 0, holos: 0, ships: 0, drones: 0, robots: 0, colliders: 0 }
   };
   XF.world.scifiSky = deco;
 
@@ -48,7 +50,10 @@
       holo: new THREE.MeshBasicMaterial({ color: 0x5fd6ff, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }),
       water: new THREE.MeshStandardMaterial({ color: 0x58b6d8, roughness: 0.12, metalness: 0.3, transparent: true, opacity: 0.78 }),
       ship: new THREE.MeshStandardMaterial({ color: 0xe9f2f6, roughness: 0.5, metalness: 0.25 }),
-      shipFin: new THREE.MeshStandardMaterial({ color: 0x2f7ea8, roughness: 0.5, metalness: 0.2 })
+      shipFin: new THREE.MeshStandardMaterial({ color: 0x2f7ea8, roughness: 0.5, metalness: 0.2 }),
+      polish: new THREE.MeshStandardMaterial({ color: 0xf4f7f9, roughness: 0.18, metalness: 0.55 }),
+      soil: new THREE.MeshStandardMaterial({ color: 0x4a5a44, roughness: 0.95 }),
+      plant: new THREE.MeshStandardMaterial({ color: 0x5f9a58, roughness: 0.9, flatShading: true })
     };
   }
 
@@ -175,6 +180,65 @@
     }
   }
 
+  // 考据：小方趣生活1 第22章 广场银色无人机（如银色鸟儿在楼宇间穿梭，悬停缓旋）
+  function buildDrones() {
+    for (var i = 0; i < 2; i++) {
+      var d = new THREE.Group();
+      var bodyG = new THREE.SphereGeometry(0.4, 12, 10); bodyG.scale(1.2, 0.7, 1);
+      var body = new THREE.Mesh(bodyG, MAT.polish); body.castShadow = true; d.add(body);
+      for (var q = 0; q < 4; q++) {
+        var arm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.04, 0.04), MAT.steel);
+        arm.rotation.y = q * Math.PI / 2; d.add(arm);
+        var rot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.03, 10), MAT.neon);
+        rot.position.set(Math.cos(q * Math.PI / 2) * 0.5, 0.04, Math.sin(q * Math.PI / 2) * 0.5); d.add(rot);
+      }
+      deco.group.add(d);
+      deco.stats.meshes += 5;
+      deco.drones.push({ group: d, bx: i ? 22 : -22, bz: 14, alt: 6 + i * 1.5, ph: i * 1.9 });
+      deco.stats.drones++;
+    }
+  }
+
+  // 考据：小方趣生活1 第22章 造型可爱的清洁机器人（慢悠悠沿广场外圈滑行）
+  function buildRobots() {
+    for (var i = 0; i < 2; i++) {
+      var r = new THREE.Group();
+      var base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.4, 12), MAT.polish);
+      base.position.y = 0.22; base.castShadow = true; r.add(base);
+      var dome = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), MAT.steel);
+      dome.position.y = 0.55; r.add(dome);
+      var brush = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 10), MAT.neonWarm);
+      brush.position.set(0.3, 0.06, 0); r.add(brush);
+      deco.group.add(r);
+      deco.stats.meshes += 3;
+      deco.robots.push({ group: r, R: 30, ang: i * Math.PI, speed: 0.12 + i * 0.05 });
+      deco.stats.robots++;
+    }
+  }
+
+  // 考据：小方趣生活1 第22章 公共艺术雕塑（白色双弧）+ 下沉式花园（种植池/灌木花簇）
+  function buildPlazaSculpture() {
+    cylMesh(-38, 0.2, 44, 1.6, 1.8, 0.4, 16, MAT.steel);
+    [0, Math.PI / 2].forEach(function (ma, k) {
+      var arc = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.18, 8, 24, Math.PI), MAT.polish);
+      arc.position.set(wx(-38), wy(0.4), wz(44));
+      arc.rotation.y = ma; arc.rotation.z = k ? 0.3 : 0;
+      arc.castShadow = true; deco.group.add(arc); deco.stats.meshes++;
+    });
+    var bed = new THREE.Mesh(new THREE.RingGeometry(2.6, 4.4, 28), MAT.soil);
+    bed.rotation.x = -Math.PI / 2; bed.position.set(wx(38), wy(0.06), wz(44)); deco.group.add(bed); deco.stats.meshes++;
+    var rim = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.12, 6, 28), MAT.steel);
+    rim.rotation.x = Math.PI / 2; rim.position.set(wx(38), wy(0.1), wz(44)); deco.group.add(rim); deco.stats.meshes++;
+    for (var f = 0; f < 8; f++) {
+      var fa = f / 8 * Math.PI * 2, fr = 3.5;
+      var bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 1), MAT.plant);
+      bush.position.set(wx(38 + Math.cos(fa) * fr), wy(0.4), wz(44 + Math.sin(fa) * fr));
+      bush.scale.set(1.1, 0.6, 1.1); bush.castShadow = true; deco.group.add(bush); deco.stats.meshes++;
+      var fl = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshStandardMaterial({ color: [0xf28ca2, 0xf5d166, 0xffffff][f % 3], roughness: 0.85 }));
+      fl.position.set(wx(38 + Math.cos(fa) * fr), wy(0.85), wz(44 + Math.sin(fa) * fr)); deco.group.add(fl); deco.stats.meshes++;
+    }
+  }
+
   function buildAll() {
     var sc = scene();
     if (!sc) return;
@@ -187,6 +251,9 @@
     buildHolos();
     buildFountain();
     buildShips();
+    buildDrones();
+    buildRobots();
+    buildPlazaSculpture();
     if (XF.player && XF.player.rebuildGrid) XF.player.rebuildGrid();
     deco.built = true;
   }
@@ -203,7 +270,14 @@
 
   function update(dt) {
     if (!gateOk()) return;
-    if (!deco.built) { buildAll(); if (!deco.built) return; }
+    // 注意：这里原来是 if(!built){ buildAll(); if(!built) return; }
+    // buildAll 中途抛错时 built 永远不会置位，于是每帧重试、每帧往场景里再塞一整套广场道具 ——
+    // 玩几分钟场景就会膨胀到几万个 Mesh，帧率断崖式下跌。现在无论成功失败都只建一次。
+    if (!deco.built) {
+      try { buildAll(); } catch (eB) { try { console.warn('[scifi_sky] build failed:', eB); } catch (e2) { } }
+      deco.built = true;
+      if (!deco.group || !deco.group.parent) return;
+    }
     deco.t += dt;
     var t = deco.t;
 
@@ -228,6 +302,19 @@
       var a = sh.base + t * sh.speed;
       sh.group.position.set(wx(Math.cos(a) * sh.R), wy(sh.alt + Math.sin(t * 1.2 + sh.ph) * 0.8), wz(Math.sin(a) * sh.R));
       sh.group.rotation.y = -a + Math.PI / 2;
+    });
+
+    // 考据：小方趣生活1 第22章 无人机悬停缓旋 + 清洁机器人沿广场外圈慢滑
+    deco.drones.forEach(function (d) {
+      var a = t * 0.3 + d.ph;
+      d.group.position.set(wx(d.bx + Math.cos(a) * 2), wy(d.alt + Math.sin(t * 0.8 + d.ph) * 0.4), wz(d.bz + Math.sin(a) * 2));
+      d.group.rotation.y = a;
+    });
+    deco.robots.forEach(function (rb) {
+      rb.ang += rb.speed * dt;
+      var x = Math.cos(rb.ang) * rb.R, z = 14 + Math.sin(rb.ang) * rb.R;
+      rb.group.position.set(wx(x), wy(0.1), wz(z));
+      rb.group.rotation.y = -rb.ang + Math.PI / 2;
     });
 
     // 全息面板闪烁 + 云图缓转

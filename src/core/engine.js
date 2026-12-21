@@ -7,31 +7,74 @@
   var E = {
     renderer: null, camera: null, scene: null, activeScene: null,
     updaters: [], dt: 0, elapsed: 0, running: false, quality: 'high', paused: false,
-    _last: 0, _width: 1, _height: 1, _dpr: 1
+    _last: 0, _width: 1, _height: 1, _dpr: 1,
+    // R35 设备画像：无独显/软件渲染（SwiftShader、llvmpipe、Microsoft Basic Render 等）与移动端自动走对应档位，目标稳在 30~45fps
+    profile: { software: false, mobile: false, gpu: '' }
   };
   window.XF.engine = E;
 
-  E.settings = { quality: 'high', fov: 62, bloom: 0.7, post: true, resScale: 1.0, viewDist: 720 };
+  E.settings = {
+    quality: 'high', fov: 62, bloom: 0.7, post: true, resScale: 1.0, viewDist: 720,
+    // R37 高级画质（设置 → 高级画质 独立页）：抗锯齿 / 超采样 / 锐化 / 丁达尔 / 镜头光斑 / SSAO / 电影调色 / 色散 / 暗角 / 颗粒 / 饱和度
+    aa: 'fxaa', ssaa: 1.0, sharp: 0.55, god: 1.0, flare: 1.0, ssao: 0.65, film: 0.35, ca: 0.5, vig: 0.34, grain: 0.5, sat: 1.08,
+    autoPerf: true
+  };
 
   E.init = function () {
+    try { if (/[?&]autoperf=0/.test(location.search)) E.settings.autoPerf = false; } catch (eAP) { }
     var canvas = document.getElementById('gl');
-    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance', stencil: false, logarithmicDepthBuffer: true });
+    // 性能：关掉 antialias（有后处理时 MSAA 本来就用不上，低画质直出也能省一大截带宽）、
+    // 关掉 logarithmicDepthBuffer（它会在每个片元里写 gl_FragDepth，直接禁用 early-Z，是 3A 级场景最贵的开关之一）。
+    // 用更紧的 near/far（0.5 / 4200）保证深度精度，雾气在 720m 外就把远景糊掉了，不需要更远。
+    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, powerPreference: 'high-performance', stencil: false, logarithmicDepthBuffer: false });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
     // 大屏/高分屏默认走「均衡」档，先保证能玩；设置里可以手动调回高清
+    var bigScreen = false;
     try {
-      if (window.innerWidth * window.innerHeight > 2050000) { E.quality = 'medium'; E.settings.quality = 'medium'; }
+      if (window.innerWidth * window.innerHeight > 2050000) { bigScreen = true; E.quality = 'medium'; E.settings.quality = 'medium'; }
     } catch (e1) { }
+    // R35 硬件探测：没有 GPU（软件光栅）→ 直接低负载档；手机/平板 → 中画质保帧率
+    try {
+      var glP = renderer.getContext();
+      var dbgP = glP.getExtension('WEBGL_debug_renderer_info');
+      var rName = dbgP ? String(glP.getParameter(dbgP.UNMASKED_RENDERER_WEBGL) || '') : String(glP.getParameter(glP.RENDERER) || '');
+      E.profile.gpu = rName; E._gpuName = rName || 'unknown';
+      var softGpu = /swiftshader|llvmpipe|softpipe|software|basic render|microsoft basic|mesa offscreen/i.test(rName);
+      var isMobile = false;
+      try {
+        isMobile = !!(navigator.userAgentData && navigator.userAgentData.mobile) || /android|iphone|ipad|ipod|mobile|harmonyos/i.test(navigator.userAgent || '')
+          || (window.matchMedia && window.matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 900);
+      } catch (e3) { }
+      E.profile.software = softGpu; E.profile.mobile = isMobile;
+      if (softGpu) {
+        E.quality = 'low'; E.settings.quality = 'low'; E.settings.post = false; E.settings.resScale = 0.55;
+        E.settings.viewDist = Math.min(E.settings.viewDist || 720, 380);
+        E.settings.bloom = 0; renderer.shadowMap.enabled = false;
+        try { document.documentElement.classList.add('low-spec', 'no-gpu'); } catch (e4) { }
+      } else if (isMobile) {
+        E.quality = 'medium'; E.settings.quality = 'medium'; E.settings.post = false; E.settings.resScale = 0.8;
+        E.settings.viewDist = Math.min(E.settings.viewDist || 720, 460);
+        renderer.shadowMap.enabled = false;
+        try { document.documentElement.classList.add('low-spec', 'is-mobile'); } catch (e5) { }
+      } else if (!bigScreen) {
+        // R36：电脑端（独显/核显）默认直接开「超高画质」——性能不够时由自适应阶梯逐级让路，保证弱机也能开
+        E.quality = 'ultra'; E.settings.quality = 'ultra';
+        E.settings.viewDist = Math.max(E.settings.viewDist || 720, 1400);
+        try { document.documentElement.classList.add('is-ultra'); } catch (e6) { }
+      }
+    } catch (e2) { }
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.02;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.autoClear = true;
     renderer.shadowMap.autoUpdate = false; // 阴影贴图每 3 帧刷新一次（20fps），肉眼流畅、帧率大幅提升
+    if (E.profile.software || E.profile.mobile) renderer.shadowMap.enabled = false;
     E._frame = 0;
     E.renderer = renderer;
 
-    E.camera = new THREE.PerspectiveCamera(E.settings.fov, 16 / 9, 0.3, 5200);
+    E.camera = new THREE.PerspectiveCamera(E.settings.fov, 16 / 9, 0.5, 4200);
     E.camera.position.set(0, 20, 30);
     E.scene = new THREE.Scene();
     E.activeScene = E.scene;
@@ -46,6 +89,17 @@
       return rt;
     }
     post.rtScene = mkRT();
+    // R37：为 SSAO 挂深度纹理（WebGL2）；没有深度纹理时用 1×1 占位并把 uSSAO 归零
+    post.hasDepth = false;
+    post.dummyDepth = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat);
+    post.dummyDepth.needsUpdate = true;
+    if (isGL2 && THREE.DepthTexture) {
+      try {
+        var dTex = new THREE.DepthTexture(4, 4);
+        dTex.format = THREE.DepthFormat; dTex.type = THREE.UnsignedIntType;
+        post.rtScene.depthTexture = dTex; post.depthTex = dTex; post.hasDepth = true;
+      } catch (eD) { post.hasDepth = false; post.rtScene.depthTexture = null; }
+    }
     post.rtA = mkRT(); post.rtB = mkRT(); post.rtC = mkRT();
     // 后处理尺寸 RT 不需要深度
     post.rtA.depthBuffer = false; post.rtB.depthBuffer = false; post.rtC.depthBuffer = false;
@@ -72,28 +126,91 @@
     });
     post.matComposite = new THREE.ShaderMaterial({
       uniforms: {
-        tScene: { value: null }, tBloom: { value: null }, bloom: { value: 0.85 }, time: { value: 0 }, fade: { value: 1.0 },
+        tScene: { value: null }, tBloom: { value: null }, tDepth: { value: null }, bloom: { value: 0.85 }, time: { value: 0 }, fade: { value: 1.0 },
         uSun: { value: new THREE.Vector2(0.5, 0.5) }, uSunVis: { value: 0 }, uSunColor: { value: new THREE.Color(1, 0.95, 0.84) },
-        uAspect: { value: 16 / 9 }, uGod: { value: 1.0 }, uFlare: { value: 1.0 }
+        uAspect: { value: 16 / 9 }, uGod: { value: 1.0 }, uFlare: { value: 1.0 },
+        uSharp: { value: 0.0 }, uTexel: { value: new THREE.Vector2(1 / 512, 1 / 512) }, uSat: { value: 1.0 },
+        uAA: { value: 1.0 }, uSSAO: { value: 0.0 }, uNear: { value: 0.5 }, uFar: { value: 4200.0 },
+        uCA: { value: 0.5 }, uVig: { value: 0.34 }, uGrain: { value: 0.5 }, uFilm: { value: 0.35 }
       },
       vertexShader: vs,
       fragmentShader: [
-        'uniform sampler2D tScene; uniform sampler2D tBloom; uniform float bloom; uniform float time;',
+        'uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tDepth; uniform float bloom; uniform float time;',
         'uniform vec2 uSun; uniform float uSunVis; uniform vec3 uSunColor; uniform float uAspect; uniform float uGod; uniform float uFlare;',
+        'uniform float uSharp; uniform vec2 uTexel; uniform float uSat;',
+        'uniform float uAA; uniform float uSSAO; uniform float uNear; uniform float uFar; uniform float uCA; uniform float uVig; uniform float uGrain; uniform float uFilm;',
         'varying vec2 vUv;',
+        'float luma(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }',
         'float hexSDF(vec2 p, float s){ p = abs(p); return max(dot(p, vec2(0.8660254, 0.5)), p.y) - s; }',
+        'float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }',
+        'float linD(float d){ float z = d * 2.0 - 1.0; return (2.0 * uNear * uFar) / max(uFar + uNear - z * (uFar - uNear), 0.0001); }',
+        // FXAA 精简版：检测亮度边缘并沿边方向做 2 次采样混合，保留锐度的同时把阶梯锯齿压平
+        'vec3 sceneAA(vec2 uv){',
+        '  vec3 c = texture2D(tScene, uv).rgb;',
+        '  if (uAA > 0.5) {',
+        '    float lM = luma(c);',
+        '    float lN = luma(texture2D(tScene, uv + vec2(0.0, uTexel.y)).rgb);',
+        '    float lS = luma(texture2D(tScene, uv - vec2(0.0, uTexel.y)).rgb);',
+        '    float lE = luma(texture2D(tScene, uv + vec2(uTexel.x, 0.0)).rgb);',
+        '    float lW = luma(texture2D(tScene, uv - vec2(uTexel.x, 0.0)).rgb);',
+        '    float mn = min(lM, min(min(lN, lS), min(lE, lW)));',
+        '    float mx = max(lM, max(max(lN, lS), max(lE, lW)));',
+        '    if (mx - mn > max(0.032, mx * 0.09)) {',
+        '      vec2 dir = vec2(-(lN - lS), (lE - lW));',
+        '      float dl = length(dir);',
+        '      dir = dl > 0.0001 ? dir / dl : vec2(0.0);',
+        '      vec2 off = dir * uTexel * 0.86;',
+        '      vec3 a = texture2D(tScene, uv + off).rgb; vec3 b = texture2D(tScene, uv - off).rgb;',
+        '      c = mix(c, (a + b) * 0.5, 0.62);',
+        '    }',
+        '  }',
+        '  return c;',
+        '}',
+        // 屏幕空间环境光遮蔽（SSAO）：12 采样黄金角螺旋，比较深度差 → 墙角/桌底/台阶/人物脚边自然变暗
+        'float ssaoAt(vec2 uv, float dC){',
+        '  if (uSSAO <= 0.001) return 1.0;',
+        '  float linC = linD(dC);',
+        '  if (linC > 190.0) return 1.0;',
+        '  float ang0 = hash12(floor(uv / max(uTexel, vec2(0.0001)))) * 6.28318;',
+        '  float radius = 0.012 + 0.022 * clamp(10.0 / max(linC, 1.5), 0.2, 1.0);',
+        '  float occ = 0.0; float wsum = 0.0;',
+        '  for (int i = 0; i < 12; i++) {',
+        '    float fi = float(i);',
+        '    float ang = ang0 + fi * 2.39996;',
+        '    float rr = 0.3 + 0.7 * ((fi + 0.5) / 12.0);',
+        '    vec2 o = vec2(cos(ang), sin(ang) * uAspect) * radius * rr;',
+        '    vec2 suv = clamp(uv + o, vec2(0.002), vec2(0.998));',
+        '    float sD = texture2D(tDepth, suv).x;',
+        '    if (sD >= 0.9999) { wsum += 1.0; continue; }',
+        '    float linS = linD(sD);',
+        '    float diff = linC - linS;',
+        '    if (diff > 0.16 && diff < 5.5) { occ += smoothstep(0.16, 0.85, diff) * (1.0 - smoothstep(2.4, 5.5, diff)); }',
+        '    wsum += 1.0;',
+        '  }',
+        '  float ao = 1.0 - (occ / max(wsum, 1.0)) * 2.15;',
+        '  ao = mix(1.0, ao, smoothstep(0.0, 0.9, linC - 0.3));',
+        '  return clamp(ao, 0.32, 1.0);',
+        '}',
         'void main(){',
         '  vec2 uv = vUv; vec2 d = uv - 0.5;',
         '  float r2 = dot(d, d);',
-        '  float ca = 0.0006 * r2 * 4.0;',
-        '  vec3 col;',
-        '  col.r = texture2D(tScene, uv + d * ca).r;',
-        '  col.g = texture2D(tScene, uv).g;',
-        '  col.b = texture2D(tScene, uv - d * ca).b;',
+        '  vec3 col = sceneAA(uv);',
+        // 轻微色散（镜头边缘红蓝错位），强度由高级画质控制
+        '  if (uCA > 0.01) {',
+        '    float ca = 0.0006 * r2 * 4.0 * uCA;',
+        '    col.r = mix(col.r, texture2D(tScene, uv + d * ca).r, 0.85);',
+        '    col.b = mix(col.b, texture2D(tScene, uv - d * ca).b, 0.85);',
+        '  }',
+        // 环境光遮蔽
+        '  if (uSSAO > 0.001) {',
+        '    float dC = texture2D(tDepth, uv).x;',
+        '    float ao = ssaoAt(uv, dC);',
+        '    col *= mix(1.0, ao, clamp(uSSAO, 0.0, 1.0));',
+        '  }',
         '  vec3 bl = texture2D(tBloom, uv).rgb;',
         '  col += bl * bloom;',
         // ---------- 丁达尔效应：屏幕空间径向体积光（朝太阳方向累积被遮挡的亮部 → 建筑/树/云间自然漏出光柱） ----------
-        '  float lum0 = dot(col, vec3(0.299, 0.587, 0.114));',
+        '  float lum0 = luma(col);',
         '  if (uGod > 0.001 && uSunVis > 0.001) {',
         '    vec2 delta = (uSun - uv) * (0.9 / 18.0);',
         '    vec2 sp = uv; float acc = 0.0; float wsum = 0.0;',
@@ -101,13 +218,12 @@
         '      sp += delta;',
         '      vec2 cp = clamp(sp, vec2(0.002), vec2(0.998));',
         '      vec3 sc = texture2D(tScene, cp).rgb;',
-        '      float l = dot(sc, vec3(0.299, 0.587, 0.114));',
+        '      float l = luma(sc);',
         '      float w = 1.0 - float(i) / 20.0;',
         '      acc += max(l - 1.02, 0.0) * w; wsum += w;',
         '    }',
         '    acc /= wsum;',
         '    float sunProx = exp(-length((uv - uSun) * vec2(uAspect, 1.0)) * 1.7);',
-        '    // 被亮部照亮的区域（暗处、剪影边缘）更容易看到光柱；本身已很亮的天空只轻微叠加',
         '    float shaft = min(acc * (0.9 + 2.6 * sunProx), 0.9) * (1.0 - 0.75 * smoothstep(0.72, 0.98, lum0));',
         '    col += uSunColor * shaft * 0.20 * uGod * uSunVis;',
         '  }',
@@ -150,10 +266,27 @@
         '      col += mix(p2, vec3(1.0, 0.9, 0.72), 0.5) * a2 * gv * uSunVis * uFlare;',
         '    }',
         '  }',
-        '  col *= 1.0 - 0.34 * smoothstep(0.26, 0.92, length(d * vec2(1.12, 1.0)));',
+        // ---------- 锐化（超高画质）：4 邻域反遮罩，把超采样后的细节再提一档 ----------
+        '  if (uSharp > 0.001) {',
+        '    vec3 nb = texture2D(tScene, uv + vec2(uTexel.x, 0.0)).rgb + texture2D(tScene, uv - vec2(uTexel.x, 0.0)).rgb + texture2D(tScene, uv + vec2(0.0, uTexel.y)).rgb + texture2D(tScene, uv - vec2(0.0, uTexel.y)).rgb;',
+        '    col += (col - nb * 0.25) * uSharp;',
+        '  }',
+        '  if (abs(uSat - 1.0) > 0.001) { float lg = luma(col); col = mix(vec3(lg), col, uSat); }',
+        // 电影调色：冷阴影 + 暖高光分离色调 + 温和 ACES 曲线
+        '  if (uFilm > 0.001) {',
+        '    float lg = luma(col);',
+        '    vec3 warm = col * vec3(1.06, 1.0, 0.93);',
+        '    vec3 cool = col * vec3(0.93, 0.99, 1.08);',
+        '    col = mix(col, mix(cool, warm, smoothstep(0.12, 0.85, lg)), 0.55 * uFilm);',
+        '    col = max(col, 0.0);',
+        '    vec3 aces = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);',
+        '    col = mix(col, aces, uFilm * 0.72);',
+        '  }',
+        '  col *= 1.0 - uVig * smoothstep(0.26, 0.92, length(d * vec2(1.12, 1.0)));',
         '  float g = fract(sin(dot(uv * vec2(1234.5, 5678.9), vec2(12.9898, 78.233))) * 43758.5453);',
-        '  col += (g - 0.5) * 0.005;',
-        '  gl_FragColor = vec4(pow(max(col, 0.0), vec3(1.0 / 2.2)), 1.0);',
+        '  col = pow(max(col, 0.0), vec3(1.0 / 2.2));',
+        '  col += (g - 0.5) * 0.005 * uGrain * 2.0;',
+        '  gl_FragColor = vec4(col, 1.0);',
         '}'
       ].join('\n'),
       depthTest: false, depthWrite: false
@@ -170,16 +303,25 @@
     E._width = w; E._height = h;
     // 4K/超宽屏把 3D 画布上限压到 2560 宽（UI 是 DOM 不受影响），像素量直接砍一半以上
     var wCap = Math.min(1, 2560 / Math.max(1, w));
-    var dpr = Math.min(window.devicePixelRatio || 1, wCap) * (E.quality === 'high' ? 1.0 : (E.quality === 'medium' ? 0.85 : 0.7)) * (E.settings.resScale || 1.0);
+    // 超高 = 1.25x 超采样（锐利清晰）；高 1.0；中 0.85；低 0.62（偏糊，省性能）
+    var qK = E.quality === 'ultra' ? 1.25 : (E.quality === 'high' ? 1.0 : (E.quality === 'medium' ? 0.85 : 0.62));
+    // R37：无 GPU / 手机端也能开任意档位（含超高），内部像素预算按设备缩放，并交给自适应阶梯保帧率
+    var prR = E.profile || {};
+    var devK = prR.software ? 0.62 : (prR.mobile ? 0.82 : 1.0);
+    var dpr = Math.min(window.devicePixelRatio || 1, wCap) * qK * (E.settings.resScale || 1.0) * devK;
     E._dpr = dpr;
     E.renderer.setPixelRatio(dpr);
     E.renderer.setSize(w, h, false);
     if (E.camera) { E.camera.aspect = w / h; E.camera.updateProjectionMatrix(); }
     if (E.post && E.post.ready) {
       var pw = Math.max(4, Math.floor(w * dpr)), ph = Math.max(4, Math.floor(h * dpr));
-      // 场景 RT 略低于输出分辨率（0.9x），肉眼几乎无差，像素填充量省约 20%
-      var sw = Math.max(4, Math.floor(pw * 0.9)), sh2 = Math.max(4, Math.floor(ph * 0.9));
+      // 场景 RT：超高 1.0x 原生（锐利）、高 0.92x、中 0.85x；高级画质里的「超采样倍率」再乘进来（相当于 SSAA）
+      var rtK = E.quality === 'ultra' ? 1.0 : (E.quality === 'high' ? 0.92 : 0.85);
+      var ssK = (E.quality === 'low' || !E.settings.post) ? 1.0 : Math.max(1.0, Math.min(1.5, E.settings.ssaa || 1.0));
+      var sw = Math.max(4, Math.floor(pw * rtK * ssK)), sh2 = Math.max(4, Math.floor(ph * rtK * ssK));
       E.post.rtScene.setSize(sw, sh2);
+      if (E.post.depthTex) { E.post.depthTex.image.width = sw; E.post.depthTex.image.height = sh2; E.post.depthTex.needsUpdate = true; }
+      if (E.post.matComposite && E.post.matComposite.uniforms.uTexel) E.post.matComposite.uniforms.uTexel.value.set(1 / sw, 1 / sh2);
       var bw = Math.max(4, Math.floor(pw / 4)), bh = Math.max(4, Math.floor(ph / 4));
       E.post.rtA.setSize(bw, bh); E.post.rtB.setSize(bw, bh); E.post.rtC.setSize(bw, bh);
       E.post.matBlur.uniforms.texel.value.set(1 / bw, 1 / bh);
@@ -187,9 +329,16 @@
   };
 
   E.setQuality = function (q) {
+    // R37：允许任意设备手动选任意画质（含无 GPU 开超高）；卡顿时自适应阶梯会自动保帧率，不再强制锁死档位
+    try {
+      if (E.profile && E.profile.software && q === 'ultra' && XF.ui && XF.ui.hud) XF.ui.hud.toast('已尝试超高画质：无独显时帧率不足会自动逐级降档保 30 帧');
+    } catch (eQ) { }
     E.quality = q; E.settings.quality = q;
+    if (E._perf && E._perfBase) E._perfBase.q = q;
+    var _dd = document.documentElement; if (_dd && _dd.classList) _dd.classList[q === 'ultra' ? 'add' : 'remove']('is-ultra');
     E.resize();
     if (XF.sky && XF.sky.applyQuality) XF.sky.applyQuality(q);
+    if (XF.realism && XF.realism.applyQuality) XF.realism.applyQuality(q);
   };
 
   E.register = function (fn) { E.updaters.push(fn); };
@@ -243,16 +392,21 @@
 
   E.renderFrame = function (dt) {
     var r = E.renderer, post = E.post;
-    var usePost = post.ready && E.settings.post && E.quality !== 'low';
+    // R29：开场过场相机扫全城，是最重的时刻——后处理直接关掉，进 play 再恢复
+    var opening = !!(XF.game && XF.game.mode === 'opening');
+    var usePost = post.ready && E.settings.post && E.quality !== 'low' && !opening;
+    var HZ = window.XF && XF.horizon;
     if (!usePost) {
       r.setRenderTarget(null);
       r.render(E.activeScene, E.camera);
+      if (HZ && HZ.render) { try { HZ.render(r); } catch (eH) { } }
       return;
     }
-    // 1) 场景 → rtScene
+    // 1) 场景 → rtScene（含遥远地平线远景层，复用深度）
     r.setRenderTarget(post.rtScene);
     r.clear();
     r.render(E.activeScene, E.camera);
+    if (HZ && HZ.render) { try { HZ.render(r); } catch (eH2) { } }
     // 2) 亮部提取 → rtA
     post.quadMesh.material = post.matBright;
     post.matBright.uniforms.tDiffuse.value = post.rtScene.texture;
@@ -288,8 +442,25 @@
     if (XF.sky && XF.sky.state) cu.uSunColor.value.copy(XF.sky.state.sunColor);
     cu.uAspect.value = E.camera.aspect || (16 / 9);
     // R29：太阳不在画面/被云挡/被建筑挡时，uGod 与 uFlare 直接归零，合成 shader 整段跳过 18 步体积光与 10 个光斑
+    var st = E.settings, prf = E.profile || {}, q = E.quality;
     var svOn = so.vis > 0.004 ? 1 : 0;
-    cu.uGod.value = svOn; cu.uFlare.value = svOn;
+    cu.uGod.value = svOn * (st.god !== undefined ? st.god : 1.0);
+    cu.uFlare.value = svOn * (st.flare !== undefined ? st.flare : 1.0);
+    // R37 高级画质：所有后期参数都实时读设置页（抗锯齿 / SSAA / 锐化 / SSAO / 电影调色 / 色散 / 暗角 / 颗粒 / 饱和度）
+    cu.uAA.value = (st.aa !== 'off') ? 1.0 : 0.0;
+    var shQ = q === 'ultra' ? 1.0 : (q === 'high' ? 0.22 : 0.0);
+    cu.uSharp.value = (st.sharp !== undefined ? st.sharp : 0.55) * 0.55 * shQ;
+    var sat0 = st.sat !== undefined ? st.sat : 1.08;
+    cu.uSat.value = 1.0 + (sat0 - 1.0) * (q === 'ultra' ? 1.0 : (q === 'high' ? 0.6 : (q === 'medium' ? 0.3 : 0.0)));
+    cu.uCA.value = (st.ca !== undefined ? st.ca : 0.5) * 0.35;
+    cu.uVig.value = (st.vig !== undefined ? st.vig : 0.34) * 0.8;
+    cu.uGrain.value = (st.grain !== undefined ? st.grain : 0.5) * 0.14;
+    cu.uFilm.value = st.film !== undefined ? st.film : 0.35;
+    // 深度 AO：只有 WebGL2 深度纹理存在才开；低/中档按比例减弱，保证性能
+    var aoQ = q === 'ultra' ? 1.0 : (q === 'high' ? 0.72 : (q === 'medium' ? 0.34 : 0.0));
+    cu.uSSAO.value = post.hasDepth ? (st.ssao !== undefined ? st.ssao : 0.65) * aoQ : 0.0;
+    cu.tDepth.value = post.hasDepth ? post.rtScene.depthTexture : post.dummyDepth;
+    cu.uNear.value = E.camera.near || 0.5; cu.uFar.value = E.camera.far || 4200;
     r.setRenderTarget(null);
     r.render(post.quadScene, post.quadCam);
   };
@@ -299,32 +470,132 @@
     E.running = true;
     E._last = performance.now();
     // ---------- 自适应画质：卡就自动降档，保证能玩 ----------
-    E._perf = { acc: 0, n: 0, cool: 0, degraded: 0 };
+    E._perf = { acc: 0, n: 0, cool: 0, level: 0, good: 0, degraded: 0 };
+    // R29：?perf=1 性能 HUD——帧时间 / draw call / 三角形 / 着色器程序数 / JS 堆，抓"两分钟一帧"级卡死用
+    try {
+      if (/[?&]perf=1/.test(location.search) && !E._perfHud) {
+        var ph = document.createElement('div');
+        ph.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9999;background:rgba(2,8,16,.78);color:#9fe8ff;font:11px/1.55 Consolas,monospace;padding:7px 11px;border-radius:8px;pointer-events:none;white-space:pre;';
+        ph.textContent = 'perf loading…';
+        document.body.appendChild(ph);
+        E._perfHud = ph;
+        E._perfAvg = 0;
+      }
+    } catch (e0) { }
+    // R35 自适应画质（目标 30~45fps）：按帧时间分 11 级从轻到重逐级让路，低于 30fps 立刻降档（极卡时一窗口降两级），
+    // 连续 8 个窗口稳定 >45fps 才升一档，避免来回抖。
+    E._perfBase = null;
+    E._perf = { acc: 0, n: 0, cool: 0, level: 0, good: 0 };
+    E._perfSteps = [
+      null,
+      { post: 0, say: '检测到掉帧，已关闭泛光以提升流畅度' },
+      { sh: 0 },
+      { rs: 0.8, say: '已降低渲染分辨率到 80% 保帧率' },
+      { q: 'high', say: '帧率吃紧，先从超高切到高画质' },
+      { rs: 0.68, say: '渲染分辨率降到 68%' },
+      { q: 'medium', say: '已切到均衡画质' },
+      { rs: 0.55, say: '渲染分辨率降到 55%' },
+      { q: 'low', say: '已切到流畅画质' },
+      { rs: 0.46, say: '渲染分辨率降到 46%' },
+      { vd: 420, say: '已缩短远景视距' },
+      { rs: 0.36, say: '渲染分辨率已降到 36%' },
+      { rs: 0.3, say: '已启用最低渲染分辨率（保底 30 帧）' }
+    ];
+    E._perfApply = function (L) {
+      var b = E._perfBase || (E._perfBase = { post: E.settings.post, sh: E.renderer.shadowMap.enabled, rs: E.settings.resScale || 1, q: E.quality, vd: E.settings.viewDist || 720 });
+      var post = b.post, sh = b.sh, rs = b.rs, q = b.q, vd = b.vd;
+      for (var i = 1; i <= L; i++) {
+        var s = E._perfSteps[i]; if (!s) continue;
+        if (s.post === 0) post = false;
+        if (s.sh === 0) sh = false;
+        if (s.rs !== undefined) rs = Math.min(rs, s.rs);
+        if (s.q) { if (q === 'ultra') q = 'high'; else if (q === 'high') q = 'medium'; else if (q === 'medium') q = 'low'; }
+        if (s.vd !== undefined) vd = Math.min(vd, s.vd);
+      }
+      E.settings.post = post; E.settings.viewDist = vd; E.settings.resScale = rs;
+      try { E.renderer.shadowMap.enabled = sh; if (XF.sky && XF.sky.sun) XF.sky.sun.castShadow = sh; } catch (eS) { }
+      if (E.quality !== q) E.setQuality(q); else E.resize();
+      try { console.log('[perf] level=' + L + ' q=' + E.quality + ' res=' + E.settings.resScale + ' post=' + E.settings.post + ' vd=' + E.settings.viewDist + ' profile=' + JSON.stringify(E.profile)); } catch (eL) { }
+    };
+    E._perfDown = function (toast) {
+      var p = E._perf; if (p.level >= E._perfSteps.length - 1) return false;
+      p.level++; E._perfApply(p.level);
+      var s = E._perfSteps[p.level]; if (s && s.say && toast) toast(s.say);
+      return true;
+    };
+    E._perfUp = function (toast) {
+      var p = E._perf; if (p.level <= 0) return;
+      p.level--; E._perfApply(p.level);
+      if (toast) toast('帧率稳定，画质回升一档');
+    };
+    // 兼容旧读取点
     E._autoQuality = function (dt) {
+      if (E.settings.autoPerf === false) return; // 高级画质页关掉「自动降档」→ 强制锁定当前档位
       var p = E._perf;
       if (p.cool > 0) { p.cool--; return; }
       p.acc += dt; p.n++;
-      // R29：按时间出手，不再按帧数——卡死在 2fps 时攒 75 帧要等一分钟，玩家早就摔键盘了
-      if (p.acc < 2.5 && p.n < 30) return;
-      if (p.n < 6) return;
+      if (p.acc < 2.0 && p.n < 24) return;
+      if (p.n < 5) { p.acc = 0; p.n = 0; return; }
       var avg = p.acc / p.n;
-      p.acc = 0; p.n = 0; p.cool = 2;
+      p.acc = 0; p.n = 0; p.cool = 1;
       var toast = function (t) { if (XF.ui && XF.ui.hud && XF.ui.hud.toast) XF.ui.hud.toast(t); };
-      // 降档阶梯：关后处理 → 降渲染分辨率 → 降画质 → 再降分辨率 → 流畅档 → 最低分辨率
-      if (avg > 0.035 && E.settings.post) { E.settings.post = false; p.degraded++; toast('检测到掉帧，已关闭泛光以提升流畅度'); }
-      else if (avg > 0.045 && E.settings.resScale > 0.75) { E.settings.resScale = 0.75; E.resize(); p.degraded++; toast('已降低渲染分辨率保帧率'); }
-      else if (avg > 0.055 && E.quality === 'high') { E.setQuality('medium'); p.degraded++; }
-      else if (avg > 0.065 && E.settings.resScale > 0.55) { E.settings.resScale = 0.55; E.resize(); p.degraded++; toast('渲染分辨率已降到 55%'); }
-      else if (avg > 0.075 && E.quality !== 'low') { E.setQuality('low'); E.renderer.shadowMap.enabled = false; p.degraded++; toast('已切到流畅画质'); }
-      else if (avg > 0.100 && E.settings.resScale > 0.42) { E.settings.resScale = 0.42; E.resize(); p.degraded++; toast('已启用最低渲染分辨率'); }
-      // 远处的天空新城在方岛时完全隐藏，省下上千个物体的遍历与剔除
+      if (avg > 0.034) {            // 低于约 30fps → 必须让路
+        var n = avg > 0.07 ? 2 : 1;  // 极卡（<15fps）一窗口降两级
+        for (var i = 0; i < n; i++) E._perfDown(toast);
+        p.good = 0;
+      } else if (avg < 0.022 && p.level > 0) { // 稳定超过约 45fps 持续 8 个窗口才回升
+        p.good++;
+        if (p.good >= 8) { p.good = 0; E._perfUp(toast); p.cool = 6; }
+      } else if (avg >= 0.027) { p.good = 0; }
+    };
+    // R32：远岛显隐必须每帧执行——_autoQuality 有 early-return（cool 2 帧 + 2.5s 窗口），
+    // 放在里面切换会迟到 2.5 秒，列车/飞行高速接近时岛会"还没出现"。康岛自管显隐（kangdao.js K.update），
+    // 这里只管天空新城。
+    E._farRoots = null;      // [{o, cx, cz, r}] 缓存；静态 root 的包围盒只算一次
+    E._farVis = function () {
       try {
-        var SC = XF.world && XF.world.skycity;
-        if (SC && SC.group && XF.player) {
-          var nearSky = Math.abs(XF.player.x - 6200) < 1900 && Math.abs(XF.player.z - 2400) < 1300;
-          SC.group.visible = nearSky;
+        var P2 = XF.player, SC = XF.world && XF.world.skycity;
+        if (P2 && SC && SC.group) {
+          SC.group.visible = Math.abs(P2.x - 6200) < 1900 && Math.abs(P2.z - 2400) < 1300;
         }
+        // R34b：静态远景 root 距离剔除。r23_mall 248 mesh + story_places 38 在家（900m 外）仍整组绘制。
+        // 用包围球（中心+半径）判断整个 root 是否在视距外——只切"肯定看不见"的，避免误切廊桥/延伸体。
+        if (!P2 || E._frame % 12 !== 0 || (XF.game && XF.game._skyZone)) return;
+        if (!E._farRoots) {
+          E._farRoots = [];
+          var NAMES = /^(r23_mall|r23_scifi|r23_scifi_sky|decoWest|story_places|mall|mallb|scifi|westCoastDetail|cityDeco_)/;
+          E.scene.children.forEach(function (o) {
+            if (!o.isGroup || !NAMES.test(o.name || '')) return;
+            var bx = new THREE.Box3().setFromObject(o);
+            if (bx.isEmpty()) return;
+            var c = bx.getCenter(new THREE.Vector3()), sz = bx.getSize(new THREE.Vector3());
+            E._farRoots.push({ o: o, cx: c.x, cz: c.z, r: Math.sqrt(sz.x * sz.x + sz.z * sz.z) / 2, farHidden: false });
+          });
+        }
+        var VR = (E.settings.viewDist || 720) * 0.92;   // 与相机裁剪距离一致：包围盒整体超出就不画
+        E._farRoots.forEach(function (e) {
+          var d = Math.hypot(P2.x - e.cx, P2.z - e.cz) - e.r;
+          var far = d > VR;
+          if (far && !e.farHidden) { e.farHidden = true; e.o.visible = false; }
+          else if (!far && e.farHidden) { e.farHidden = false; e.o.visible = true; }
+        });
       } catch (e0) { }
+    };
+    // UI 主题氛围联动（theme.css）：body.night + data-mood（fang/sky/kang）——主循环每 20 帧同步一次
+    // 注意：不能放进 _autoQuality（它有 early-return，会永远错过 frame%20 的窗口）
+    E._moodSync = function () {
+      if (E._frame % 20 !== 0 || typeof document === 'undefined' || !document.body) return;
+      try {
+        var P2 = XF.player, K2 = XF.world && XF.world.kangdao;
+        var mood = 'fang';
+        if (P2) {
+          if (K2 && P2.x > K2.x + K2.bounds.x0 - 400 && P2.x < K2.x + K2.bounds.x1 + 400 && P2.z > K2.z + K2.bounds.z0 - 400 && P2.z < K2.z + K2.bounds.z1 + 400) mood = 'kang';
+          else if (P2.y > 140 && Math.abs(P2.x - 6200) < 2200 && Math.abs(P2.z - 2400) < 1500) mood = 'sky';
+        }
+        if (document.body.getAttribute('data-mood') !== mood) document.body.setAttribute('data-mood', mood);
+        var night = !!(XF.clock && XF.clock.isNight && XF.clock.isNight());
+        document.body.classList[night ? 'add' : 'remove']('night');
+      } catch (eMood) { }
     };
     var _dtMax = 0.05;
     try { var _m = /[?&]dtmax=([\d.]+)/.exec(location.search); if (_m) _dtMax = Math.max(0.02, Math.min(0.4, parseFloat(_m[1]))); } catch (e0) { }
@@ -342,8 +613,33 @@
           try { E.updaters[i](dt, E.elapsed); } catch (err) { if (!E._errShown) { E._errShown = true; console.error('update error:', err); } }
         }
       }
-      try { E._frame++; if (E._frame % 4 === 0 || E._forceShadow) { E.renderer.shadowMap.needsUpdate = true; E._forceShadow = false; } E.renderFrame(dt); } catch (e2) { if (!E._rerr) { E._rerr = true; console.error('render error:', e2); } }
+      // 阴影节流：超高每 2 帧、高 3 帧、中 4 帧、低 6 帧；开场过场每 12 帧一次
+      var shCad = (XF.game && XF.game.mode === 'opening') ? 12 : (E.quality === 'ultra' ? 2 : (E.quality === 'high' ? 3 : (E.quality === 'medium' ? 4 : 6)));
+      try { E._frame++; if (E._frame % shCad === 0 || E._forceShadow) { E.renderer.shadowMap.needsUpdate = true; E._forceShadow = false; } E.renderFrame(dt); } catch (e2) { if (!E._rerr) { E._rerr = true; console.error('render error:', e2); } }
       E._autoQuality(Math.min(1.5, rawDt));
+      try { E._farVis(); } catch (eFv) { }
+      try { E._moodSync(); } catch (eMs) { }
+      // 性能 HUD：每 15 帧刷新一次（programs 数持续增长 = 着色器重编译风暴；geo/tex 增长 = 每帧分配泄漏）
+      if (E._perfHud) {
+        E._perfAvg = E._perfAvg ? E._perfAvg * 0.9 + rawDt * 0.1 : rawDt;
+        if (!E._gpuName) {
+          try {
+            var gl = E.renderer.getContext();
+            var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+            E._gpuName = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : 'hidden';
+          } catch (e3) { E._gpuName = 'unknown'; }
+        }
+        if (E._frame % 15 === 0) {
+          var inf = E.renderer.info;
+          var heap = (performance && performance.memory) ? (performance.memory.usedJSHeapSize / 1048576).toFixed(0) + ' MB' : 'n/a';
+          E._perfHud.textContent = 'frame ' + (rawDt * 1000).toFixed(0) + ' ms · ' + (1 / Math.max(0.001, E._perfAvg)).toFixed(1) + ' fps'
+            + '\ndraw ' + inf.render.calls + '   tris ' + inf.render.triangles
+            + '\ngeo ' + inf.memory.geometries + '   tex ' + inf.memory.textures + '   prog ' + (inf.programs ? inf.programs.length : '?')
+            + '\njs heap ' + heap + '   q ' + E.quality + '   res ' + (E.settings.resScale || 1) + '   post ' + (E.settings.post ? 'on' : 'off')
+            + '\nperf lv ' + E._perf.level + '/' + (E._perfSteps.length - 1) + '   profile ' + (E.profile.software ? 'software(no-gpu)' : (E.profile.mobile ? 'mobile' : 'gpu'))
+            + '\ngpu ' + E._gpuName;
+        }
+      }
     }
     requestAnimationFrame(loop);
   };

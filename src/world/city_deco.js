@@ -229,6 +229,33 @@
       (function (px, pz) { mark('station', px, pz, 0.4, 0.4, function () { addBollard(px, pz); }); })(q[0], q[1]);
     });
 
+    // R24 补缺：自行车架 / 花箱 / 低位嵌线（仅家具绿化铺装照明，不做霓虹/全息/飞行器；新增件不登记 collider）
+    function rackNC(x, z, rot) {
+      for (var i = 0; i < 3; i++) {
+        var ox = (i - 1) * 0.55;
+        var rx = x + Math.cos(rot) * ox, rz = z - Math.sin(rot) * ox;
+        deco.cyl(MAT.metal, 0.05, 0.05, 0.85, 6, rx - 0.18, 0.16 + 0.425, rz);
+        deco.cyl(MAT.metal, 0.05, 0.05, 0.85, 6, rx + 0.18, 0.16 + 0.425, rz);
+        deco.box(MAT.metal, 0.46, 0.06, 0.06, rx, 1.0, rz, rot);
+      }
+    }
+    function planterNC(x, z, w, d) {
+      deco.box(MAT.stone, w, 0.42, d, x, 0.16 + 0.21, z, 0);
+      deco.box(MAT.soil, w - 0.45, 0.1, d - 0.45, x, 0.16 + 0.46, z, 0);
+      deco.ico(MAT.leaf, 0.42, x - 0.4, 0.16 + 0.78, z, 1, 0.86, 1);
+      deco.ico(MAT.leaf2, 0.42, x + 0.4, 0.16 + 0.78, z, 1, 0.86, 1);
+    }
+    mark('station', -44, -146, 1.7, 0.5, function () { rackNC(-44, -146, 0); });
+    mark('station', 44, -146, 1.7, 0.5, function () { rackNC(44, -146, 0); });
+    mark('hospital', 1036, 228, 2.0, 1.4, function () { planterNC(1036, 228, 2.0, 1.4); });
+    mark('hospital', 1084, 226, 1.7, 0.5, function () { rackNC(1084, 226, Math.PI / 2); });
+    mark('bookstore', -286, -158, 1.7, 0.5, function () { rackNC(-286, -158, 0); });
+    mark('bookstore', -214, -158, 1.7, 0.5, function () { rackNC(-214, -158, 0); });
+    mark('plaza', -48, -100, 1.7, 0.5, function () { rackNC(-48, -100, Math.PI / 2); });
+    mark('plaza', 48, -100, 1.7, 0.5, function () { rackNC(48, -100, Math.PI / 2); });
+    addInlayStrip(-48, -100, 3.0, 6, 0.072, 0);
+    addInlayStrip(48, -100, 3.0, 6, 0.072, 0);
+
     D.meshes = deco.flush(scene);
     D.areas = ['plaza', 'eye', 'digital', 'bookstore', 'hospital', 'station'];
     D.built = true;

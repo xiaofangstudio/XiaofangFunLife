@@ -22,6 +22,8 @@
     M.dome = new THREE.MeshBasicMaterial({ color: 0x9ff0ff });
     M.wheel = new THREE.MeshStandardMaterial({ color: 0x22262a, roughness: 0.8 });
     M.glass = new THREE.MeshStandardMaterial({ color: 0xcfe6ef, transparent: true, opacity: 0.24, roughness: 0.08, side: THREE.DoubleSide, depthWrite: false });
+    M.leaf = new THREE.MeshStandardMaterial({ color: 0x3f7a46, roughness: 0.9 });
+    M.pot = new THREE.MeshStandardMaterial({ color: 0x9a6a45, roughness: 0.85 });
   }
 
   // 合批容器
@@ -113,6 +115,15 @@
     if (fd) { strip(fd, 1, -1100, -120); }
     if (wa) { strip(wa, -1, -560, 960); }
 
+    if (od) {
+      var pp = sidePos(od, 1, 60);
+      if (!inMall(pp.x, pp.z)) {
+        b.box(M.pot, 0.5, 0.4, 0.5, pp.x, 0.2, pp.z);
+        b.box(M.leaf, 0.42, 0.36, 0.42, pp.x, 0.56, pp.z);
+        b.box(M.post, 0.34, 0.36, 0.34, pp.x + 0.7, 0.18, pp.z + 0.2);
+      }
+    }
+
     b.flush(root, 'decoW');
 
     // ---- 3) 全息公交站牌（一处，防撞体放在路缘外、不在车道带内）----
@@ -155,6 +166,23 @@
       var rp2 = sidePos(qx, -1, -640); if (!inMall(rp2.x, rp2.z)) robot(rp2.x, rp2.z, -1, M.panelPink);
     }
 
+    // R24 补缺：巷边靠墙自行车 + 旧水桶花盆（街景小件，路缘外、不进车道、不加碰撞）
+    var qxBike = roadById('qixia');
+    if (qxBike) {
+      var bp = sidePos(qxBike, 1, -760);
+      if (!inMall(bp.x, bp.z)) {
+        var bike = new THREE.Group();
+        var f1 = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.05, 6, 12), M.wheel);
+        f1.position.set(0, 0.32, -0.5); bike.add(f1);
+        var f2 = f1.clone(); f2.position.z = 0.5; bike.add(f2);
+        var fr = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.06), M.body);
+        fr.position.set(0, 0.6, 0); bike.add(fr);
+        var hd = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.5), M.body);
+        hd.position.set(0, 0.85, -0.45); bike.add(hd);
+        bike.position.set(bp.x, 0, bp.z); bike.rotation.y = bp.ry; bike.rotation.z = 0.12;
+        root.add(bike);
+      }
+    }
     D.root = root; D.ready = true;
   };
 

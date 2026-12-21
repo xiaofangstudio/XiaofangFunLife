@@ -121,11 +121,52 @@
     shelf(-6.4, -3.6, 3.4, 1.4, 0x8a6a44);
     // 运动货架（西南）
     shelf(-6.4, 2.6, 3.4, 1.4, 0x6a7a5a);
+
+    // 考据：小方趣生活2 第96章 玩具益智店盲盒/魔方陈列；小方趣生活1 第25章 商场中庭扶梯与店铺陈设
+    // 盲盒墙（北墙 3×2 小方盒矩阵 + 彩色顶标）
+    var bbCols = [0xd05a7a, 0x4f7aa8, 0x6f8f6a, 0xb08a5a, 0x8a6ab0, 0xe0a84a];
+    for (var bb = 0; bb < 6; bb++) {
+      var bbx = -7.4 + (bb % 3) * 1.0;
+      var bby = 0.95 + Math.floor(bb / 3) * 0.6;
+      box(g, 0.26, 0.26, 0.18, bbx, bby, -7.7, std(bbCols[bb], 0.5), false);
+      box(g, 0.26, 0.05, 0.19, bbx, bby + 0.16, -7.7, std(bbCols[(bb + 3) % 6], 0.4), false);
+    }
+    // 手办开放展柜（潮玩架东侧，不新增玻璃）
+    box(g, 1.6, 0.06, 0.5, -4.3, 0.5, -3.6, woodM, false);
+    box(g, 1.6, 0.06, 0.5, -4.3, 1.15, -3.6, woodM, false);
+    for (var fig = 0; fig < 3; fig++) {
+      cyl(g, 0.11, 0.12, 0.28, -4.8 + fig * 0.5, 0.68, -3.6, std([0xd05a7a, 0x4f7aa8, 0x6f8f6a][fig], 0.5), 10);
+      cyl(g, 0.11, 0.12, 0.28, -4.8 + fig * 0.5, 1.33, -3.6, std([0xb08a5a, 0x8a6ab0, 0xe0a84a][fig], 0.5), 10);
+    }
+    // 运动区：鞋墙（既有货架层板补缺）
+    for (var sh = 0; sh < 5; sh++) {
+      box(g, 0.22, 0.12, 0.3, -7.7 + sh * 0.65, 0.55, 2.6, std([0x3a3f45, 0xd8d2c2, 0x5a7a9a, 0x7a4a3a, 0x4a4a4a][sh], 0.5), false);
+    }
+    // 球类架（西墙）
+    box(g, 0.1, 1.6, 1.2, -8.4, 0.8, 2.6, metalM, false);
+    cyl(g, 0.22, 0.22, 0.22, -8.15, 0.5, 2.3, std(0xd8d2c2, 0.6), 12);
+    cyl(g, 0.22, 0.22, 0.22, -8.15, 1.0, 2.6, std(0x4f7aa8, 0.6), 12);
+    cyl(g, 0.22, 0.22, 0.22, -8.15, 1.5, 2.9, std(0x6f8f6a, 0.6), 12);
+    // 运动服挂杆
+    box(g, 2.6, 0.06, 0.06, -6.4, 1.75, 2.2, metalM, false);
+    for (var cl = 0; cl < 4; cl++) {
+      box(g, 0.36, 0.66, 0.1, -7.3 + cl * 0.6, 1.35, 2.2, std([0x3a5a7a, 0x4a7a4a, 0x7a3a3a, 0x5a5a6a][cl], 0.6), false);
+    }
     // 咖啡吧台（东南）
     var bx = 5.4, bz = 3.4;
     box(g, 3.6, 1.0, 1.2, bx, 0.5, bz, woodM, false);
     box(g, 3.7, 0.08, 1.3, bx, 1.04, bz, std(0xe8ddc2, 0.5));
     coll(bx, bz, 3.8, 1.4, 0, 1.1, 'mb_bar');
+    // 考据：小方趣生活3 第127章 咖啡吧台/菜单灯箱；小方趣生活2 第96章 商场店铺陈设
+    // 咖啡机 + 菜单灯箱 + 高脚凳
+    box(g, 0.7, 0.5, 0.5, bx - 1.1, 1.3, bz + 0.2, metalM, false);
+    box(g, 0.3, 0.18, 0.3, bx - 1.1, 1.62, bz + 0.2, std(0x2a3036, 0.4), false);
+    sign(g, '咖啡 · 轻食 · 甜点', bx, 2.4, D / 2 - 0.08, Math.PI, 3.4, 0.55, '#3a2a1d', '#ffe9b8');
+    for (var st2 = 0; st2 < 3; st2++) {
+      var sx2 = bx - 1.1 + st2 * 1.1;
+      cyl(g, 0.24, 0.24, 0.06, sx2, 0.62, bz - 0.95, stepM, 12);
+      cyl(g, 0.05, 0.07, 0.55, sx2, 0.3, bz - 0.95, metalM, 8);
+    }
     // 咖啡座（中南）
     var tx = 1.6, tz = 3.2;
     cyl(g, 0.55, 0.55, 0.07, tx, 0.74, tz, woodM, 16);
@@ -152,12 +193,45 @@
       box(g, 0.34, 0.7, 0.1, fx - 1.4 + hg * 0.56, slabY + 1.25, fz, std([0x7a3a3a, 0x3a5a7a, 0x4a7a4a, 0x8a7a3a, 0x5a4a6a, 0x6a6a6a][hg], 0.6));
     }
     coll(fx, fz, 3.6, 0.9, slabY, slabY + 1.8, 'mb_rack');
+    // 考据：小方趣生活1 第25章 1F 数码区手机/耳机；试衣镜前排队（2F 潮牌）
+    // 数码配件：耳机 / 手表（既有展台补缺）
+    for (var hd = 0; hd < 2; hd++) {
+      box(g, 0.3, 0.12, 0.22, dx - 0.6 + hd * 1.2, slabY + 1.05, dz + 0.3, std(0x2a3036, 0.4), false);
+      cyl(g, 0.07, 0.07, 0.05, dx - 0.6 + hd * 1.2 - 0.12, slabY + 1.12, dz + 0.3, std(0x3a444c, 0.4), 8);
+      cyl(g, 0.07, 0.07, 0.05, dx - 0.6 + hd * 1.2 + 0.12, slabY + 1.12, dz + 0.3, std(0x3a444c, 0.4), 8);
+    }
+    for (var wt = 0; wt < 2; wt++) {
+      box(g, 0.3, 0.1, 0.3, dx + 0.6 - wt * 1.2, slabY + 1.05, dz + 0.3, std(0xe8ddc2, 0.5), false);
+      cyl(g, 0.09, 0.09, 0.04, dx + 0.6 - wt * 1.2, slabY + 1.12, dz + 0.3, std(0x2a3036, 0.4), 10);
+    }
+    // 试衣镜框（北墙，潮牌架旁）
+    box(g, 1.1, 1.9, 0.08, fx, slabY + 0.95, -D / 2 + 0.12, metalM, false);
+    var mirrorM = new THREE.MeshBasicMaterial({ color: 0xbcd6e0, toneMapped: false });
+    box(g, 0.92, 1.72, 0.03, fx, slabY + 0.95, -D / 2 + 0.17, mirrorM, false);
 
     // ---------- 招牌 / 灯光 ----------
     sign(g, '潮 玩 铺', -6.4, 2.7, -D / 2 + 0.08, 0, 3.2, 0.5, '#7a3a5a');
     sign(g, '运 动 户 外', -6.4, 2.7, D / 2 - 0.08, Math.PI, 3.6, 0.5, '#3a6a4a');
     sign(g, '数 码 体 验', 6.2, 2.7, -D / 2 + 0.08, 0, 3.4, 0.5, '#2f5a6a');
     sign(g, 'B 馆 · 方岛中心商场', 0, H - 0.7, D / 2 - 0.1, Math.PI, 6.5, 0.6, '#1d3346', '#eaf6ff');
+
+    // 考据：小方趣生活1 第25章 中庭垂吊绿植与扶梯口导视；小方趣生活3 第127章 商场吊灯串/导视立牌
+    // 扶梯口指示牌（不挡扶梯踏步与出口）
+    sign(g, '↑ 2F 数码 · 潮牌', -1.6, 1.8, -3.8, Math.PI, 2.6, 0.6, '#1d3346', '#eaf6ff');
+    // 垂吊绿植（中庭上空，吊杆 + 绿植球）
+    var plantM = std(0x4f8c46, 0.8);
+    [[0, -2.5], [3.2, 1.5]].forEach(function (hp) {
+      box(g, 0.04, 0.8, 0.04, hp[0], slabY - 0.4, hp[1], metalM, false);
+      cyl(g, 0.26, 0.3, 0.34, hp[0], slabY - 0.95, hp[1], plantM, 12);
+    });
+    // 中庭串灯小球
+    var atriumLamp = new THREE.MeshBasicMaterial({ color: 0xfff3d8, toneMapped: false });
+    [[-1.5, 0.5], [1.5, -1.5], [0, 2.5]].forEach(function (lp) {
+      cyl(g, 0.08, 0.08, 0.08, lp[0], slabY - 0.6, lp[1], atriumLamp, 8);
+    });
+    // 导视立牌（东侧留白，不堵门/扶梯口）
+    box(g, 0.26, 1.9, 0.26, 7.6, 0.95, 1.0, metalM, false);
+    sign(g, '导览 →', 7.6, 1.6, 0.82, Math.PI, 1.4, 0.7, '#1d3346', '#eaf6ff');
 
     // 点光源
     function light(x, y, z, col, i, dist) {

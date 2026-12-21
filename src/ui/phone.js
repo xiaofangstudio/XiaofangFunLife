@@ -24,7 +24,8 @@
     calculator: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8 7h8M8 12h1.5M11.2 12h1.5M14.5 12h1.5M8 16h1.5M11.2 16h1.5M14.5 16h1.5"/></svg>',
     files: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6.5h6l2 2.5h10v11H3z"/></svg>',
     game: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="7" width="19" height="10" rx="4.5"/><path d="M7 10v4M5 12h4"/><circle cx="15.5" cy="11" r="1" fill="currentColor"/><circle cx="18" cy="13" r="1" fill="currentColor"/></svg>',
-    fml: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M8 3l4 3 4-3"/><path d="M10.5 10l4 2.5-4 2.5z" fill="currentColor"/></svg>'
+    fml: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M8 3l4 3 4-3"/><path d="M10.5 10l4 2.5-4 2.5z" fill="currentColor"/></svg>',
+    taxi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l1.6-4.2A2 2 0 0 1 8.5 6.5h7a2 2 0 0 1 1.9 1.3L19 12"/><rect x="3" y="12" width="18" height="6" rx="2"/><path d="M3 15h2M19 15h2"/><circle cx="7.5" cy="18" r="1.6"/><circle cx="16.5" cy="18" r="1.6"/><path d="M10 9.5h4"/></svg>'
   };
   XF.ui.phoneIcons = IC;
 
@@ -34,6 +35,7 @@
     camera: { name: '相机', ic: IC.camera, bg: 'linear-gradient(135deg,#9fd4ea,#5aa6cf)', pre: true, dock: true },
     store: { name: '应用商店', ic: IC.store, bg: 'linear-gradient(135deg,#ffb347,#ff6a88)', pre: true, dock: true },
     delivery: { name: '外卖', ic: IC.delivery, bg: 'linear-gradient(135deg,#ffd23f,#ff8a3c)', pre: true },
+    taxi: { name: '飞驰出行', ic: IC.taxi, bg: 'linear-gradient(135deg,#ffd94a,#f7960f)', pre: true, compact: '出行' },
     album: { name: '相册', ic: IC.album, bg: 'linear-gradient(135deg,#ff9ad8,#b06cff)', pre: true },
     wallet: { name: '钱包', ic: IC.wallet, bg: 'linear-gradient(135deg,#ffd86b,#e0a020)', pre: true },
     schedule: { name: '课表', ic: IC.schedule, bg: 'linear-gradient(135deg,#7de3a8,#2f9e6a)', pre: true },
@@ -377,6 +379,65 @@
     }
     render();
     this._deliveryRerender = render;
+  };
+
+  // ============ 飞驰出行（出租车） ============
+  Ph.app_taxi = function (body, app) {
+    var self = this, TX = XF.game && XF.game.taxi, G = XF.game, P = XF.player;
+    function render() {
+      body.innerHTML = '';
+      if (!TX) { body.innerHTML = '<div class="pcard"><small>系统升级中…</small></div>'; return; }
+      var s = TX.status();
+      var head = el('div', 'pcard');
+      head.style.background = 'linear-gradient(135deg,rgba(255,217,74,.22),rgba(247,150,15,.12))';
+      head.innerHTML = '<h4>飞驰出行 <span class="tag">方币 ' + s.money + '</span></h4><small>起步 8 方币（2 公里）· 之后 1.8 方币/公里 · 师傅沿真实道路行驶</small>';
+      body.appendChild(head);
+      if (s.state === 'idle') {
+        var list = el('div'); list.style.marginTop = '6px';
+        var dests = TX.destList();
+        dests.forEach(function (poi) {
+          var q = P ? TX.quote(P.x, P.z, poi.x, poi.z) : { fare: 8, dist: 0 };
+          var row = el('div', 'prow');
+          row.innerHTML = '<div class="grow" style="font-size:13px"><b>' + poi.name + '</b><br><small style="color:var(--sub)">' + (poi.sub || poi.area || '') + ' · ' + (q.dist / 1000).toFixed(1) + ' 公里 · 约 ' + q.fare + ' 方币</small></div><button class="pbtn small" data-call="' + poi.id + '">叫车</button>';
+          list.appendChild(row);
+        });
+        body.appendChild(list);
+        body.querySelectorAll('[data-call]').forEach(function (b) {
+          b.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var poi = null;
+            TX.destList().forEach(function (p2) { if (p2.id === b.getAttribute('data-call')) poi = p2; });
+            if (poi && TX.hail(poi)) { if (XF.audio && XF.audio.ready) XF.audio.sfx('confirm'); render(); }
+          });
+        });
+      } else {
+        var card = el('div', 'pcard');
+        if (s.state === 'coming') {
+          card.innerHTML = '<h4>🚕 师傅正在赶来</h4><div class="prow"><div class="grow">预计 <b>' + s.eta + '</b> 秒后到达上车点</div></div><div class="prow" style="margin-top:8px"><button class="pbtn ghost grow" id="txCancel">取消订单</button></div>';
+        } else if (s.state === 'waiting') {
+          card.innerHTML = '<h4>🚕 车已到达上车点</h4><small>回到游戏，走到黄色出租车旁边按 <b>E</b> 上车</small><div class="prow" style="margin-top:8px"><button class="pbtn ghost grow" id="txCancel">取消订单</button></div>';
+        } else if (s.state === 'riding') {
+          card.innerHTML = '<h4>行驶中 → ' + (s.dest ? s.dest.name : '') + '</h4><div class="prow"><div class="grow">预计 <b>' + s.eta + '</b> 秒到达 · 车费约 <b style="color:var(--gold)">' + s.fare + '</b> 方币</div></div><small style="display:block;margin-top:6px;color:var(--sub)">车里可以走动、坐下；靠车门按 E 可中途下车（按已行驶里程计费）</small>';
+        }
+        body.appendChild(card);
+        var cb = body.querySelector('#txCancel');
+        if (cb) cb.addEventListener('click', function (e) { e.stopPropagation(); TX.cancel(); render(); });
+      }
+      if (s.state !== 'idle') {
+        var foot = el('div', 'pcard');
+        foot.innerHTML = '<small>目的地：<b>' + (s.dest ? s.dest.name : '-') + '</b></small>';
+        body.appendChild(foot);
+      }
+    }
+    render();
+    this._taxiRerender = render;
+    if (!app._taxiTimer) {
+      app._taxiTimer = setInterval(function () {
+        if (Ph.curApp !== 'taxi' || !Ph.appEl || Ph.appEl !== app) { clearInterval(app._taxiTimer); app._taxiTimer = null; return; }
+        var s2 = TX ? TX.status() : null;
+        if (s2 && s2.state !== 'idle' && s2.state !== 'riding') render();
+      }, 1000);
+    }
   };
 
   // ============ 相机 ============

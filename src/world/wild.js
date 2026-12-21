@@ -172,20 +172,24 @@
       }
       delete st.ruinPts;
     })();
-    // 3) 东滩（平缓沙质海滩）：漂木 + 滨海荒草，不种树
+    // 3) 东滩（平缓沙质海滩）：漂木 + 滨海荒草 + 卵石 + 海崖灌木，不种树
     for (var j = 0; j < 520; j++) {
       var ex = rnd(1320, 1600), ez = rnd(-320, 630);
       if (!T.eastBeach(ex, ez) || T.urban(ex, ez)) continue;
       var ed = T.sd(ex, ez); if (ed > -5) continue;
       var eh = T.heightAt(ex, ez);
       var q = r();
-      if (q < 0.30) {
+      if (q < 0.28) {
         var lg = new THREE.CylinderGeometry(0.11 + r() * 0.06, 0.14 + r() * 0.07, 1.6 + r() * 1.8, 6);
         lg.rotateZ(1.57 + (r() - 0.5) * 0.2); lg.rotateY(r() * 6.28); lg.translate(ex, eh + 0.14, ez); put('drift', lg); st.drift++;
-      } else if (q < 0.52 && Math.abs(ez - 250) > 70) {
+      } else if (q < 0.50 && Math.abs(ez - 250) > 70) {
         bush(ex, eh, ez, 0.6 + r() * 0.45, r); st.bushes++;
-      } else if (q < 0.86) { tuft(ex, eh, ez, 0.8 + r() * 0.6, r); st.tufts++; }
-      else { rock(ex, eh, ez, 0.3 + r() * 0.55, r); st.rocks++; }
+      } else if (q < 0.80) { tuft(ex, eh, ez, 0.8 + r() * 0.6, r); st.tufts++; }
+      else if (q < 0.92) {
+        // 考据：小方趣生活2 第99章 / 小方趣生活3 第122章 东滩卵石簇
+        var pg = new THREE.IcosahedronGeometry(0.07 + r() * 0.09, 0); pg.scale(1.1, 0.6, 0.9); pg.rotateY(r() * 6.28);
+        pg.translate(ex, eh + 0.05, ez); put('rockC', pg); st.rocks++;
+      } else { rock(ex, eh, ez, 0.3 + r() * 0.55, r); st.rocks++; }
     }
     var total = flush(grp, 'wild');
     W.stats = st; W.stats.meshes = total; W.group = grp;

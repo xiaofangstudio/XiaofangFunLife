@@ -1,0 +1,2509 @@
+[
+ {
+  "idx": 1,
+  "num": "第1章",
+  "title": "方岛，我们来啦！",
+  "book": 1,
+  "start": "出站口接站处",
+  "steps": 14,
+  "saySteps": 0,
+  "lineCount": 88,
+  "opts": 27,
+  "types": {
+   "dialog": 2,
+   "use": 9,
+   "goto": 2,
+   "visit": 2,
+   "collect": 1
+  },
+  "locCount": 11,
+  "locs": [
+   "出站口接站处",
+   "栖霞17号门口",
+   "一楼玄关",
+   "客厅沙发",
+   "小方家后院",
+   "小方&方琪的房间",
+   "上下铺前",
+   "房间落地窗",
+   "房门口",
+   "栖霞社区街道",
+   "一楼餐厅"
+  ]
+ },
+ {
+  "idx": 2,
+  "num": "第2章",
+  "title": "老朋友与新轨道",
+  "book": 1,
+  "start": "上下铺前",
+  "steps": 17,
+  "saySteps": 0,
+  "lineCount": 95,
+  "opts": 30,
+  "types": {
+   "dialog": 2,
+   "use": 10,
+   "goto": 3,
+   "talk": 1,
+   "visit": 2,
+   "work": 1
+  },
+  "locCount": 10,
+  "locs": [
+   "上下铺前",
+   "一楼厨房",
+   "栖霞社区街道",
+   "珊瑚湾站",
+   "珊瑚湾站 · 站厅",
+   "珊瑚湾站 · 闸机",
+   "珊瑚湾站 · 扶梯口",
+   "珊瑚湾站 · L4 观景站台",
+   "碧波湾站 · 观景站台",
+   "轨道食堂 · 碧波湾店"
+  ]
+ },
+ {
+  "idx": 3,
+  "num": "第3章",
+  "title": "饭菜杀方案",
+  "book": 1,
+  "start": "方方家院门口",
+  "steps": 15,
+  "saySteps": 0,
+  "lineCount": 124,
+  "opts": 39,
+  "types": {
+   "dialog": 2,
+   "use": 9,
+   "talk": 4,
+   "work": 1,
+   "goto": 1
+  },
+  "locCount": 8,
+  "locs": [
+   "方方家玄关",
+   "方方家沙发",
+   "方方家冰箱",
+   "方方家厨房",
+   "方方家灶台",
+   "方方家餐桌",
+   "栖霞17号门口",
+   "客厅沙发"
+  ]
+ },
+ {
+  "idx": 4,
+  "num": "第4章",
+  "title": "泳池之夜",
+  "book": 1,
+  "start": "上下铺前",
+  "steps": 18,
+  "saySteps": 0,
+  "lineCount": 124,
+  "opts": 36,
+  "types": {
+   "dialog": 2,
+   "use": 12,
+   "goto": 3,
+   "visit": 1,
+   "collect": 1,
+   "work": 1
+  },
+  "locCount": 11,
+  "locs": [
+   "房间落地窗",
+   "一楼餐厅",
+   "一楼玄关",
+   "小方家后院",
+   "榕树湾站",
+   "珊瑚湾站 · 站厅",
+   "珊瑚湾站 · L4 观景站台",
+   "社区中心 · 休闲驿站",
+   "一楼厨房",
+   "客厅沙发",
+   "上下铺前"
+  ]
+ },
+ {
+  "idx": 5,
+  "num": "第5章",
+  "title": "驾照风波",
+  "book": 1,
+  "start": "一楼餐厅",
+  "steps": 18,
+  "saySteps": 0,
+  "lineCount": 119,
+  "opts": 33,
+  "types": {
+   "dialog": 2,
+   "use": 10,
+   "goto": 3,
+   "visit": 2,
+   "collect": 1,
+   "work": 1,
+   "talk": 1
+  },
+  "locCount": 5,
+  "locs": [
+   "一楼餐厅",
+   "栖霞社区街道",
+   "驾考训练场",
+   "客厅沙发",
+   "上下铺前"
+  ]
+ },
+ {
+  "idx": 6,
+  "num": "第6章",
+  "title": "楼梯下的秘密",
+  "book": 1,
+  "start": "上下铺前",
+  "steps": 11,
+  "saySteps": 0,
+  "lineCount": 124,
+  "opts": 33,
+  "types": {
+   "dialog": 2,
+   "use": 11
+  },
+  "locCount": 3,
+  "locs": [
+   "上下铺前",
+   "楼梯下的小门",
+   "一楼客厅"
+  ]
+ },
+ {
+  "idx": 7,
+  "num": "第7章",
+  "title": "开学日风波",
+  "book": 1,
+  "start": "栖霞社区街道",
+  "steps": 18,
+  "saySteps": 0,
+  "lineCount": 139,
+  "opts": 39,
+  "types": {
+   "dialog": 2,
+   "use": 12,
+   "goto": 2,
+   "visit": 2,
+   "talk": 1,
+   "work": 1
+  },
+  "locCount": 8,
+  "locs": [
+   "栖霞社区街道",
+   "榕树湾站",
+   "珊瑚湾站 · 站厅",
+   "方岛学院站 · 站台",
+   "方岛学院前广场",
+   "方岛学院校门",
+   "学院操场",
+   "上下铺前"
+  ]
+ },
+ {
+  "idx": 8,
+  "num": "第8章",
+  "title": "美食节",
+  "book": 1,
+  "start": "一楼客厅",
+  "steps": 23,
+  "saySteps": 0,
+  "lineCount": 162,
+  "opts": 48,
+  "types": {
+   "dialog": 2,
+   "use": 16,
+   "goto": 4,
+   "collect": 1,
+   "work": 2
+  },
+  "locCount": 7,
+  "locs": [
+   "一楼客厅",
+   "榕树湾站",
+   "珊瑚湾站 · 闸机",
+   "珊瑚湾站 · L4 观景站台",
+   "方岛学院站 · 站厅",
+   "方岛学院站",
+   "学院操场"
+  ]
+ },
+ {
+  "idx": 9,
+  "num": "第9章",
+  "title": "旧的不去，新的不来！",
+  "book": 1,
+  "start": "上下铺前",
+  "steps": 17,
+  "saySteps": 0,
+  "lineCount": 139,
+  "opts": 39,
+  "types": {
+   "dialog": 2,
+   "use": 13,
+   "goto": 3,
+   "work": 1
+  },
+  "locCount": 8,
+  "locs": [
+   "上下铺前",
+   "方方家院门口",
+   "方方家玄关",
+   "数码港",
+   "栖霞17号门口",
+   "书桌电脑前",
+   "客厅沙发",
+   "一楼玄关"
+  ]
+ },
+ {
+  "idx": 10,
+  "num": "第10章",
+  "title": "体检风波",
+  "book": 1,
+  "start": "一楼客厅",
+  "steps": 18,
+  "saySteps": 0,
+  "lineCount": 172,
+  "opts": 48,
+  "types": {
+   "dialog": 2,
+   "use": 16,
+   "goto": 1,
+   "work": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "一楼客厅",
+   "医疗中心",
+   "客厅沙发"
+  ]
+ },
+ {
+  "idx": 11,
+  "num": "第11章",
+  "title": "方岛活了",
+  "book": 1,
+  "start": "珊瑚湾站 · L4 观景站台",
+  "steps": 19,
+  "saySteps": 0,
+  "lineCount": 182,
+  "opts": 51,
+  "types": {
+   "dialog": 2,
+   "use": 17,
+   "visit": 1,
+   "goto": 1
+  },
+  "locCount": 5,
+  "locs": [
+   "珊瑚湾站 · L4 观景站台",
+   "海滨公园",
+   "栖霞社区街道",
+   "客厅沙发",
+   "上下铺前"
+  ]
+ },
+ {
+  "idx": 12,
+  "num": "第12章",
+  "title": "特殊的秋游",
+  "book": 1,
+  "start": "方岛学院校门",
+  "steps": 20,
+  "saySteps": 0,
+  "lineCount": 191,
+  "opts": 54,
+  "types": {
+   "dialog": 2,
+   "use": 18,
+   "goto": 2
+  },
+  "locCount": 6,
+  "locs": [
+   "方岛学院校门",
+   "方岛学院前广场",
+   "方岛之眼",
+   "栖霞社区街道",
+   "一楼客厅",
+   "上下铺前"
+  ]
+ },
+ {
+  "idx": 13,
+  "num": "第13章",
+  "title": "全新爱好",
+  "book": 1,
+  "start": "一楼客厅",
+  "steps": 17,
+  "saySteps": 0,
+  "lineCount": 172,
+  "opts": 48,
+  "types": {
+   "dialog": 2,
+   "use": 16,
+   "goto": 1
+  },
+  "locCount": 9,
+  "locs": [
+   "客厅沙发",
+   "楼梯下的小门",
+   "一楼客厅",
+   "珊瑚湾站",
+   "珊瑚湾站 · 闸机",
+   "方岛书城",
+   "珊瑚湾站 · L4 观景站台",
+   "栖霞社区街道",
+   "上下铺前"
+  ]
+ },
+ {
+  "idx": 14,
+  "num": "第14章",
+  "title": "新电脑",
+  "book": 1,
+  "start": "一楼客厅",
+  "steps": 16,
+  "saySteps": 0,
+  "lineCount": 168,
+  "opts": 45,
+  "types": {
+   "dialog": 2,
+   "use": 15,
+   "goto": 1
+  },
+  "locCount": 5,
+  "locs": [
+   "一楼客厅",
+   "小方家后院",
+   "数码港",
+   "栖霞17号门口",
+   "上下铺前"
+  ]
+ },
+ {
+  "idx": 15,
+  "num": "第15章",
+  "title": "装机日记",
+  "book": 1,
+  "start": "一楼客厅",
+  "steps": 16,
+  "saySteps": 0,
+  "lineCount": 179,
+  "opts": 48,
+  "types": {
+   "dialog": 2,
+   "use": 16
+  },
+  "locCount": 3,
+  "locs": [
+   "一楼客厅",
+   "一楼餐厅",
+   "书桌电脑前"
+  ]
+ },
+ {
+  "idx": 16,
+  "num": "第16章",
+  "title": "方琪的超级星期六",
+  "book": 1,
+  "start": "上下铺前",
+  "steps": 18,
+  "saySteps": 0,
+  "lineCount": 172,
+  "opts": 45,
+  "types": {
+   "dialog": 2,
+   "use": 15,
+   "goto": 2,
+   "work": 1
+  },
+  "locCount": 5,
+  "locs": [
+   "上下铺前",
+   "一楼餐厅",
+   "一楼玄关",
+   "社区花园",
+   "栖霞社区街道"
+  ]
+ },
+ {
+  "idx": 17,
+  "num": "第17章",
+  "title": "云端漫步",
+  "book": 1,
+  "start": "书桌电脑前",
+  "steps": 18,
+  "saySteps": 0,
+  "lineCount": 191,
+  "opts": 51,
+  "types": {
+   "dialog": 2,
+   "use": 17,
+   "goto": 1
+  },
+  "locCount": 7,
+  "locs": [
+   "书桌电脑前",
+   "一楼玄关",
+   "一楼客厅",
+   "珊瑚湾站 · L4 观景站台",
+   "方岛之眼",
+   "栖霞社区街道",
+   "客厅沙发"
+  ]
+ },
+ {
+  "idx": 18,
+  "num": "第18章",
+  "title": "显微镜下的秋天",
+  "book": 1,
+  "start": "方岛学院校门",
+  "steps": 24,
+  "saySteps": 0,
+  "lineCount": 258,
+  "opts": 69,
+  "types": {
+   "dialog": 2,
+   "use": 23,
+   "goto": 1
+  },
+  "locCount": 4,
+  "locs": [
+   "方岛学院校门",
+   "栖霞社区街道",
+   "珊瑚湾站 · L4 观景站台",
+   "上下铺前"
+  ]
+ },
+ {
+  "idx": 19,
+  "num": "第19章",
+  "title": "天空王国的邀请函",
+  "book": 1,
+  "start": "方岛学院校门",
+  "steps": 17,
+  "saySteps": 0,
+  "lineCount": 183,
+  "opts": 48,
+  "types": {
+   "dialog": 2,
+   "use": 16,
+   "goto": 1
+  },
+  "locCount": 4,
+  "locs": [
+   "方岛学院校门",
+   "方岛学院前广场",
+   "栖霞社区街道",
+   "上下铺前"
+  ]
+ },
+ {
+  "idx": 20,
+  "num": "第20章",
+  "title": "穿过云端的列车",
+  "book": 1,
+  "start": "上下铺前",
+  "steps": 20,
+  "saySteps": 0,
+  "lineCount": 226,
+  "opts": 60,
+  "types": {
+   "dialog": 2,
+   "use": 20
+  },
+  "locCount": 6,
+  "locs": [
+   "上下铺前",
+   "社区中心 · 休闲驿站",
+   "数码港",
+   "栖霞社区街道",
+   "方岛学院前广场",
+   "方岛中央车站"
+  ]
+ },
+ {
+  "idx": 21,
+  "num": "第21章",
+  "title": "云巅之光",
+  "book": 1,
+  "start": "新城枢纽站 · 2F 站台",
+  "steps": 21,
+  "saySteps": 3,
+  "lineCount": 261,
+  "opts": 51,
+  "types": {
+   "dialog": 5,
+   "use": 16,
+   "goto": 3,
+   "visit": 1,
+   "talk": 1
+  },
+  "locCount": 16,
+  "locs": [
+   "新城枢纽站 · 2F 站台",
+   "新城枢纽站 · 扶梯口",
+   "新城枢纽站 · 闸机",
+   "天空王国 · 新城广场",
+   "接驳大巴 · 云巅之光酒店",
+   "云巅之光 · 门前",
+   "云巅之光 · 前台",
+   "云巅之光 · 客房电梯",
+   "504 · 睡眠舱",
+   "504 · 书桌大屏",
+   "504 · 浴缸",
+   "504 · 落地窗",
+   "纪念馆 · 讲解员",
+   "纪念馆 · 时间轴",
+   "蓝石生物模型",
+   "纪念馆 · 规划沙盘"
+  ]
+ },
+ {
+  "idx": 22,
+  "num": "第22章",
+  "title": "新尖塔",
+  "book": 1,
+  "start": "504 · 睡眠舱",
+  "steps": 24,
+  "saySteps": 4,
+  "lineCount": 333,
+  "opts": 66,
+  "types": {
+   "dialog": 6,
+   "use": 21,
+   "work": 1,
+   "minigame": 1,
+   "goto": 1
+  },
+  "locCount": 14,
+  "locs": [
+   "504 · 睡眠舱",
+   "504 · 落地窗",
+   "504 · 书桌大屏",
+   "504 · 房门口",
+   "云巅之光 · 前台",
+   "酒店门前 · 接驳大巴",
+   "未来规划馆 · 序厅",
+   "未来城市沙盘",
+   "生态农场",
+   "3D 打印工坊",
+   "留言墙",
+   "观云台",
+   "观云台 · 观光电梯",
+   "观云台 · 观景层"
+  ]
+ },
+ {
+  "idx": 23,
+  "num": "第23章",
+  "title": "归途",
+  "book": 1,
+  "start": "504 · 睡眠舱",
+  "steps": 13,
+  "saySteps": 3,
+  "lineCount": 195,
+  "opts": 36,
+  "types": {
+   "dialog": 5,
+   "use": 11,
+   "goto": 2
+  },
+  "locCount": 11,
+  "locs": [
+   "504 · 睡眠舱",
+   "504 · 书桌大屏",
+   "504 · 落地窗",
+   "504 · 房门口",
+   "云巅之光 · 前台",
+   "酒店门前 · 接驳大巴",
+   "新生纪 · 纪念品店",
+   "新城枢纽站 · 东侧扶梯口",
+   "新城枢纽站 · 2F 站台",
+   "出站口接站处",
+   "书桌电脑前"
+  ]
+ },
+ {
+  "idx": 24,
+  "num": "第24章",
+  "title": "腊八粥，喝几天",
+  "book": 1,
+  "start": "一楼客厅",
+  "steps": 10,
+  "saySteps": 0,
+  "lineCount": 17,
+  "opts": 3,
+  "types": {
+   "dialog": 2,
+   "work": 2,
+   "roam": 1,
+   "collect": 1,
+   "goto": 4,
+   "talk": 1,
+   "use": 1
+  },
+  "locCount": 5,
+  "locs": [
+   "一楼客厅",
+   "小方家后院",
+   "方岛中央车站",
+   "一楼厨房",
+   "栖霞社区街道"
+  ]
+ },
+ {
+  "idx": 25,
+  "num": "第25章",
+  "title": "超市大乱斗",
+  "book": 1,
+  "start": "小方家车库门口",
+  "steps": 12,
+  "saySteps": 3,
+  "lineCount": 31,
+  "opts": 3,
+  "types": {
+   "dialog": 5,
+   "goto": 4,
+   "visit": 2,
+   "collect": 1,
+   "talk": 1,
+   "roam": 1,
+   "use": 1,
+   "minigame": 1,
+   "work": 1
+  },
+  "locCount": 5,
+  "locs": [
+   "小方家车库门口",
+   "方岛中心商场",
+   "丰年惠市 · 地下超市入口",
+   "栖霞社区街道",
+   "一楼客厅"
+  ]
+ },
+ {
+  "idx": 26,
+  "num": "第26章",
+  "title": "不速之客廿七",
+  "book": 1,
+  "start": "小方家后院",
+  "steps": 11,
+  "saySteps": 3,
+  "lineCount": 30,
+  "opts": 3,
+  "types": {
+   "dialog": 5,
+   "visit": 3,
+   "talk": 1,
+   "goto": 4,
+   "use": 1,
+   "collect": 1,
+   "roam": 1
+  },
+  "locCount": 4,
+  "locs": [
+   "小方家后院",
+   "一楼厨房",
+   "方佳的地下室房间",
+   "一楼客厅"
+  ]
+ },
+ {
+  "idx": 27,
+  "num": "第27章",
+  "title": "烟火日记",
+  "book": 1,
+  "start": "一楼客厅",
+  "steps": 12,
+  "saySteps": 4,
+  "lineCount": 28,
+  "opts": 3,
+  "types": {
+   "dialog": 6,
+   "goto": 5,
+   "visit": 3,
+   "collect": 2,
+   "use": 1,
+   "roam": 1
+  },
+  "locCount": 4,
+  "locs": [
+   "栖霞社区街道",
+   "宠宠欲动 · 用品超市",
+   "新春焰火 · 零售点",
+   "小方家后院"
+  ]
+ },
+ {
+  "idx": 28,
+  "num": "第28章",
+  "title": "年兽来了！",
+  "book": 1,
+  "start": "栖霞社区街道",
+  "steps": 9,
+  "saySteps": 0,
+  "lineCount": 14,
+  "opts": 3,
+  "types": {
+   "dialog": 2,
+   "goto": 3,
+   "collect": 1,
+   "use": 1,
+   "visit": 2,
+   "minigame": 1,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "社区花园",
+   "栖霞社区街道"
+  ]
+ },
+ {
+  "idx": 29,
+  "num": "第29章",
+  "title": "除夕前夜",
+  "book": 1,
+  "start": "一楼客厅",
+  "steps": 9,
+  "saySteps": 1,
+  "lineCount": 16,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "work": 1,
+   "collect": 1,
+   "goto": 4,
+   "use": 1,
+   "visit": 1,
+   "roam": 1
+  },
+  "locCount": 6,
+  "locs": [
+   "栖霞社区街道",
+   "方岛中心商场",
+   "社区花园",
+   "便利方 24H",
+   "一楼客厅",
+   "一楼厨房"
+  ]
+ },
+ {
+  "idx": 30,
+  "num": "第30章",
+  "title": "大年三十",
+  "book": 1,
+  "start": "一楼客厅",
+  "steps": 8,
+  "saySteps": 1,
+  "lineCount": 19,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "work": 1,
+   "goto": 3,
+   "use": 1,
+   "visit": 2,
+   "roam": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "一楼厨房",
+   "一楼客厅",
+   "小方家后院"
+  ]
+ },
+ {
+  "idx": 31,
+  "num": "第31章",
+  "title": "回家的票",
+  "book": 1,
+  "start": "方岛学院前广场",
+  "steps": 9,
+  "saySteps": 0,
+  "lineCount": 16,
+  "opts": 3,
+  "types": {
+   "dialog": 2,
+   "collect": 2,
+   "talk": 1,
+   "goto": 4,
+   "use": 1,
+   "roam": 1
+  },
+  "locCount": 5,
+  "locs": [
+   "方岛学院前广场",
+   "方岛学院校门",
+   "方岛中心商场",
+   "栖霞社区街道",
+   "社区花园"
+  ]
+ },
+ {
+  "idx": 32,
+  "num": "第32章",
+  "title": "春运风波",
+  "book": 1,
+  "start": "栖霞社区街道",
+  "steps": 10,
+  "saySteps": 0,
+  "lineCount": 16,
+  "opts": 3,
+  "types": {
+   "dialog": 2,
+   "goto": 4,
+   "collect": 1,
+   "use": 1,
+   "visit": 1,
+   "work": 1,
+   "roam": 1,
+   "talk": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "方岛中央车站",
+   "站前广场"
+  ]
+ },
+ {
+  "idx": 33,
+  "num": "第33章",
+  "title": "海底隧道",
+  "book": 1,
+  "start": "方岛中央车站",
+  "steps": 8,
+  "saySteps": 0,
+  "lineCount": 16,
+  "opts": 3,
+  "types": {
+   "dialog": 2,
+   "visit": 2,
+   "collect": 1,
+   "goto": 1,
+   "use": 1,
+   "work": 1,
+   "roam": 1,
+   "minigame": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "海底隧道观景段",
+   "方岛中央车站"
+  ]
+ },
+ {
+  "idx": 34,
+  "num": "第34章",
+  "title": "误认",
+  "book": 1,
+  "start": "方岛中央车站",
+  "steps": 9,
+  "saySteps": 0,
+  "lineCount": 17,
+  "opts": 3,
+  "types": {
+   "dialog": 2,
+   "goto": 3,
+   "visit": 2,
+   "collect": 1,
+   "use": 1,
+   "talk": 1,
+   "roam": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "站前广场",
+   "出站口接站处",
+   "驾考训练场"
+  ]
+ },
+ {
+  "idx": 35,
+  "num": "第35章",
+  "title": "在家扮自己",
+  "book": 1,
+  "start": "驾考训练场",
+  "steps": 8,
+  "saySteps": 1,
+  "lineCount": 20,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "visit": 1,
+   "collect": 1,
+   "goto": 2,
+   "use": 1,
+   "work": 1,
+   "talk": 1,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "驾考训练场",
+   "方岛学院站"
+  ]
+ },
+ {
+  "idx": 36,
+  "num": "第36章",
+  "title": "买票回家",
+  "book": 1,
+  "start": "站前广场",
+  "steps": 9,
+  "saySteps": 1,
+  "lineCount": 17,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 4,
+   "collect": 1,
+   "visit": 1,
+   "talk": 1,
+   "use": 1,
+   "roam": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "站前广场",
+   "方岛中央车站",
+   "驾考训练场"
+  ]
+ },
+ {
+  "idx": 37,
+  "num": "第37章",
+  "title": "下棋",
+  "book": 1,
+  "start": "驾考训练场",
+  "steps": 10,
+  "saySteps": 0,
+  "lineCount": 15,
+  "opts": 3,
+  "types": {
+   "dialog": 2,
+   "goto": 4,
+   "visit": 1,
+   "talk": 1,
+   "minigame": 1,
+   "work": 1,
+   "use": 1,
+   "roam": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "社区花园",
+   "栖霞社区街道",
+   "驾考训练场"
+  ]
+ },
+ {
+  "idx": 38,
+  "num": "第38章",
+  "title": "再见，天空王国！",
+  "book": 1,
+  "start": "驾考训练场",
+  "steps": 9,
+  "saySteps": 0,
+  "lineCount": 17,
+  "opts": 3,
+  "types": {
+   "dialog": 2,
+   "work": 1,
+   "collect": 1,
+   "goto": 3,
+   "use": 1,
+   "talk": 1,
+   "roam": 1,
+   "visit": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "驾考训练场",
+   "出站口接站处",
+   "方岛中央车站"
+  ]
+ },
+ {
+  "idx": 39,
+  "num": "第39章",
+  "title": "台风天",
+  "book": 1,
+  "start": "栖霞社区街道",
+  "steps": 9,
+  "saySteps": 1,
+  "lineCount": 19,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 4,
+   "collect": 2,
+   "use": 1,
+   "roam": 1,
+   "work": 1
+  },
+  "locCount": 6,
+  "locs": [
+   "方岛学院校门",
+   "方岛学院前广场",
+   "方岛学院站",
+   "方岛中心商场",
+   "栖霞社区街道",
+   "楼梯下的小门"
+  ]
+ },
+ {
+  "idx": 40,
+  "num": "第40章",
+  "title": "物理课？作死课！",
+  "book": 1,
+  "start": "方岛学院前广场",
+  "steps": 8,
+  "saySteps": 1,
+  "lineCount": 16,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "work": 1,
+   "goto": 3,
+   "use": 1,
+   "collect": 1,
+   "roam": 1,
+   "visit": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "方岛学院前广场",
+   "学院操场",
+   "栖霞社区街道"
+  ]
+ },
+ {
+  "idx": 41,
+  "num": "第41章",
+  "title": "潮落拾贝",
+  "book": 1,
+  "start": "栖霞社区街道",
+  "steps": 11,
+  "saySteps": 0,
+  "lineCount": 15,
+  "opts": 3,
+  "types": {
+   "dialog": 2,
+   "goto": 4,
+   "collect": 1,
+   "visit": 2,
+   "use": 1,
+   "talk": 1,
+   "roam": 1,
+   "work": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "海滨沙滩",
+   "海滨公园",
+   "海鲜排档"
+  ]
+ },
+ {
+  "idx": 42,
+  "num": "第42章",
+  "title": "不堪回首的回忆",
+  "book": 1,
+  "start": "方岛学院前广场",
+  "steps": 9,
+  "saySteps": 1,
+  "lineCount": 18,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 4,
+   "visit": 1,
+   "roam": 1,
+   "talk": 1,
+   "use": 1,
+   "work": 1
+  },
+  "locCount": 4,
+  "locs": [
+   "方岛学院前广场",
+   "方岛学院校门",
+   "方岛学院站",
+   "栖霞社区街道"
+  ]
+ },
+ {
+  "idx": 43,
+  "num": "第43章",
+  "title": "画笔下的方舟",
+  "book": 1,
+  "start": "方岛学院前广场",
+  "steps": 9,
+  "saySteps": 1,
+  "lineCount": 13,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 3,
+   "collect": 1,
+   "roam": 1,
+   "visit": 2,
+   "work": 1,
+   "use": 1
+  },
+  "locCount": 4,
+  "locs": [
+   "方岛书城",
+   "栖霞社区街道",
+   "方方家院门口",
+   "方岛学院前广场"
+  ]
+ },
+ {
+  "idx": 44,
+  "num": "第44章",
+  "title": "天才的发明",
+  "book": 1,
+  "start": "方岛学院前广场",
+  "steps": 9,
+  "saySteps": 1,
+  "lineCount": 18,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 4,
+   "collect": 1,
+   "use": 1,
+   "visit": 1,
+   "talk": 1,
+   "roam": 1
+  },
+  "locCount": 4,
+  "locs": [
+   "数码港",
+   "方岛中央车站",
+   "栖霞社区街道",
+   "方岛书城"
+  ]
+ },
+ {
+  "idx": 45,
+  "num": "第45章",
+  "title": "地板是岩浆！",
+  "book": 1,
+  "start": "一楼客厅",
+  "steps": 10,
+  "saySteps": 0,
+  "lineCount": 15,
+  "opts": 3,
+  "types": {
+   "dialog": 2,
+   "visit": 2,
+   "work": 2,
+   "roam": 1,
+   "goto": 3,
+   "collect": 1,
+   "use": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "一楼客厅",
+   "一楼厨房",
+   "方方家院门口"
+  ]
+ },
+ {
+  "idx": 46,
+  "num": "第46章",
+  "title": "太空猫廿七",
+  "book": 1,
+  "start": "一楼客厅",
+  "steps": 10,
+  "saySteps": 0,
+  "lineCount": 15,
+  "opts": 3,
+  "types": {
+   "dialog": 2,
+   "visit": 3,
+   "goto": 3,
+   "collect": 1,
+   "use": 1,
+   "roam": 1,
+   "talk": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "一楼厨房",
+   "一楼客厅",
+   "方方家院门口"
+  ]
+ },
+ {
+  "idx": 47,
+  "num": "第47章",
+  "title": "我们就是，方岛探险队！",
+  "book": 1,
+  "start": "栖霞社区街道",
+  "steps": 10,
+  "saySteps": 1,
+  "lineCount": 16,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 5,
+   "collect": 1,
+   "use": 1,
+   "visit": 1,
+   "roam": 1,
+   "minigame": 1
+  },
+  "locCount": 5,
+  "locs": [
+   "老城区",
+   "方岛之眼",
+   "老城巷老井",
+   "叠压招牌",
+   "横街晾衣绳"
+  ]
+ },
+ {
+  "idx": 48,
+  "num": "第48章",
+  "title": "交换市场",
+  "book": 1,
+  "start": "栖霞社区街道",
+  "steps": 10,
+  "saySteps": 0,
+  "lineCount": 16,
+  "opts": 3,
+  "types": {
+   "dialog": 2,
+   "collect": 1,
+   "goto": 4,
+   "visit": 1,
+   "roam": 1,
+   "work": 1,
+   "use": 1,
+   "talk": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "一楼客厅",
+   "社区花园",
+   "栖霞社区街道"
+  ]
+ },
+ {
+  "idx": 49,
+  "num": "第49章",
+  "title": "廿七的社交危机",
+  "book": 1,
+  "start": "小方家后院",
+  "steps": 9,
+  "saySteps": 1,
+  "lineCount": 18,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "visit": 1,
+   "collect": 1,
+   "goto": 3,
+   "use": 1,
+   "work": 1,
+   "talk": 1,
+   "roam": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "小方家后院",
+   "方方家院门口",
+   "一楼客厅"
+  ]
+ },
+ {
+  "idx": 50,
+  "num": "第50章",
+  "title": "意外的礼物",
+  "book": 1,
+  "start": "一楼客厅",
+  "steps": 10,
+  "saySteps": 1,
+  "lineCount": 22,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "work": 1,
+   "goto": 4,
+   "use": 1,
+   "visit": 2,
+   "roam": 1,
+   "talk": 1
+  },
+  "locCount": 4,
+  "locs": [
+   "一楼客厅",
+   "方方家院门口",
+   "一楼厨房",
+   "楼梯下的小门"
+  ]
+ },
+ {
+  "idx": 51,
+  "num": "第51章",
+  "title": "康岛日记",
+  "book": 2,
+  "start": "小方&方琪的房间",
+  "steps": 7,
+  "saySteps": 1,
+  "lineCount": 21,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 3,
+   "goto": 3,
+   "roam": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "书桌电脑前",
+   "方方家院门口",
+   "一楼客厅"
+  ]
+ },
+ {
+  "idx": 52,
+  "num": "第52章",
+  "title": "出发！向着云与海的彼岸！",
+  "book": 2,
+  "start": "一楼客厅",
+  "steps": 8,
+  "saySteps": 1,
+  "lineCount": 20,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 3,
+   "roam": 1,
+   "goto": 4
+  },
+  "locCount": 4,
+  "locs": [
+   "小方&方琪的房间",
+   "方方家玄关",
+   "一楼客厅",
+   "小方家车库门口"
+  ]
+ },
+ {
+  "idx": 53,
+  "num": "第53章",
+  "title": "海上，路上，心上",
+  "book": 2,
+  "start": "跨海大桥",
+  "steps": 5,
+  "saySteps": 1,
+  "lineCount": 17,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "visit": 1,
+   "goto": 1,
+   "use": 2,
+   "roam": 1
+  },
+  "locCount": 1,
+  "locs": [
+   "跨海大桥"
+  ]
+ },
+ {
+  "idx": 54,
+  "num": "第54章",
+  "title": "缆车悠悠",
+  "book": 2,
+  "start": "莲叶国际换乘港",
+  "steps": 5,
+  "saySteps": 1,
+  "lineCount": 16,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "visit": 1,
+   "goto": 1,
+   "use": 2,
+   "roam": 1
+  },
+  "locCount": 1,
+  "locs": [
+   "莲叶国际换乘港"
+  ]
+ },
+ {
+  "idx": 55,
+  "num": "第55章",
+  "title": "康岛！我们来啦！",
+  "book": 2,
+  "start": "康岛国际大酒店 · 门廊",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 17,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "visit": 1,
+   "goto": 2,
+   "use": 2,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "康岛国际大酒店 · 门廊",
+   "康岛国际大酒店 · 泳池"
+  ]
+ },
+ {
+  "idx": 56,
+  "num": "第56章",
+  "title": "傍晚的狂欢",
+  "book": 2,
+  "start": "康岛国际大酒店 · 23 楼海景房",
+  "steps": 7,
+  "saySteps": 1,
+  "lineCount": 17,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "visit": 1,
+   "goto": 3,
+   "use": 2,
+   "roam": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "康岛国际大酒店 · 23 楼海景房",
+   "康岛国际大酒店 · 门廊",
+   "康岛国际大酒店 · 泳池"
+  ]
+ },
+ {
+  "idx": 57,
+  "num": "第57章",
+  "title": "温泉岛",
+  "book": 2,
+  "start": "康岛国际大酒店 · 23 楼海景房",
+  "steps": 5,
+  "saySteps": 1,
+  "lineCount": 17,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 2,
+   "use": 2,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "温泉岛 · 牌坊",
+   "温泉岛 · 汤池"
+  ]
+ },
+ {
+  "idx": 58,
+  "num": "第58章",
+  "title": "康岛大马戏团",
+  "book": 2,
+  "start": "康岛国际大酒店 · 23 楼海景房",
+  "steps": 8,
+  "saySteps": 1,
+  "lineCount": 22,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 4,
+   "goto": 3,
+   "roam": 1
+  },
+  "locCount": 5,
+  "locs": [
+   "康岛国际大酒店 · 23 楼海景房",
+   "康岛大马戏团 · 乐园大门",
+   "乐园餐厅",
+   "康岛大马戏团 · 大帐篷",
+   "摩天轮"
+  ]
+ },
+ {
+  "idx": 59,
+  "num": "第59章",
+  "title": "赤道上的冬日奇迹",
+  "book": 2,
+  "start": "康岛国际大酒店 · 门廊",
+  "steps": 5,
+  "saySteps": 1,
+  "lineCount": 18,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 2,
+   "use": 2,
+   "roam": 1
+  },
+  "locCount": 1,
+  "locs": [
+   "极光穹顶 · 入口"
+  ]
+ },
+ {
+  "idx": 60,
+  "num": "第60章",
+  "title": "云端胶囊",
+  "book": 2,
+  "start": "极光穹顶 · 入口",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 17,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 3,
+   "use": 2,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "云端胶囊 · 胶囊旅馆",
+   "康岛后街小吃街"
+  ]
+ },
+ {
+  "idx": 61,
+  "num": "第61章",
+  "title": "风味岛吃货记",
+  "book": 2,
+  "start": "云端胶囊 · 胶囊旅馆",
+  "steps": 7,
+  "saySteps": 1,
+  "lineCount": 16,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 3,
+   "use": 1,
+   "work": 1,
+   "roam": 1,
+   "visit": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "风味岛 · 美食地图",
+   "风味岛 · 观景台"
+  ]
+ },
+ {
+  "idx": 62,
+  "num": "第62章",
+  "title": "沸腾之海！",
+  "book": 2,
+  "start": "康岛国际大酒店 · 23 楼海景房",
+  "steps": 7,
+  "saySteps": 1,
+  "lineCount": 17,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 4,
+   "use": 2,
+   "roam": 1
+  },
+  "locCount": 4,
+  "locs": [
+   "康岛海滩",
+   "康岛海滩小卖部",
+   "康岛浮潜下水点",
+   "康岛游轮码头"
+  ]
+ },
+ {
+  "idx": 63,
+  "num": "第63章",
+  "title": "地心传来的暖意",
+  "book": 2,
+  "start": "康岛国际大酒店 · 23 楼海景房",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 18,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 2,
+   "use": 2,
+   "visit": 1,
+   "roam": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "火山岛 · 地热谷",
+   "火山泥浆池",
+   "火山观景台"
+  ]
+ },
+ {
+  "idx": 64,
+  "num": "第64章",
+  "title": "最后的野餐",
+  "book": 2,
+  "start": "康岛国际大酒店 · 门廊",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 19,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 2,
+   "use": 2,
+   "work": 1,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "绿坪帐篷",
+   "绿坪野餐区"
+  ]
+ },
+ {
+  "idx": 65,
+  "num": "第65章",
+  "title": "海风记得我们来过",
+  "book": 2,
+  "start": "康岛国际大酒店 · 门廊",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 19,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "goto": 3,
+   "roam": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "康岛国际大酒店 · 23 楼海景房",
+   "康岛国际大酒店 · 门廊",
+   "康岛度假专线 · 码头"
+  ]
+ },
+ {
+  "idx": 66,
+  "num": "第66章",
+  "title": "枕头里的秘密星球",
+  "book": 2,
+  "start": "小方&方琪的房间",
+  "steps": 5,
+  "saySteps": 1,
+  "lineCount": 16,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "visit": 1,
+   "goto": 1,
+   "roam": 1
+  },
+  "locCount": 4,
+  "locs": [
+   "上下铺前",
+   "房间落地窗",
+   "一楼厨房",
+   "小方&方琪的房间"
+  ]
+ },
+ {
+  "idx": 67,
+  "num": "第67章",
+  "title": "猫屁股黑客！",
+  "book": 2,
+  "start": "小方&方琪的房间",
+  "steps": 7,
+  "saySteps": 1,
+  "lineCount": 22,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 3,
+   "goto": 3,
+   "roam": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "书桌电脑前",
+   "楼梯下的小门",
+   "一楼客厅"
+  ]
+ },
+ {
+  "idx": 68,
+  "num": "第68章",
+  "title": "街头追捕令",
+  "book": 2,
+  "start": "栖霞社区街道",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 17,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 3,
+   "use": 1,
+   "roam": 1,
+   "work": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "社区花园",
+   "栖霞社区街道"
+  ]
+ },
+ {
+  "idx": 69,
+  "num": "第69章",
+  "title": "方氏兄弟解决烦恼有限公司",
+  "book": 2,
+  "start": "方方家玄关",
+  "steps": 7,
+  "saySteps": 1,
+  "lineCount": 18,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "goto": 3,
+   "roam": 1,
+   "work": 1
+  },
+  "locCount": 4,
+  "locs": [
+   "方方家玄关",
+   "栖霞社区街道",
+   "方方家院门口",
+   "社区花园"
+  ]
+ },
+ {
+  "idx": 70,
+  "num": "第70章",
+  "title": "体力超雄与废柴",
+  "book": 2,
+  "start": "方岛学院前广场",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 16,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "visit": 1,
+   "goto": 2,
+   "use": 1,
+   "roam": 1,
+   "work": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "学院操场",
+   "方岛学院校门"
+  ]
+ },
+ {
+  "idx": 71,
+  "num": "第71章",
+  "title": "操场上的多脚兽",
+  "book": 2,
+  "start": "学院操场",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 18,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "goto": 2,
+   "roam": 1,
+   "work": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "学院操场",
+   "方岛学院校门"
+  ]
+ },
+ {
+  "idx": 72,
+  "num": "第72章",
+  "title": "突如其来的“盲肠战争”",
+  "book": 2,
+  "start": "方岛中央车站",
+  "steps": 7,
+  "saySteps": 2,
+  "lineCount": 21,
+  "opts": 3,
+  "types": {
+   "dialog": 4,
+   "goto": 4,
+   "use": 2,
+   "roam": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "站前广场",
+   "方岛中央车站",
+   "医疗中心"
+  ]
+ },
+ {
+  "idx": 73,
+  "num": "第73章",
+  "title": "驾校风波 2",
+  "book": 2,
+  "start": "驾考训练场",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 18,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "visit": 1,
+   "goto": 2,
+   "use": 2,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "驾考训练场",
+   "方岛学院站"
+  ]
+ },
+ {
+  "idx": 74,
+  "num": "第74章",
+  "title": "米饭三重奏",
+  "book": 2,
+  "start": "一楼厨房",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 19,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "goto": 2,
+   "roam": 1,
+   "work": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "一楼厨房",
+   "一楼客厅"
+  ]
+ },
+ {
+  "idx": 75,
+  "num": "第75章",
+  "title": "午后暴雨",
+  "book": 2,
+  "start": "方岛学院校门",
+  "steps": 7,
+  "saySteps": 1,
+  "lineCount": 19,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "visit": 1,
+   "goto": 3,
+   "use": 2,
+   "roam": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "学院操场",
+   "方岛学院前广场",
+   "轨道食堂 · 碧波湾店"
+  ]
+ },
+ {
+  "idx": 76,
+  "num": "第76章",
+  "title": "方岛黑盒",
+  "book": 2,
+  "start": "小方&方琪的房间",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 19,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "goto": 2,
+   "roam": 1,
+   "visit": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "小方&方琪的房间",
+   "一楼厨房",
+   "房间落地窗"
+  ]
+ },
+ {
+  "idx": 77,
+  "num": "第77章",
+  "title": "黄豆狂想曲",
+  "book": 2,
+  "start": "一楼厨房",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 20,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "goto": 2,
+   "roam": 1,
+   "work": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "一楼厨房",
+   "方方家院门口"
+  ]
+ },
+ {
+  "idx": 78,
+  "num": "第78章",
+  "title": "后院的制导计划",
+  "book": 2,
+  "start": "小方家后院",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 20,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "goto": 2,
+   "roam": 1,
+   "work": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "小方家后院",
+   "方佳的地下室房间"
+  ]
+ },
+ {
+  "idx": 79,
+  "num": "第79章",
+  "title": "无声的引擎",
+  "book": 2,
+  "start": "栖霞17号门口",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 17,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "visit": 1,
+   "goto": 2,
+   "use": 2,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "小方家后院",
+   "一楼客厅"
+  ]
+ },
+ {
+  "idx": 80,
+  "num": "第80章",
+  "title": "反向生日",
+  "book": 2,
+  "start": "栖霞社区街道",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 20,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 3,
+   "use": 2,
+   "roam": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "方方家院门口",
+   "栖霞社区街道",
+   "方方家沙发"
+  ]
+ },
+ {
+  "idx": 81,
+  "num": "第81章",
+  "title": "暖热时光",
+  "book": 2,
+  "start": "一楼客厅",
+  "steps": 5,
+  "saySteps": 1,
+  "lineCount": 17,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "goto": 2,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "一楼客厅",
+   "一楼厨房"
+  ]
+ },
+ {
+  "idx": 82,
+  "num": "第82章",
+  "title": "家长会惊魂",
+  "book": 2,
+  "start": "方岛学院校门",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 19,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "visit": 1,
+   "goto": 2,
+   "use": 2,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "方岛学院前广场",
+   "方岛学院校门"
+  ]
+ },
+ {
+  "idx": 83,
+  "num": "第83章",
+  "title": "研学奇袭",
+  "book": 2,
+  "start": "方岛学院校门",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 18,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "goto": 2,
+   "roam": 1,
+   "visit": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "方岛学院校门",
+   "方岛学院前广场"
+  ]
+ },
+ {
+  "idx": 84,
+  "num": "第84章",
+  "title": "靶场",
+  "book": 2,
+  "start": "驾考训练场",
+  "steps": 5,
+  "saySteps": 1,
+  "lineCount": 16,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 2,
+   "use": 1,
+   "roam": 1,
+   "work": 1
+  },
+  "locCount": 1,
+  "locs": [
+   "驾考训练场"
+  ]
+ },
+ {
+  "idx": 85,
+  "num": "第85章",
+  "title": "当今日普法成为下饭剧",
+  "book": 2,
+  "start": "方岛学院前广场",
+  "steps": 4,
+  "saySteps": 1,
+  "lineCount": 19,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "goto": 1,
+   "roam": 1
+  },
+  "locCount": 1,
+  "locs": [
+   "轨道食堂 · 碧波湾店"
+  ]
+ },
+ {
+  "idx": 86,
+  "num": "第86章",
+  "title": "集体押送",
+  "book": 2,
+  "start": "站前广场",
+  "steps": 5,
+  "saySteps": 1,
+  "lineCount": 16,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "work": 1,
+   "goto": 2,
+   "use": 1,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "站前广场",
+   "出站口接站处"
+  ]
+ },
+ {
+  "idx": 87,
+  "num": "第87章",
+  "title": "繁殖的夜宵",
+  "book": 2,
+  "start": "海鲜排档",
+  "steps": 5,
+  "saySteps": 1,
+  "lineCount": 18,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "goto": 2,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "海鲜排档",
+   "渔人码头"
+  ]
+ },
+ {
+  "idx": 88,
+  "num": "第88章",
+  "title": "归途",
+  "book": 2,
+  "start": "方岛学院校门",
+  "steps": 7,
+  "saySteps": 1,
+  "lineCount": 15,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 4,
+   "use": 1,
+   "roam": 1,
+   "visit": 1
+  },
+  "locCount": 4,
+  "locs": [
+   "方岛中央车站",
+   "栖霞17号门口",
+   "小方&方琪的房间",
+   "栖霞社区街道"
+  ]
+ },
+ {
+  "idx": 89,
+  "num": "第89章",
+  "title": "变装惊魂",
+  "book": 2,
+  "start": "栖霞社区街道",
+  "steps": 5,
+  "saySteps": 1,
+  "lineCount": 23,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "goto": 2,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "栖霞社区街道",
+   "社区花园"
+  ]
+ },
+ {
+  "idx": 90,
+  "num": "第90章",
+  "title": "家有孕猫",
+  "book": 2,
+  "start": "一楼厨房",
+  "steps": 7,
+  "saySteps": 1,
+  "lineCount": 23,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 3,
+   "goto": 3,
+   "roam": 1
+  },
+  "locCount": 3,
+  "locs": [
+   "一楼厨房",
+   "方方家院门口",
+   "小方家后院"
+  ]
+ },
+ {
+  "idx": 91,
+  "num": "第91章",
+  "title": "数学王子",
+  "book": 2,
+  "start": "方岛学院前广场",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 20,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "work": 1,
+   "goto": 2,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "方岛学院前广场",
+   "方岛学院站"
+  ]
+ },
+ {
+  "idx": 92,
+  "num": "第92章",
+  "title": "午夜“喜”讯",
+  "book": 2,
+  "start": "一楼客厅",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 20,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 3,
+   "use": 2,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "小方家后院",
+   "一楼厨房"
+  ]
+ },
+ {
+  "idx": 93,
+  "num": "第93章",
+  "title": "为了猫崽，冲啊！",
+  "book": 2,
+  "start": "栖霞17号门口",
+  "steps": 7,
+  "saySteps": 1,
+  "lineCount": 18,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 3,
+   "use": 2,
+   "roam": 1,
+   "work": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "一楼客厅",
+   "一楼厨房"
+  ]
+ },
+ {
+  "idx": 94,
+  "num": "第94章",
+  "title": "雷霆与静流",
+  "book": 2,
+  "start": "五（3）班教室 · 小方的座位",
+  "steps": 8,
+  "saySteps": 2,
+  "lineCount": 74,
+  "opts": 18,
+  "types": {
+   "dialog": 4,
+   "use": 6,
+   "goto": 1,
+   "roam": 1
+  },
+  "locCount": 6,
+  "locs": [
+   "五（3）班教室 · 小方的座位",
+   "五（3）班教室 · 方方的座位",
+   "五（3）班教室 · 李雨欣的座位",
+   "方岛学院前广场",
+   "五（3）班教室 · 后门口",
+   "五（3）班教室 · 黑板前"
+  ]
+ },
+ {
+  "idx": 95,
+  "num": "第95章",
+  "title": "喵生大事",
+  "book": 2,
+  "start": "一楼客厅",
+  "steps": 5,
+  "saySteps": 1,
+  "lineCount": 19,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "goto": 2,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "一楼客厅",
+   "方方家院门口"
+  ]
+ },
+ {
+  "idx": 96,
+  "num": "第96章",
+  "title": "天才妹妹的诞生",
+  "book": 2,
+  "start": "一楼客厅",
+  "steps": 5,
+  "saySteps": 1,
+  "lineCount": 19,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "goto": 2,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "一楼客厅",
+   "一楼厨房"
+  ]
+ },
+ {
+  "idx": 97,
+  "num": "第97章",
+  "title": "暴雨后的草坪",
+  "book": 2,
+  "start": "小方家后院",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 18,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "visit": 1,
+   "use": 2,
+   "goto": 2,
+   "roam": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "小方家后院",
+   "楼梯下的小门"
+  ]
+ },
+ {
+  "idx": 98,
+  "num": "第98章",
+  "title": "回本的幻想",
+  "book": 2,
+  "start": "能源中心",
+  "steps": 5,
+  "saySteps": 1,
+  "lineCount": 20,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "goto": 2,
+   "use": 2,
+   "roam": 1
+  },
+  "locCount": 1,
+  "locs": [
+   "能源中心"
+  ]
+ },
+ {
+  "idx": 99,
+  "num": "第99章",
+  "title": "海滩寻鲜记",
+  "book": 2,
+  "start": "一楼厨房",
+  "steps": 6,
+  "saySteps": 1,
+  "lineCount": 18,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 2,
+   "goto": 2,
+   "roam": 1,
+   "work": 1
+  },
+  "locCount": 2,
+  "locs": [
+   "一楼厨房",
+   "栖霞海滩"
+  ]
+ },
+ {
+  "idx": 100,
+  "num": "第100章",
+  "title": "交换的心意",
+  "book": 2,
+  "start": "小方&方琪的房间",
+  "steps": 7,
+  "saySteps": 1,
+  "lineCount": 22,
+  "opts": 3,
+  "types": {
+   "dialog": 3,
+   "use": 3,
+   "goto": 3,
+   "roam": 1
+  },
+  "locCount": 4,
+  "locs": [
+   "小方&方琪的房间",
+   "一楼客厅",
+   "方方家院门口",
+   "方方家玄关"
+  ]
+ }
+]

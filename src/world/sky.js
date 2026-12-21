@@ -73,12 +73,12 @@
         uSunColor: { value: new THREE.Color(0xfff6e2) }, uSunDir: { value: new THREE.Vector3(0.4, 0.7, 0.3) },
         uMoonDir: { value: new THREE.Vector3(-0.4, -0.7, -0.3) },
         uTime: { value: 0 }, uCloud: { value: 0.2 }, uOvercast: { value: 0 }, uNight: { value: 0 }, uDusk: { value: 0 },
-        uSunVis: { value: 1 }, uDiff: { value: 1 }, uCloudSun: { value: 0 }
+        uSunVis: { value: 1 }, uDiff: { value: 1 }, uCloudSun: { value: 0 }, uUltra: { value: 0 }
       },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * p; }',
       fragmentShader: [
         'uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHor; uniform vec3 uSunColor; uniform vec3 uSunDir; uniform vec3 uMoonDir;',
-        'uniform float uTime; uniform float uCloud; uniform float uOvercast; uniform float uNight; uniform float uDusk; uniform float uSunVis; uniform float uDiff; uniform float uCloudSun;',
+        'uniform float uTime; uniform float uCloud; uniform float uOvercast; uniform float uNight; uniform float uDusk; uniform float uSunVis; uniform float uDiff; uniform float uCloudSun; uniform float uUltra;',
         'varying vec3 vDir;',
         // sin-free hash（与 sky.js 里 CPU 端 hash2 完全同式，用于实时算「太阳方向云量」）
         'float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }',
@@ -91,8 +91,8 @@
         'float cloudBase(vec2 p){',
         '  vec2 w = vec2(noise(p * 0.55), noise(p * 0.55 + vec2(7.1, 3.3))) - 0.5;',
         '  vec2 q = p + w * 0.75;',
-        '  float f = (uDiff > 0.25) ? fbm3(q * 1.1) : fbm2(q * 1.1);',
-        '  float d = (uDiff > 0.25) ? fbm2(q * 3.4 + vec2(5.0, 2.0)) : 0.5;',
+        '  float f = (uDiff > 0.25) ? (uUltra > 0.5 ? fbm4(q * 1.1) : fbm3(q * 1.1)) : fbm2(q * 1.1);',
+        '  float d = (uUltra > 0.5) ? (fbm3(q * 3.4 + vec2(5.0, 2.0)) * 0.6 + fbm2(q * 7.1 + vec2(1.7, 4.2)) * 0.4) : ((uDiff > 0.25) ? fbm2(q * 3.4 + vec2(5.0, 2.0)) : 0.5);',
         '  float b = fbm2(q * 0.31 + vec2(5.0, 9.0));',
         '  return f * 0.78 + d * 0.22 + (b - 0.5) * 0.16;',
         '}',
@@ -154,17 +154,26 @@
         '    vec2 p2 = dir.xz / (yy + 0.34) * 0.86 + wind * 0.6 + vec2(4.3, -2.7);',
         '    float v1 = cloudBase(p1);',
         '    float v2 = fbm2(p2 * 1.05);',
+        // R36 超高：第三层超厚积云（更低的投影高度 + 更低频的团块），云体又厚又大、有层次
+        '    float m3 = 0.0;',
+        '    if (uUltra > 0.5) {',
+        '      vec2 p3 = dir.xz / (yy + 0.095) * 0.58 + wind * 0.45 + vec2(-6.2, 3.4);',
+        '      float v3 = fbm3(p3 * 0.68);',
+        '      m3 = smoothstep(0.52 - uCloud * 0.30, 0.78 - uCloud * 0.18, v3) * 0.52;',
+        '    }',
         '    float covAmt = clamp(uCloud * 1.08 + 0.04, 0.0, 1.0);',
-        '    float thr = 0.70 - covAmt * 0.44;',
+        '    float thr = 0.70 - covAmt * 0.44 - uUltra * 0.09;',
         // 宽过渡取代旧 0.13 的窄阈值，消掉剪纸一样的硬边
         '    float m1 = smoothstep(thr - 0.12, thr + 0.22, v1);',
         '    float m2 = smoothstep(thr + 0.02, thr + 0.26, v2) * 0.42;',
-        '    float cm = clamp(m1 * 0.84 + m2 * 0.42, 0.0, 1.0) * hf;',
+        '    float cm = clamp(m1 * 0.84 + m2 * 0.42 + m3, 0.0, 1.0) * hf;',
         // 朝太阳方向采一次廉价密度近似做自阴影：厚云背光面灰蓝、受光边缘发亮（不再整份 cloudBase，省 10 次/像素）
         '    float shade = 0.72;',
         '    if (uDiff > 0.75) {',
         '      float vs = fbm2((p1 + su.xz * 0.42) * 1.1) * 1.05;',
+        '      if (uUltra > 0.5) vs = fbm3((p1 + su.xz * 0.62) * 0.84) * 1.06;',
         '      shade = clamp(0.62 + (v1 - vs) * 2.4, 0.18, 1.0);',
+        '      if (uUltra > 0.5) shade = clamp(0.58 + (v1 - vs) * 3.0, 0.12, 1.0);',
         '    }',
         '    float dens = clamp((v1 - thr) / max(0.12, 1.0 - thr), 0.0, 1.0);',
         '    vec3 cl = mix(vec3(0.52, 0.61, 0.74), vec3(1.0, 0.985, 0.955), shade * (0.62 + 0.38 * (1.0 - dens)));',
@@ -225,6 +234,11 @@
     scene.add(hemi);
     S.hemi = hemi;
 
+    // R36 天空补光：反方向冷色弱方向光，让背光面不死黑（高/超高画质启用）
+    var fill = new THREE.DirectionalLight(0xbcd8ff, 0.0);
+    scene.add(fill); scene.add(fill.target);
+    S.fill = fill;
+
     // 闪电用的瞬时方向光
     var fl = new THREE.DirectionalLight(0xd6e6ff, 0); fl.position.set(80, 300, -120); scene.add(fl); S.flashLight = fl;
 
@@ -242,6 +256,47 @@
 
     // ---------- 云海（开场专用，悬在天空中转站所在高度）----------
     S.buildCloudSea(scene);
+    S.buildCloudShadow(scene);
+    S.buildMist(scene);
+    S.applyQuality((XF.engine && XF.engine.quality) || 'high');
+  };
+
+  // R37：清晨贴地薄雾（体积感雾片环 + 晨间加厚海雾），只在清晨 5:00–9:30 且户外非天空城时出现；
+  // 一圈朝向相机的柔和雾团围在玩家周围随风缓慢漂移、明灭，和丁达尔光柱一起做出清晨仙气。
+  S.buildMist = function (scene) {
+    try {
+      var S2 = 128, cv = document.createElement('canvas'); cv.width = cv.height = S2;
+      var c = cv.getContext('2d');
+      var g = c.createRadialGradient(S2 / 2, S2 * 0.58, 4, S2 / 2, S2 * 0.58, S2 * 0.52);
+      g.addColorStop(0, 'rgba(255,255,255,0.72)'); g.addColorStop(0.42, 'rgba(255,255,255,0.42)'); g.addColorStop(0.78, 'rgba(255,255,255,0.12)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = g; c.fillRect(0, 0, S2, S2);
+      // 叠几团不规则云絮，避免完美圆
+      var seed = 7719;
+      function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+      for (var i = 0; i < 16; i++) {
+        var rx = S2 * (0.18 + rnd() * 0.34), ry = rx * (0.45 + rnd() * 0.3), x = S2 * (0.2 + rnd() * 0.6), y = S2 * (0.42 + rnd() * 0.32);
+        var gg = c.createRadialGradient(x, y, 1, x, y, rx);
+        gg.addColorStop(0, 'rgba(255,255,255,0.16)'); gg.addColorStop(1, 'rgba(255,255,255,0)');
+        c.save(); c.translate(x, y); c.scale(1, ry / rx); c.translate(-x, -y); c.fillStyle = gg; c.beginPath(); c.arc(x, y, rx, 0, Math.PI * 2); c.fill(); c.restore();
+      }
+      var tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter;
+      var geo = new THREE.PlaneGeometry(1, 1);
+      var grp = new THREE.Group(); grp.name = 'morningMist'; grp.visible = false; scene.add(grp);
+      var cards = [];
+      for (var k = 0; k < 22; k++) {
+        var near = k < 6;
+        var w = near ? 18 + rnd() * 10 : 30 + rnd() * 26;
+        var h = near ? 4.2 + rnd() * 2.4 : 8 + rnd() * 7;
+        var ang = near ? rnd() * 6.283 : (k - 6) * (6.283 / 16) + (rnd() - 0.5) * 0.35;
+        var dist = near ? 13 + rnd() * 10 : 30 + rnd() * 34;
+        var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide, color: 0xffffff });
+        var m = new THREE.Mesh(geo, mat);
+        m.scale.set(w, h, 1); m.renderOrder = 4;
+        m.userData = { ox: Math.cos(ang) * dist, oz: Math.sin(ang) * dist, oy: (near ? 1.7 : 3.4) + rnd() * 2.6, ph: rnd() * 6.283, sp: 0.55 + rnd() * 0.9, wob: 2.5 + rnd() * 4, near: near };
+        grp.add(m); cards.push(m);
+      }
+      S.mist = { group: grp, cards: cards };
+    } catch (e) { S.mist = null; }
   };
 
   S.buildCloudSea = function (scene) {
@@ -288,18 +343,69 @@
     S.cloudSea = m; S.cloudSeaMat = mat;
   };
 
+  // R36 积云地面投影：一张跟随玩家的 1800m 云影贴图（fbm 生成，带 XF.cache 持久缓存），
+// 乘在地面上随风缓缓移动 → 云真的"照到地上"；高画质淡一点、超高画质更明显、低画质关闭。
+  S.buildCloudShadow = function (scene) {
+    try {
+      var S2 = 512, cv = null;
+      var KEY = 'sky_cloudshadow_v2';
+      if (XF.cache && XF.cache.restore) cv = XF.cache.restore(KEY);
+      if (!cv) {
+        cv = document.createElement('canvas'); cv.width = cv.height = S2;
+        var ctx = cv.getContext('2d'), img = ctx.createImageData(S2, S2), d = img.data, k = 0;
+        function h2(x, y) { var n = Math.imul(x, 374761393) + Math.imul(y, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
+        function vn(x, y) {
+          var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, ux = xf * xf * (3 - 2 * xf), uy = yf * yf * (3 - 2 * yf);
+          var g = function (a, b) { a = ((a % 16) + 16) % 16; b = ((b % 16) + 16) % 16; return h2(a, b); };
+          var a = g(xi, yi), b = g(xi + 1, yi), c = g(xi, yi + 1), e = g(xi + 1, yi + 1);
+          return a + (b - a) * ux + (c - a) * uy + (a - b - c + e) * ux * uy;
+        }
+        function fb(x, y) { var s = 0, a = 0.55, f = 1; for (var i = 0; i < 4; i++) { s += a * vn(x * f, y * f); a *= 0.5; f *= 2.03; } return s; }
+        for (var j = 0; j < S2; j++) {
+          for (var i = 0; i < S2; i++) {
+            // 环面采样保证四边无缝平铺
+            var u = i / S2, v = j / S2;
+            var n1 = fb((u * 4) % 4, (v * 4) % 4) * 0.72 + fb((u * 9 + 3) % 9, (v * 9 + 5) % 9) * 0.28;
+            var inside = Math.min(1, Math.min(u, 1 - u, v, 1 - v) / 0.2); inside = inside * inside * (3 - 2 * inside);
+            var a2 = Math.max(0, Math.min(1, (n1 - 0.50) * 2.1)) * inside * 0.62;
+            d[k++] = 22; d[k++] = 30; d[k++] = 44; d[k++] = Math.round(a2 * 255);
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+        if (XF.cache && XF.cache.put) { try { XF.cache.put(KEY, cv); } catch (eC) { } }
+      }
+      var tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1.0, 1.0);
+      tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
+      var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+      var geo = new THREE.PlaneGeometry(1900, 1900, 1, 1);
+      geo.rotateX(-Math.PI / 2);
+      var m = new THREE.Mesh(geo, mat);
+      m.name = 'cloudShadow'; m.renderOrder = 2; m.frustumCulled = false; m.visible = false;
+      scene.add(m);
+      S.cloudShadow = m; S.cloudShadowMat = mat; S.cloudShadowTex = tex;
+    } catch (e) { S.cloudShadow = null; }
+  };
+
   S.applyQuality = function (q) {
     if (!S.sun) return;
-    var sz = q === 'high' ? 2048 : (q === 'medium' ? 1024 : 512);
+    var ultra = q === 'ultra';
+    var sz = ultra ? 4096 : (q === 'high' ? 2048 : (q === 'medium' ? 1024 : 512));
     S.sun.shadow.mapSize.set(sz, sz);
     if (S.sun.shadow.map) { S.sun.shadow.map.dispose(); S.sun.shadow.map = null; }
-    S.sun.castShadow = q !== 'low';
-    // 写实光影包：高画质扩大阴影覆盖范围（±58m → ±74m）；uDiff 同时作为云层/衍射的质量档（high 1 / medium 0.5 / low 0）
-    var ext = q === 'high' ? 74 : 58;
+    var E = XF.engine, pr = (E && E.profile) || {};
+    S.sun.castShadow = q !== 'low' && !(pr.software || pr.mobile);
+    // 写实光影包：超高阴影覆盖 ±96m，高 ±74m；uDiff 作为云层/衍射质量档，uUltra=1 开第三层超厚积云
+    var ext = ultra ? 96 : (q === 'high' ? 74 : 58);
     var sc = S.sun.shadow.camera;
     if (sc) { sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.updateProjectionMatrix(); }
-    if (S.domeMat && S.domeMat.uniforms && S.domeMat.uniforms.uDiff) S.domeMat.uniforms.uDiff.value = q === 'high' ? 1 : (q === 'medium' ? 0.5 : 0);
-    if (S.domeMat && S.domeMat.uniforms && S.domeMat.uniforms.uDiff && q === 'low') S.domeMat.uniforms.uDiff.value = 0;
+    var u = S.domeMat && S.domeMat.uniforms;
+    // 天空任何档位都保持清晰好看：低档也保留基础 fbm 云层与太阳光晕（uDiff 0.5），只有超厚第三层积云/云影/22°日晕按档位开关
+    if (u && u.uDiff) u.uDiff.value = ultra ? 1.5 : (q === 'high' ? 1 : (q === 'medium' ? 0.75 : 0.5));
+    if (u && u.uUltra) u.uUltra.value = ultra ? 1 : 0;
+    if (S.fill) S.fill.intensity = ultra ? 0.30 : (q === 'high' ? 0.18 : 0);
+    S._shadowQ = ultra ? 0.52 : (q === 'high' ? 0.34 : 0); // 云影最大强度
+    S._q = q; S._mistQ = ultra ? 1.0 : (q === 'high' ? 0.72 : (q === 'medium' ? 0.3 : 0));
   };
 
   var _v = new THREE.Vector3(), _t = new THREE.Color();
@@ -335,12 +441,16 @@
     st.sunVis = day * U.clamp(1 - overcast * 0.85 - c.rain * 0.55 - storm * 0.5 - c.fog * 0.35, 0, 1) * U.smooth((sunY - 0.015) / 0.09);
 
     // 雾 + 视距：近处只覆薄薄一层，超过「视距」设置后基本糊成天色，再远直接被相机远裁面剔除不渲染
-    var vd = U.clamp((XF.engine && XF.engine.settings && XF.engine.settings.viewDist) || 720, 220, 1600);
+    var vd = U.clamp((XF.engine && XF.engine.settings && XF.engine.settings.viewDist) || 720, 220, 2400);
     var fogD = 1.5 / vd + c.fog * 0.00075 + c.rain * 0.00028 + c.cloud * 0.00007 + night * 0.00012;
+    // 清晨 5:00–9:30 薄雾加厚（雾片 + 雾密度），晨曦下呈现层层光雾
+    var mornWin = U.smooth((c.minutes - 295) / 70) * (1 - U.smooth((c.minutes - 470) / 105));
+    var mornAmt = mornWin * (0.55 + 0.45 * day) * (1 - overcast * 0.45);
     // 天空王国在云海之上，方岛那套海雾套过来会像蒙了一层白纱
     var P0 = XF.player;
     S.inSkyCity = !!(P0 && P0.x > 5000 && P0.y > 200);
     if (S.inSkyCity) fogD *= 0.42;
+    else fogD *= 1 + mornAmt * 0.26 * (S._mistQ || 0);
     st.fogDensity = fogD;
     if (!XF.engine.scene.fog) XF.engine.scene.fog = new THREE.FogExp2(C.fog.getHex(), fogD);
     var scFog = XF.engine.scene.fog;
@@ -400,6 +510,42 @@
     S.hemi.groundColor.copy(C.ground).lerp(C.fog, 0.35 * night);
     S.hemi.intensity = 0.22 + day * 0.36 + overcast * 0.12 + dusk * 0.05 + night * 0.10 * (1 - overcast * 0.4);
     S.hemi.color.r += night * 0.05; S.hemi.color.g += night * 0.06; S.hemi.color.b += night * 0.10;
+    // R36 天空补光（反方向冷光，只在高/超高画质有强度）
+    if (S.fill) {
+      S.fill.position.set(px - st.sunDir.x * 120, py + Math.max(35, 90), pz - st.sunDir.z * 120);
+      S.fill.target.position.set(px, py, pz); S.fill.target.updateMatrixWorld();
+      S.fill.color.copy(C.top).lerp(C.hor, 0.35); S.fill.intensity = (S.fill.intensity || 0) * 1; // 强度由 applyQuality 定
+    }
+    // R36 积云地面投影：贴地大平面随玩家移动、随风漂移，云多/白天时最明显
+    if (S.cloudShadow) {
+      var cs2 = S.cloudShadow, smear = (S._shadowQ || 0) * U.clamp(0.35 + c.cloud * 0.9 + c.rain * 0.25, 0, 1) * day * (1 - overcast * 0.25);
+      cs2.visible = smear > 0.015 && !S.inSkyCity;
+      if (cs2.visible) {
+        cs2.position.set(camera.position.x + st.sunDir.x * 90, camera.position.y - 1.46, camera.position.z + st.sunDir.z * 90);
+        S.cloudShadowMat.opacity = smear;
+        if (S.cloudShadowTex) { S.cloudShadowTex.offset.x += dt * 0.0042 * (c.wind || 0.5); S.cloudShadowTex.offset.y += dt * 0.0016; }
+      }
+    }
+    // R37 清晨薄雾雾片：围玩家一圈的柔和雾团，随风缓慢漂移明灭 + 朝阳染色
+    if (S.mist) {
+      var mq = S._mistQ || 0;
+      var mst = mornAmt * mq * (1 - c.rain * 0.5) * (1 - storm * 0.4);
+      var showM = mst > 0.015 && !S.inSkyCity && py < 120 && camera.position.y < 160;
+      S.mist.group.visible = showM;
+      if (showM) {
+        var cg = S.mist, tm = u.uTime.value;
+        for (var mi = 0; mi < cg.cards.length; mi++) {
+          var card = cg.cards[mi], md = card.userData;
+          var dx = md.ox + Math.sin(tm * 0.045 * md.sp + md.ph) * md.wob;
+          var dz = md.oz + Math.cos(tm * 0.037 * md.sp + md.ph * 1.3) * md.wob * 0.8;
+          card.position.set(px + dx, py + md.oy + Math.sin(tm * 0.2 + md.ph) * 0.35, pz + dz);
+          card.rotation.y = Math.atan2(camera.position.x - card.position.x, camera.position.z - card.position.z);
+          var fade = 0.55 + 0.45 * Math.sin(tm * 0.16 * md.sp + md.ph * 1.7);
+          card.material.opacity = mst * (md.near ? 0.12 : 0.165) * fade;
+          card.material.color.copy(C.fog).lerp(C.sun, 0.22 + dusk * 0.12);
+        }
+      }
+    }
     XF.engine.renderer.toneMappingExposure = (S.inSkyCity ? 0.76 : 0.88) + dusk * 0.06 + night * 0.05;
 
     // 雨

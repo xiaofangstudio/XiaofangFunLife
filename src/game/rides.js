@@ -84,8 +84,9 @@
       var dir = new THREE.Vector3(0, Math.cos(a), Math.sin(a));
       var mid = dir.clone().multiplyScalar(r / 2);
       var g = new THREE.CylinderGeometry(0.08, 0.08, r, 6);
-      var q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-      g.applyQuaternion(q);
+      // R31 兼容老版 three：BufferGeometry 没有 applyQuaternion，改用 rotateX（dir=(0,cos a,sin a) 即绕 X 转 a）
+      if (g.applyQuaternion) { g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir)); }
+      else { g.rotateX(a); }
       g.translate(mid.x, mid.y, mid.z);
       spokes.push(g);
     }

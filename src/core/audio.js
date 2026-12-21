@@ -156,9 +156,11 @@
   ];
   var SCALE = [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
-  A.setMood = function (mood) { A.mood = mood; };
+  // R31：全游戏配乐引擎（src/core/music.js）接管音乐；未加载时保留旧的单一循环兜底
+  A.setMood = function (mood) { A.mood = mood; if (XF.music && XF.music.onMood) { try { XF.music.onMood(mood); } catch (e) { } } };
 
   A.updateMusic = function (dt) {
+    if (XF.music && XF.music.update) { XF.music.update(dt); return; }
     if (!A.ready || !A.ctx) return;
     var ctx = A.ctx, now = ctx.currentTime;
     if (A.mood === 'none') return;

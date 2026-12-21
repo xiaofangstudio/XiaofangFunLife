@@ -51,10 +51,21 @@
     this.shown = 0; this.typing = true;
     this.optsEl.innerHTML = '';
     this.nextEl.style.visibility = (n.opts && n.opts.length) ? 'hidden' : 'visible';
-    // 说话人动作
+    // 说话人动作：转身面向玩家 + 说话弹跳 + 情绪/姿态/小跳（小方自己的演员也会开口）
+    var act = null;
     if (n.spk && XF.actors.npc) {
       var rec = XF.actors.npc.get(n.spk);
-      if (rec) { rec.actor.say && rec.actor.say(); XF.actors.npc.facePlayer(n.spk); }
+      if (rec) { XF.actors.npc.facePlayer(n.spk); act = rec.actor; }
+    } else if (n.name === '小方' && XF.player && XF.player.actor) {
+      act = XF.player.actor;
+    }
+    if (act) {
+      try {
+        if (act.say) act.say();
+        if (act.setEmotion) act.setEmotion(n.emo || 'normal');
+        if (n.pose && act.setPose) act.setPose(n.pose);
+        if (n.hop && act.hop) act.hop(n.hop === true ? 1 : n.hop);
+      } catch (e) { }
     }
     if (n.sfx && XF.audio && XF.audio.ready) XF.audio.sfx(n.sfx);
   };

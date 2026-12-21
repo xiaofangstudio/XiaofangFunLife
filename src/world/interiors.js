@@ -1326,6 +1326,13 @@ def.drawMap = function (ctx, v) {
       var dirs = ['1F 潮流生活 · 数码 咖啡 花艺 服务台', '2F 服饰天地 · 服饰 鞋履 箱包 美妆', '3F 美食天地 · 面馆 烘焙 甜品 茶饮 海中捞火锅', '4F 河马先生 · 生鲜 百货 家居 书咖', '5F 千达影城 · 电玩 娃娃机 桌游 影城'];
       for (var di = 0; di < 5; di++) R.sign(dirs[di], -w / 2 + 0.41, 2.28 - di * 0.46, 0.9, Math.PI / 2, 2.5, 0.4, { bg: '#123c54', fg: '#eaf8ff', size: 34 });
       R.plant(-2.95, -2.0, 1.25); R.plant(2.95, -2.0, 1.25);
+      // 考据：小方趣生活1 第25章 商场中庭年货贺岁：红金电子春联一对 + 航天贺岁灯箱（贴背墙/侧墙，不堵导览板与走道）
+      R.sign('岁岁平安 · 年货满筐', -2.7, 2.35, zb + 0.24, 0, 2.2, 0.7, { bg: '#8a1f1f', fg: '#ffe9b8', size: 34 });
+      R.sign('方岛迎春 · 万象更新', 2.7, 2.35, zb + 0.24, 0, 2.2, 0.7, { bg: '#8a1f1f', fg: '#ffe9b8', size: 34 });
+      R.dB.box(0.12, 1.5, 1.5, -w / 2 + 0.34, fy + 1.4, -1.6, 0x123c54);
+      R.sign('航天贺岁 · 方岛出发', -w / 2 + 0.42, 2.35, -1.6, Math.PI / 2, 1.4, 0.5, { bg: '#0f3d52', fg: '#8fe6ff', size: 30 });
+      R.dB.sph(0.18, -w / 2 + 0.42, fy + 1.5, -1.6, 0xffd66b, 1.2, 0.8, 1);
+      R.dB.cyl(0.05, 0.12, 0.3, -w / 2 + 0.42, fy + 1.85, -1.6, 0xffffff, 8);
       // 迎宾立牌（右侧）
       R.dB.box(0.1, 1.2, 0.9, w / 2 - 0.55, fy + 0.6, 0.9, 0x1f6f8f);
       R.sign('欢迎光临', w / 2 - 0.62, 1.05, 0.9, -Math.PI / 2, 1.5, 0.36, { bg: '#1f6f8f', fg: '#ffffff', size: 44 });
@@ -1667,6 +1674,13 @@ service: function (R, fy) {
       R.counterX(1.4, 3.2, 1.15, 0.95, 0xffc0a0, 0xfff4e8, 0.56);
       R.clerk({ color: 0xf7a0b8, hair: 'twintails', hairColor: 0x5a3a2a, acc: 'bow', accColor: 0xffe08a, name: '玩具店姐姐', scale: 1.0 }, 2.25, 1.82, Math.PI, '玩具店姐姐');
       R.shop('mall_kids', -1.4, 1.4, '挑玩具 · 买童装', '欢迎光临童装玩具屋！方岛熊、廿七猫玩偶都在这儿。', '玩具店姐姐');
+      // 考据：小方趣生活1 第25章 童装玩具屋：魔方陈列墙（三阶/二阶/异形/SQ-1 压扁款，低面数合批复用；贴后墙上部，不堵货架与岛台）
+      var MQ = [0xe83a3a, 0x3a7ae8, 0xf2c14e, 0x4aa85a, 0x8a5ad8, 0xffffff];
+      for (var mq = 0; mq < 12; mq++) {
+        var mqx = -1.8 + (mq % 3) * 1.8, mqz = zb + 0.45, mqy = fy + 2.35 + Math.floor(mq / 3) * 0.55;
+        var mqFlat = mq === 11; // SQ-1 压扁款
+        R.dB.box(mqFlat ? 0.34 : 0.3, mqFlat ? 0.18 : 0.3, 0.24, mqx, mqy, mqz, MQ[mq % 6]);
+      }
     },
     // ---------- 花漾美妆（大） ----------
     beauty: function (R, fy) {
@@ -2198,6 +2212,8 @@ foodcourt: function (R, fy, r) {
       for (var f = 0; f < 4; f++) R.dB.box(0.16, 0.08, 0.05, 2.0 + f * 0.26, fy + 1.06 + (f % 2) * 0.14, 0.4 + (f % 2 ? 0.1 : -0.1), [0xffa04d, 0xffe08a, 0xff7a7a, 0xfff2ee][f]);
       // 提篮/猫砂堆
       R.dB.box(0.8, 0.5, 0.6, 3.0, fy + 0.25, 1.9, 0x4a8ac0); R.bar(3.0, 1.9, 0.8, 0.6, 0.5, 'mall_prop');
+      // 考据：小方趣生活1 第25章 宠物生活馆：货架端头（粮袋/罐头靠墙端列，不堵猫爬架与鱼缸）
+      R.shelfZ(-1.9, 1.0, w / 2 - 0.5, 1.7, [0xf2b84b, 0x4a8ac0, 0xf7c6d9, 0xffe08a], -1, 4);
       R.counterX(1.6, 3.3, 2.0, 1.0, 0xd9c4a2, 0xfaf3e4, 0.5);
       R.clerk({ color: 0x8fd68a, hair: 'bun', hairColor: 0x3a3324, name: '宠物店员', scale: 1.03 }, 2.5, 2.55, Math.PI, '宠物店员');
       R.shop('mall_pet', -1.6, 0.4, '买猫粮猫砂猫玩具', '欢迎来到宠物生活馆！猫粮、猫砂、逗猫棒都有，廿七一定会喜欢。', '宠物店员');
@@ -2212,6 +2228,10 @@ foodcourt: function (R, fy, r) {
       R.shelfX(0.4, 3.35, zb + 0.42, 2.25, PAL_CARE.slice(2).concat([0xffffff, 0x9fd8ef]), 1, 5);
       R.shelfZ(-2.1, 0.5, -w / 2 + 0.5, 2.1, PAL_CARE, 1, 4);
       R.shelfZ(-2.1, 0.5, w / 2 - 0.5, 2.1, PAL_CARE.slice(1), -1, 4);
+      // 考据：小方趣生活1 第25章 方岛药房：分区吊牌（挂货架上方，不堵通道）
+      R.sign('感冒退热', -1.9, 2.5, zb + 0.55, 0, 1.6, 0.36, { bg: '#1f5565', fg: '#e8fbff', size: 34 });
+      R.sign('外伤护理', 1.9, 2.5, zb + 0.55, 0, 1.6, 0.36, { bg: '#1f5565', fg: '#e8fbff', size: 34 });
+      R.sign('宠物驱虫', 0, 2.5, zb + 0.55, 0, 1.6, 0.36, { bg: '#2a7a5a', fg: '#ffffff', size: 34 });
       // 绿十字灯箱
       R.dB.box(0.16, 0.62, 0.62, -w / 2 + 0.3, fy + 3.1, -1.8, 0x2a7a5a);
       R.sign('＋', -w / 2 + 0.4, 3.1, -1.8, Math.PI / 2, 0.5, 0.5, { bg: '#2a9a6a', fg: '#ffffff', size: 90, tw: 128, th: 128 });
@@ -3224,6 +3244,20 @@ cinemalounge: function (R, fy) {
         B.cyl(0.24, 0.24, 0.045, px - 0.02, fy + 1.03, zb + 1.62, tray[0], 10);
         for (var sl = 0; sl < 4; sl++) B.box(0.3, 0.02, 0.07, px - 0.02, fy + 1.06 + sl * 0.012, zb + 1.56 + sl * 0.04, tray[1]);
       }
+      // 考据：小方趣生活2 第98章 火锅肉卷山 / 海鲜冰船 / DIY 饮料桶（按楼层裁决作 3F 明档取餐台一侧陈列，不新增碰撞）
+      // 肉卷山：三圈肉卷堆叠成小山（明档台左端）
+      B.cyl(0.34, 0.3, 0.08, -12.9, fy + 1.04, zb + 1.62, 0xf8f6f0, 12);
+      for (var rv = 0; rv < 3; rv++) for (var rc = 0; rc < 5 - rv; rc++) B.cyl(0.1, 0.09, 0.05, -12.9 + (rc - (4 - rv) / 2) * 0.16, fy + 1.1 + rv * 0.05, zb + 1.62, [0xd8576a, 0xf7c6c0][rv % 2], 8);
+      // 海鲜冰船：长条冰盘 + 虾/鱼丸/贝类
+      B.box(1.7, 0.08, 0.5, -9.3, fy + 1.02, zb + 1.62, 0xdfeef6);
+      for (var sc = 0; sc < 6; sc++) B.sph(0.09, -9.95 + sc * 0.26, fy + 1.1, zb + 1.62 + (sc % 2) * 0.12, [0xff8a4a, 0xf2f0e0, 0xd87a4a, 0xfff2ee][sc % 4], 1, 1.3, 1);
+      // DIY 饮料桶：三只透明桶（酸梅汤/豆浆/汽水）+ 龙头
+      for (var db = 0; db < 3; db++) {
+        var dbx = -5.4 + db * 0.95;
+        B.cyl(0.2, 0.18, 0.62, dbx, fy + 1.32, zb + 1.62, 0xe0f4fb, 12);
+        B.cyl(0.16, 0.16, 0.4, dbx, fy + 1.2, zb + 1.62, [0xc94a2a, 0xe8c07a, 0x5ab0d8][db], 10);
+        B.box(0.06, 0.12, 0.06, dbx + 0.18, fy + 1.12, zb + 1.62, 0xbfc9cf);
+      }
       R.clerk({ color: 0xf2f2ee, hair: 'short', hairColor: 0x222222, acc: 'cap', accColor: 0xffffff, name: '主厨阿捞', scale: 1.12 }, -8.0, zb + 2.28, 0, '主厨阿捞');
       // 挂勺 / 漏勺架
       B.box(3.2, 0.08, 0.1, -8.4, fy + 2.72, zb + 0.44, 0x9aa4ab);
@@ -3623,6 +3657,30 @@ cinemalounge: function (R, fy) {
         decoPlant(g, -2.35, 0, -1.5, 0.8);
         decoShelf(g, 1.85, 1.5, -1.84, 1.3, 0x8a6a44);
         decoRug(g, 0, 0.55, 2.6, 1.4, 0x6a5a86);
+        // 考据：小方趣生活1 第6/26/50章 楼梯下秘密基地：夹层小窝 + 实验台标本（贴墙靠边，不堵出口）
+        // 金属框架床（西墙）
+        bx(g, 1.9, 0.12, 0.9, -2.2, 0.24, -0.4, std(0x6a7a8a, 0.5, 0.4), true);
+        bx(g, 1.86, 0.14, 0.86, -2.2, 0.36, -0.4, std(0x7a9ab0, 0.85), true);
+        [[-3.05, -0.82], [-1.35, -0.82], [-3.05, 0.02], [-1.35, 0.02]].forEach(function (fp) { bx(g, 0.08, 0.28, 0.08, fp[0], 0.14, fp[1], std(0x4a565e, 0.4, 0.5)); });
+        // 实验台（东后角）：台面 + 显微镜 + 标本瓶 ×2 + 试管架
+        bx(g, 1.2, 0.08, 0.6, 2.0, 0.72, -1.4, std(0x8a6a44, 0.7), true);
+        bx(g, 0.08, 0.7, 0.08, 1.5, 0.36, -1.6, std(0x6a5638, 0.7)); bx(g, 0.08, 0.7, 0.08, 2.5, 0.36, -1.6, std(0x6a5638, 0.7));
+        cyl(g, 0.06, 0.07, 0.22, 1.75, 0.86, -1.4, std(0x3a444c, 0.4, 0.6), 10);
+        cyl(g, 0.05, 0.05, 0.14, 1.75, 1.05, -1.4, std(0x222a30, 0.3, 0.6), 10);
+        cyl(g, 0.06, 0.06, 0.2, 2.2, 0.84, -1.5, std(0xe8f2f4, 0.2, 0.1, 0x2a4a3a), 10);
+        cyl(g, 0.06, 0.06, 0.2, 2.45, 0.84, -1.35, std(0xf2e8f4, 0.2, 0.1, 0x4a2a4a), 10);
+        bx(g, 0.3, 0.12, 0.2, 2.0, 0.82, -1.35, std(0xc9a878, 0.7));
+        for (var tt = 0; tt < 3; tt++) cyl(g, 0.03, 0.03, 0.18, 1.92 + tt * 0.08, 0.97, -1.35, std([0xd85a4a, 0x4a8ac0, 0x5aa86a][tt], 0.5), 6);
+        // 豆袋懒人沙发（床边）
+        var bean = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8), std(0x8a5a8a, 0.95)); bean.scale.set(1, 0.75, 1); bean.position.set(-1.4, 0.32, 1.05); g.add(bean);
+        // 侧透机箱 + 头戴耳机（木箱桌旁）
+        bx(g, 0.34, 0.5, 0.4, 1.5, 0.25, -1.0, std(0x2a343c, 0.4, 0.5), true);
+        bx(g, 0.2, 0.3, 0.02, 1.5, 0.28, -0.79, std(0x6fe0ff, 0.3, 0.2, 0x1a4a5a));
+        bx(g, 0.2, 0.05, 0.16, 1.5, 0.54, -1.0, std(0x3a4650, 0.5));
+        // 厚专业书（搁板上加高叠本）
+        bx(g, 0.28, 0.1, 0.2, 1.7, 1.58, -1.84, std(0x3a5a8a, 0.8)); bx(g, 0.26, 0.09, 0.19, 1.72, 1.68, -1.84, std(0x8a3a3a, 0.8));
+        // 小夜灯（床边暖黄）
+        cyl(g, 0.08, 0.1, 0.14, -2.5, 0.1, 0.2, std(0xffe0a8, 0.6, 0, 0xffc86a), 8);
         spot(def, 'base_exit', 0, 1.5, 1.6, '回到客厅', 'base_exit');
         addLight(g, 0, 1.9, 0, 0xffdfa8, 0.8, 8);
       }
@@ -3666,6 +3724,13 @@ cinemalounge: function (R, fy) {
         // 冰柜（左墙）
         bx(g, 0.8, 1.9, 2.6, -4.9, 0.95, 1.4, std(0xcfe6f2, 0.25, 0.3)); collBox(-4.9, 1.4, 0.9, 2.7, 0, 1.9, 'freezer');
         bx(g, 0.82, 1.2, 2.4, -4.9, 1.2, 1.4, std(0x9ac8e0, 0.1, 0.2));
+        // 考据：小方趣生活1 第4章 便利店：饭团/三明治冷柜 + 热饮保温柜（贴墙靠边，不堵货架与收银台）
+        bx(g, 0.8, 1.6, 1.4, -4.9, 0.8, -2.4, std(0xcfe6f2, 0.25, 0.3), true);
+        bx(g, 0.06, 1.3, 1.2, -4.52, 0.85, -2.4, std(0x9ac8e0, 0.1, 0.2));
+        for (var dl = 0; dl < 2; dl++) { bx(g, 0.3, 0.05, 1.1, -4.48, 0.35 + dl * 0.5, -2.4, std(0xf2f4f6, 0.4)); for (var dk2 = 0; dk2 < 4; dk2++) gBottle(g, -4.46, 0.38 + dl * 0.5, -2.8 + dk2 * 0.26, [0xf2d8a8, 0xe8b646, 0x7fc97a, 0xd85a6a][dk2], 0.7); }
+        bx(g, 0.7, 1.7, 0.7, 4.9, 0.85, -2.8, std(0x3a2a1a, 0.6), true);
+        bx(g, 0.05, 1.3, 0.5, 4.56, 0.95, -2.8, std(0xe8c07a, 0.3, 0.1, 0x6a3a14));
+        for (var hc = 0; hc < 4; hc++) cyl(g, 0.05, 0.05, 0.2, 4.56, 0.5 + Math.floor(hc / 2) * 0.5, -2.95 + (hc % 2) * 0.3, std([0xd85a3a, 0x4a8ac0][hc % 2], 0.5), 8);
         // 门口购物篮 + 促销小黑板
         gBasket(g, 1.5, 0.07, 2.65, 0x1f6a5a); gBasket(g, 1.5, 0.31, 2.65, 0x1f6a5a);
         signPlane(g, '今日特价 · 关东煮 5 折', 4.1, 2.35, 2.28, Math.PI, 2.6, 0.5, { bg: '#c8452f', fg: '#fff6e0', size: 36 });
@@ -3718,6 +3783,9 @@ cinemalounge: function (R, fy) {
         // 后厨门帘
         bx(g, 2.2, 1.9, 0.1, 3.2, 1.6, -3.1, std(0x3a2a1a, 0.9));
         for (var cl = 0; cl < 3; cl++) bx(g, 0.66, 1.1, 0.04, 2.55 + cl * 0.68, 1.45, -3.03, std(0xb02a1e, 0.9));
+        // 考据：小方趣生活1 第3章 比多饭：外卖打包袋摞（出餐台一端，不堵点餐位）
+        for (var pb = 0; pb < 3; pb++) bx(g, 0.34, 0.3, 0.2, -2.8 + pb * 0.05, 1.18 + pb * 0.16, -2.9, std(0xe8b646, 0.8));
+        bx(g, 0.3, 0.05, 0.18, -2.7, 1.66, -2.9, std(0xf2ead0, 0.8));
         // 饮品冰柜
         bx(g, 1.0, 1.9, 2.0, 4.2, 0.95, -0.6, std(0xcfe6f2, 0.25, 0.3)); collBox(4.2, -0.6, 1.1, 2.1, 0, 1.9, 'fridge2');
         // R23：角落盆栽 + 左墙挂画 + 出餐台暖光灯带（贴墙，不堵点餐位与门口）
@@ -3743,9 +3811,14 @@ cinemalounge: function (R, fy) {
         bx(g, 6.6, 1.9, 0.1, 0, 1.95, -4.92, std(0x2c5a44, 0.85));
         bx(g, 6.8, 0.1, 0.2, 0, 1.0, -4.85, std(0xc9a878, 0.6));
         signPlane(g, '方岛学院 · 六（2）班', 0, 3.05, -4.9, 0, 3.4, 0.42, { bg: '#f2f4ee', fg: '#335544', size: 34 });
+        // 考据：小方趣生活1 第7/40章 五（3）班：黑板粉笔板书（平方/立方/幂 a² a³）
+        signPlane(g, '平方 a² · 立方 a³ · 幂 aⁿ    练习：3² = 9   4³ = 64', -0.4, 1.95, -4.86, 0, 5.6, 0.5, { bg: '#2c5a44', fg: '#f2f6ee', size: 36 });
         // 讲台
         bx(g, 1.8, 0.95, 0.8, 0, 0.48, -3.9, std(0xb9885a, 0.55), true); collBox(0, -3.9, 1.9, 0.9, 0, 0.95, 'podium');
         bx(g, 0.3, 0.1, 0.22, -0.3, 1.02, -3.9, std(0xe8e8e8, 0.7));
+        // 考据：小方趣生活1 第91/94章 讲台中控屏
+        bx(g, 0.34, 0.26, 0.06, 0.5, 1.12, -3.85, std(0x1c2b36, 0.4));
+        bx(g, 0.28, 0.2, 0.02, 0.5, 1.12, -3.82, std(0x6fe0ff, 0.3, 0.2, 0x1a4a5a));
         // 学生课桌 4 列 × 3 排（面向北）
         var deskMat = std(0xd8b27a, 0.55), legMat = std(0x7b8790, 0.4, 0.5);
         for (var col = 0; col < 4; col++) for (var row = 0; row < 3; row++) {
@@ -3765,6 +3838,12 @@ cinemalounge: function (R, fy) {
         // 教室后墙：荣誉墙 + 板报
         picture(g, '少年英雄榜', '方岛学院', 0, 2.1, 4.94, Math.PI, 2.6, 1.2, '#8a4a2a');
         picture(g, '好好学习', '天天向上', -3.8, 2.1, 4.94, Math.PI, 1.6, 1.0, '#4a7a8a');
+        // 考据：小方趣生活1 第40/91章 班级之星评比栏（后墙右侧，方格+彩色星）+ 课程表/作品栏（左墙窗间）
+        bx(g, 1.8, 1.4, 0.06, 4.6, 2.0, 4.94, std(0xf2f4ee, 0.8));
+        for (var st = 0; st < 9; st++) { var stx = 4.0 + (st % 3) * 0.6, sty = 1.6 + Math.floor(st / 3) * 0.42; var star = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ color: [0xffd23f, 0xff8fb8, 0x7fc97a][st % 3] })); star.position.set(stx, sty, 4.88); g.add(star); }
+        signPlane(g, '班级之星 · 评比栏', 4.6, 2.7, 4.94, Math.PI, 1.7, 0.34, { bg: '#8a4a2a', fg: '#ffe9b8', size: 32 });
+        signPlane(g, '课程表 · 周一至周五', -5.9, 2.1, -1.35, Math.PI / 2, 1.6, 0.7, { bg: '#f2f4ee', fg: '#335544', size: 30 });
+        picture(g, '学生作品', '手绘方岛', -5.9, 1.2, 1.15, Math.PI / 2, 1.2, 0.9, '#4a7a8a');
         // 书架
         bx(g, 0.5, 1.8, 2.0, 5.7, 0.9, 1.8, std(0x9a7b5b, 0.7)); collBox(5.7, 1.8, 0.6, 2.1, 0, 1.8, 'shelf3');
         // 空调
@@ -3802,9 +3881,17 @@ cinemalounge: function (R, fy) {
         // 背景墙灯箱
         signPlane(g, '方岛 · FOND PHONE', 0, 2.65, -4.42, 0, 5.6, 0.72, { bg: '#08131e', fg: '#7be4ff', size: 50 });
         signPlane(g, '方芯 Z50 · 搭载方岛 OS', 0, 2.05, -4.41, 0, 3.6, 0.46, { bg: '#0e2233', fg: '#c8f0ff', size: 34 });
+        // 考据：小方趣生活1 第9/14章 数码港：旗舰/折叠/中端分区牌 + Z50 价签（贴展台上方，不堵通道）
+        [['旗舰 · 方芯 Z50', -3.0], ['折叠 · Z50 Flip', 0], ['中端 · Z50 Lite', 3.0]].forEach(function (s) { signPlane(g, s[0], s[1], 2.1, -4.3, 0, 2.0, 0.34, { bg: '#0e2233', fg: '#c8f0ff', size: 30 }); });
+        bx(g, 0.5, 0.16, 0.02, 0, 1.0, -1.05, std(0x1c2228, 0.3));
+        signPlane(g, 'Z50 · 2999 元', 0, 1.0, -1.02, 0, 0.46, 0.14, { bg: '#08131e', fg: '#7be4ff', size: 26, tw: 192, th: 48 });
         // 配件墙（右墙）
         bx(g, 0.35, 2.2, 3.2, 5.3, 1.1, -2.2, std(0x2c3540, 0.5)); collBox(5.3, -2.2, 0.5, 3.3, 0, 2.2, 'accwall');
         for (var ac = 0; ac < 12; ac++) bx(g, 0.06, 0.3, 0.22, 5.1, 0.4 + Math.floor(ac / 4) * 0.55, -3.3 + (ac % 4) * 0.7, std([0x4ac0e0, 0xe86a7a, 0xe0c05a, 0x7ad09a][ac % 4], 0.5), false);
+        // 考据：小方趣生活1 第14章 维修台（左前角小桌 + 工具盒 + 小屏，不堵展台与收银台）
+        bx(g, 1.4, 0.8, 0.6, -4.6, 0.4, 2.4, std(0xdfe7ec, 0.4), true);
+        bx(g, 0.5, 0.3, 0.04, -4.9, 0.95, 2.3, std(0x1c2b36, 0.4)); bx(g, 0.42, 0.24, 0.02, -4.9, 0.95, 2.33, std(0x6fe0ff, 0.3));
+        bx(g, 0.3, 0.12, 0.2, -4.2, 0.86, 2.4, std(0x3a4650, 0.5));
         // 收银台
         bx(g, 2.4, 1.0, 0.8, 3.4, 0.5, 3.2, std(0x3a4654, 0.4), true); collBox(3.4, 3.2, 2.5, 0.9, 0, 1.0, 'cash');
         // R23：背墙青/品红霓虹灯带 + 左墙全息发光面板 + 角落盆栽（贴墙，不堵展台与收银台）
@@ -3858,6 +3945,33 @@ cinemalounge: function (R, fy) {
         var holo2 = bx(g, 0.9, 1.2, 0.06, 1.15, 1.6, 0.35, new THREE.MeshBasicMaterial({ color: 0x2a6a88, transparent: true, opacity: 0.5 }), false); holo2.rotation.y = -Math.PI / 3;
         decoPlant(g, Math.cos(Math.PI / 3) * 6.3, 0, Math.sin(Math.PI / 3) * 6.3, 0.8);
         decoPlant(g, Math.cos(Math.PI * 4 / 3) * 6.3, 0, Math.sin(Math.PI * 4 / 3) * 6.3, 0.8);
+        // 考据：小方趣生活1 第17章 方岛之眼：贝壳座椅 + 发光全岛地图地板 + 高空邮筒/明信片机 + 玻璃留声亭框架（贴环靠边，不堵望远镜与出口）
+        // 贝壳座椅（靠环摆放）
+        [Math.PI / 6, -Math.PI / 6].forEach(function (sa) {
+          var sx = Math.cos(sa) * 5.4, sz = Math.sin(sa) * 5.4;
+          var seat = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 8), std(0xf2d8c0, 0.85));
+          seat.scale.set(1, 0.55, 1); seat.position.set(sx, 0.3, sz); g.add(seat);
+          var rim = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 6, 16), std(0xd8b08a, 0.8));
+          rim.rotation.x = Math.PI / 2; rim.position.set(sx, 0.42, sz); g.add(rim);
+        });
+        // 发光全岛地图地板：中心发光环 + 地标光点（踩亮感用 emissive 面片）
+        var mapRing = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: 0x6fe0ff }));
+        mapRing.rotation.x = Math.PI / 2; mapRing.position.y = 0.12; g.add(mapRing);
+        var mapDots = [[0, 0, 0xffd66b], [-1.2, 0.6, 0x7fc97a], [1.3, 0.5, 0xff8fb8], [0.4, -1.2, 0x8fd6ff]];
+        mapDots.forEach(function (d) { var dot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ color: d[2] })); dot.position.set(d[0], 0.14, d[1]); g.add(dot); });
+        // 高空邮筒 + 明信片机（贴环靠墙，不堵出口）
+        cyl(g, 0.28, 0.26, 0.9, 2.2, 0.45, -5.6, std(0xc83a3a, 0.5, 0.2), 12);
+        bx(g, 0.3, 0.18, 0.1, 2.2, 0.72, -5.34, std(0x3a1414, 0.6));
+        bx(g, 0.2, 0.3, 0.18, 2.2, 1.05, -5.6, std(0xa82a2a, 0.5));
+        cyl(g, 0.1, 0.1, 0.06, 2.2, 1.22, -5.6, std(0xffe9b8, 0.4), 8);
+        bx(g, 0.7, 1.5, 0.4, -2.6, 0.75, -5.7, std(0x2f5a7a, 0.5));
+        signPlane(g, '明信片 · 纪念票', -2.6, 1.35, -5.48, 0, 0.66, 0.3, { bg: '#16303e', fg: '#d8f2ff', size: 30 });
+        // 玻璃留声亭框架（竖框 + 顶框 + 半侧透板，靠环一角）
+        var boothX = -5.2, boothZ = -3.4;
+        bx(g, 0.1, 2.2, 0.1, boothX, 1.1, boothZ, std(0x8a9aa8, 0.4, 0.5));
+        bx(g, 0.1, 2.2, 0.1, boothX + 1.2, 1.1, boothZ, std(0x8a9aa8, 0.4, 0.5));
+        bx(g, 1.4, 0.1, 0.1, boothX + 0.6, 2.2, boothZ, std(0x8a9aa8, 0.4, 0.5));
+        bx(g, 0.06, 2.0, 0.9, boothX, 1.0, boothZ + 0.45, std(0x9fcbe0, 0.1, 0.2, 0x1a3a4a), false);
         spot(def, 'window', 0, -5.0, 2.2, '俯瞰方岛', 'look_view');
         spot(def, 'exit', 0, 5.2, 1.8, '乘电梯下楼', 'exit');
         addLight(g, 0, 4.2, 0, 0xdff0ff, 0.9, 15);
@@ -3885,6 +3999,9 @@ cinemalounge: function (R, fy) {
           bx(g, 1.6, 0.16, 0.6, -3.2 + k * 3.2, 1.16, -4.2, std(0xb0bcc4, 0.3, 0.6));
           bx(g, 1.4, 0.06, 0.46, -3.2 + k * 3.2, 1.25, -4.2, std([0x5aa86a, 0xe0a85a, 0xd87a4a][k], 0.7));
         });
+        // 考据：小方趣生活1 第2章 轨道食堂：贝壳吊顶内侧条纹 + 窗口菜单灯箱
+        for (var cs = -6; cs <= 6; cs += 2) bx(g, 0.9, 0.04, 0.5, cs, 3.28, 3.6, std(0xe8d8c0, 0.9), false);
+        signPlane(g, '今日渔家套餐 · 海味新鲜到店', 0, 3.2, -4.92, 0, 5.0, 0.5, { bg: '#1e5a6a', fg: '#e8fbff', size: 34 });
         // 餐桌（面窗两排）
         for (var c = 0; c < 3; c++) for (var r = 0; r < 2; r++) {
           var tx = -4.2 + c * 4.2, tz = 1.2 + r * 2.6;
@@ -4425,6 +4542,13 @@ cinemalounge: function (R, fy) {
   };
   // R16：当前室内的实体店员——玩家走近时转头看向玩家，并播放待机小动作
   I.update = function (dt) {
+    // R32：兜底显隐——部分室内（天空王国商城等）在 buildAll 的“默认全隐”之后才注册，Group 默认
+    // visible=true，而室内合并网格 frustumCulled=false，9km 外都整栋绘制（商城 1F 一块 45 万 tri）。
+    // 非当前室内一律隐藏，代价只是每帧遍历 defs（约 20 个布尔判断）。
+    for (var di = 0; di < I.defs.length; di++) {
+      var dd = I.defs[di];
+      if (dd !== I.current && dd.group && dd.group.visible) dd.group.visible = false;
+    }
     var def = I.current; if (!def) return;
     if (def.id === 'convenience' && def.origin && XF.actors && XF.actors.npc) {
       var ck = XF.actors.npc.get('clerk');

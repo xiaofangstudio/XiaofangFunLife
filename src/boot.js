@@ -230,15 +230,36 @@
   // ---- 设置 ----
   G.saveSettings = function () {
     var es = E.settings;
-    S.writeSettings({ quality: E.quality, fov: es.fov, bloom: es.bloom, post: es.post, resScale: es.resScale, viewDist: es.viewDist, sens: es.sens, audio: A.vol, timeScale: C.timeScale, lock: !!(XF.input && XF.input.lockEnabled), lockV2: true });
+    S.writeSettings({
+      quality: E.quality, fov: es.fov, bloom: es.bloom, post: es.post, resScale: es.resScale, viewDist: es.viewDist,
+      aa: es.aa, ssaa: es.ssaa, sharp: es.sharp, god: es.god, flare: es.flare, ssao: es.ssao, film: es.film, ca: es.ca, vig: es.vig, grain: es.grain, sat: es.sat, autoPerf: es.autoPerf,
+      sens: es.sens, audio: A.vol, timeScale: C.timeScale, lock: !!(XF.input && XF.input.lockEnabled), lockV2: true, qv: 38, occ: es.occ !== false
+    });
   };
   G.applySettings = function () {
     var s = S.readSettings() || {};
+    // R37：不再强制覆盖玩家的画质选择（无 GPU / 手机也能手动开超高，由引擎内部像素预算 + 自适应降档保帧率）
+    // 只在「没有任何画质存档」时按设备给默认档
+    var _pr = E.profile || {};
+    if (!s.quality) {
+      if (_pr.software) { s.quality = 'low'; s.post = false; s.resScale = 0.55; s.viewDist = 380; }
+      else if (_pr.mobile) { s.quality = 'medium'; s.post = false; s.resScale = 0.8; s.viewDist = 460; }
+      else { s.quality = 'ultra'; s.post = true; s.viewDist = 1400; }
+    }
+    // R36/R37：电脑端旧存档一次性升级到「超高画质 + 1400m 远视距 + 高级后期」
+    if (!_pr.software && !_pr.mobile && !s.qv) {
+      s.quality = 'ultra'; s.post = true; s.viewDist = Math.max(s.viewDist || 720, 1400); s.qv = 37;
+      try { S.writeSettings(s); } catch (eM) { }
+    }
     if (s.quality) { E.setQuality(s.quality); }
     if (s.fov) { E.settings.fov = s.fov; P.fovBase = s.fov; }
     if (s.bloom !== undefined) E.settings.bloom = s.bloom;
     if (s.post !== undefined) E.settings.post = s.post;
+    // 高级画质参数（旧存档没有这些字段时保留引擎默认值）
+    ['aa', 'ssaa', 'sharp', 'god', 'flare', 'ssao', 'film', 'ca', 'vig', 'grain', 'sat', 'autoPerf', 'occ'].forEach(function (k) { if (s[k] !== undefined) E.settings[k] = s[k]; });
+    if (XF.core && XF.core.culling) XF.core.culling.setOcc(E.settings.occ !== false);
     if (s.resScale) { E.settings.resScale = s.resScale; E.resize(); }
+    else if (E.post && E.post.ready) E.resize();
     if (s.viewDist) E.settings.viewDist = s.viewDist;
     if (s.sens) E.settings.sens = s.sens;
     if (s.audio && A.setVolumes) A.setVolumes(s.audio);
@@ -330,7 +351,7 @@
     G._skyZone = on;
     var tr2 = XF.world.transit;
     var keep = new Set();
-    [tr2.skySet, tr2.skyTrain, tr2.carriage, G._proRing, G._proBeam, G._proArrow].forEach(function (o) { if (o) keep.add(o); });
+    [tr2.skySet, tr2.skyTrain, tr2.carriage, tr2.vacTrain, G._proRing, G._proBeam, G._proArrow].forEach(function (o) { if (o) keep.add(o); });
     if (P.actor) keep.add(P.actor.group);
     if (XF.actors.npc) XF.actors.npc.all.forEach(function (r) { if (r.group) keep.add(r.group); });
     E.scene.children.forEach(function (o) {
@@ -962,17 +983,17 @@
     if (P.y < XF.world.transit.PLAT_Y - 3) return null;
     var sts = XF.world.transit.stations, best = null, bd = 1e9;
     for (var i = 0; i < sts.length; i++) { var d = U.dist2(P.x, P.z, sts[i].x, sts[i].z); if (d < bd) { bd = d; best = sts[i]; } }
-    return bd < 26 * 26 ? best : null;
+    return bd < 45 * 45 ? best : null;
   }
   function alightAt(sd) {
     var T = XF.world.transit, cam = E.camera;
-    var px = sd.x + (sd.lobby.x - sd.x) * 0.5, pz = sd.z + (sd.lobby.z - sd.z) * 0.5;
+    var px = sd.px + 2 * Math.sin(sd.angle), pz = sd.pz + 2 * Math.cos(sd.angle);
     T.alight();
     P.hidden = false; P.cameraLocked = false;
     P.teleport(px, T.PLAT_Y + 0.06, pz, sd.angle + Math.PI, true);
     P.actor.group.visible = true;
     cam.fov = P.fovBase; cam.updateProjectionMatrix();
-    if (UI.hud) UI.hud.toast('到达：<b>' + sd.name + '</b>');
+    if (UI.hud) UI.hud.toast('到达：<b>' + sd.name + '</b> · 电梯或楼梯下到 1F 站厅出站');
     if (A.ready) A.sfx('chime');
     var st = ST(), o = st.currentObjective && st.currentObjective();
     if (o && o.type === 'custom' && o.id === 'ride_train' && sd.name.indexOf('碧波湾') >= 0) { st.notifyCustom('ride_train'); }
@@ -1116,6 +1137,10 @@
     // R17：商场室外大门交互（城市大楼门在 (-200, 225.6)）
     if (XF.world.interiors.list.mall_1f && !G.getInteractable('mall_entrance')) {
       G.registerInteractable({ id: 'mall_entrance', x: -200, z: 225.6, r: 4.6, label: '进入 · 方岛中心商场', action: function () { XF.world.interiors.enter('mall_1f'); } });
+    }
+    // R36：楼梯下暗门——小说第 6 章的小门，按 E 进入秘密基地（楼梯腹内是实心的，物理上走不进去）
+    if (XF.world.interiors.list.base && !G.getInteractable('h17_secret_door')) {
+      G.registerInteractable({ id: 'h17_secret_door', x: -569.5, z: 998.4, r: 2.4, label: '拉开楼梯下的暗门 · 秘密基地', action: function () { XF.world.interiors.enter('base'); } });
     }
   }
 
@@ -1429,33 +1454,88 @@
     if (just['KeyR']) { if (XF.duo && !XF.duo.trans.active) XF.duo.openPhone(); return; }
 
     var T = XF.world.transit;
-    // 2) 空铁乘坐状态
-    if (T.riding) {
-      rideCamera();
-      var nextSd = T.stations[T.trainState.next % T.stations.length];
-      if (T.trainState.dwell > 0) {
-        UI.hud.showInteract('下车 · 到达「' + nextSd.name + '」站（E）');
-        _curIt = { _train: 'alight', sd: nextSd };
-        if (just['KeyE'] || (I.wasPressed && I.wasPressed('interact'))) { alightAt(nextSd); _curIt = null; UI.hud.hideInteract(); return; }
-      } else { UI.hud.hideInteract(); _curIt = null; }
-      P.inputLocked = true; P.cameraLocked = true;
+    // 2) 空铁乘坐状态（R33 车队化：读所乘列车 T.ridingTrain.st）
+    if (T.riding && P.riding && P.riding.route === T.METRO_ROUTE) {
+      var rdM = P.riding, TR2 = XF.transport;
+      var rSt = T.ridingTrain ? T.ridingTrain.st : T.trainState;
+      var nextSd = T.stations[rSt.next % T.stations.length];
+      var docked = rSt.dwell > 0;
+      var nearDoorM = Math.abs(rdM.lz - (T.METRO_ROUTE.doorLz || -1.4)) < 0.85;
+      if (docked) {
+        var leftS = Math.ceil(rSt.dwell);
+        if (nearDoorM || rdM.seated) XF.transport._extPrompt = '已到站 <b>' + nextSd.name + '</b> · 约 ' + leftS + ' 秒后发车 · <span class="k">E</span> 下车' + (rdM.seated ? '（先起身再下车）' : '');
+        else XF.transport._extPrompt = '已到站 <b>' + nextSd.name + '</b>（' + leftS + 's）· 走到车门旁 <span class="k">E</span> 下车 · <span class="k">E</span> 坐/起身';
+        if (just['KeyE'] && !(XF.ui.dialogue && XF.ui.dialogue.active)) {
+          if (rdM.seated) { TR2.toggleSeat(rdM); }
+          else if (nearDoorM) { alightAt(nextSd); UI.hud.hideInteract(); return; }
+          else { TR2.toggleSeat(rdM); }
+        }
+      } else {
+        var ahead = nextSd;
+        XF.transport._extPrompt = '下一站 <b>' + ahead.name + '</b> · WASD 车厢走动 · <span class="k">E</span> 坐/起身';
+        if (just['KeyE'] && !(XF.ui.dialogue && XF.ui.dialogue.active)) TR2.toggleSeat(rdM);
+      }
       return;
     }
     P.cameraLocked = false;
     stationCrowdTick(dt);
     if (XF.world.beach && XF.world.beach.tick) XF.world.beach.tick(dt);
+    // R34：真空管道线跨 4km——x 越过 2000 即视为进入云上区（岛/云互斥显隐），全自动切换
+    if (G.setSkyZone && G._skyZone !== (P.x > 2000)) G.setSkyZone(P.x > 2000);
 
-    // 3) 空铁站台：上车提示
+    // 2b) 真空管道列车（信风号 II）：乘坐中报站与下车
+    var VAC = XF.transport && XF.transport.routes ? XF.transport.routes.vac : null;
+    if (VAC && P.riding && P.riding.route === VAC) {
+      var dockedV = VAC.state === 'dwell';
+      var nearV = XF.transport.nearDoor(P.riding);
+      if (dockedV) {
+        var leftV = Math.ceil(VAC.dwellT);
+        var stV = VAC.at === 0 ? VAC.nameA : VAC.nameB;
+        XF.transport._extPrompt = (nearV || P.riding.seated)
+          ? '已到站 <b>' + stV + '</b> · 约 ' + leftV + ' 秒后发车 · <span class="k">E</span> 下车' + (P.riding.seated ? '（先起身再下车）' : '')
+          : '已到站 <b>' + stV + '</b>（' + leftV + 's）· 走到亮灯车门旁 <span class="k">E</span> 下车 · <span class="k">E</span> 坐/起身';
+      } else {
+        XF.transport._extPrompt = '真空管道巡航中 · 下一站 <b>' + (VAC.at === 0 ? VAC.nameB : VAC.nameA) + '</b> · WASD 车厢走动 · <span class="k">E</span> 坐/起身';
+      }
+      return;
+    }
+    if (XF.world.transit.riding) { return; }
+
+    // 3) 空铁站台：候车报时 / 上车提示
+    // 3a) 真空管道：信风号已进站且闸门开启 → 上车
+    if (!P.riding && VAC && VAC.state === 'dwell' && (XF.world.transit.vacDoorK || 0) > 0.5 && XF.transport.atStop) {
+      var vacStop = (performance.now() - (XF.world.transit._lastAlightT || 0) < 300) ? -1 : (XF.transport.atStop(VAC, VAC.at, P) ? VAC.at : -1);
+      if (vacStop >= 0) {
+        UI.hud.showInteract('上车 · 信风号 → ' + (vacStop === 0 ? '云上中转站' : '方岛中央真空站') + '（E）');
+        if (just['KeyE'] && !(XF.ui.dialogue && XF.ui.dialogue.active)) {
+          XF.transport.board(VAC);
+          _curIt = null; UI.hud.hideInteract();
+          if (A.ready) A.sfx('door');
+          return;
+        }
+        return;
+      }
+    }
     var psd = platformStation();
     var interactTarget = null;
     if (psd && T.trainDockedAt(psd)) {
       UI.hud.showInteract('上车 · 环岛空铁（E）');
       interactTarget = { _train: 'board', sd: psd };
       if (just['KeyE']) {
-        T.board(psd); P.cameraLocked = true; P.inputLocked = true;
+        T.board(psd);
         _curIt = null; UI.hud.hideInteract();
-        if (UI.hud) UI.hud.tip('列车启动后会绕方岛一圈。到站停稳时按 E 下车。', 4600);
         if (A.ready) A.sfx('door');
+        return;
+      }
+    } else if (psd && P.y > XF.world.transit.PLAT_Y - 1.5) {
+      var etaS = Math.round(T.etaAt(psd));
+      UI.hud.showInteract(etaS === 0 ? '列车已进站' : ('候车 · 下一班约 ' + etaS + ' 秒（E 站次表）'));
+      if (just['KeyE']) {
+        var itSS = null;
+        var _all = XF.game.interactables || [];
+        for (var si2 = 0; si2 < _all.length; si2++) { if (_all[si2].id === 'skystation_' + psd.idx) { itSS = _all[si2]; break; } }
+        if (itSS) { try { itSS.action(); } catch (eSS) { } }
+        I.flush && I.flush();
         return;
       }
     } else {
@@ -1508,14 +1588,19 @@
     ['正在压缩阴影与绘制开销，保证帧率…', function () {
       // 屋顶设备、地形、海面、街道小品、室内、远景天际城不参与投影：阴影 pass 的 draw call 直接砍掉一半以上
       var noShadow = /^(terrain|ocean|streetLife|interiors|skycity|skyset|westCoastDetail|city_roof|city_roofStuff|city_rail|city_wire)/;
+      // R34b：家里 6fps 的真凶——6681 个 castShadow 网格让阴影 pass 每 3 帧重画整城。
+      // 小件阈值 0.75→2.2m（家具、栅栏叶片、书本、杯子都不投影），远景 root 直接排除。
+      var noShadowRoot = /^(kangdao|r23_|skycity|skyset|cat_grey|cat_orange|catProps_|wild|streetLife|fang_vac)/;
       scene.traverse(function (o) {
         if (!o.isMesh) return;
         var nm = o.name || (o.parent && o.parent.name) || '';
         if (noShadow.test(nm)) { o.castShadow = false; return; }
+        var rp = o.parent && o.parent.name || '';
+        if (noShadowRoot.test(nm) || noShadowRoot.test(rp)) { o.castShadow = false; return; }
         if (o.geometry) {
           if (!o.geometry.boundingSphere) { try { o.geometry.computeBoundingSphere(); } catch (e0) { } }
           var bs = o.geometry.boundingSphere;
-          if (bs && bs.radius < 0.75) o.castShadow = false;   // 小件（把手、灯泡、字牌）不投影
+          if (bs && bs.radius < 2.2) o.castShadow = false;   // 小件（把手、灯泡、家具细件）不投影
         }
       });
     }],
@@ -1549,6 +1634,9 @@
       E.register(function (dt) { if (XF.sky && XF.sky.state) XF.world.ocean.update(dt, XF.sky.state); });
       E.register(function (dt) { XF.world.traffic.update(dt); });
       E.register(function (dt) { XF.world.transit.update(dt); });
+      E.register(function (dt) { if (XF.transport) XF.transport.update(dt); }); // R31 真实缆车/交通
+      E.register(function (dt) { if (XF.game.taxi) XF.game.taxi.update(dt); }); // R37 飞驰出行·出租车
+      E.register(function (dt) { if (XF.world.busline) XF.world.busline.update(dt); }); // R37 方岛 B1 滨海环线大巴
       E.register(function (dt) { XF.world.home.update(dt); });
       E.register(function (dt) { if (XF.world.skycity) XF.world.skycity.update(dt); });
       E.register(function (dt) { XF.world.props.update(dt, P); });

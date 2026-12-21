@@ -1,0 +1,333 @@
+/* ============================================================
+   小方趣生活 · UI 主题层「云上生活」v1
+   依据 docs/design/视觉设定.md（小说原文精读）全量重设计。
+   加载顺序：style.css → os.css → theme.css（最后加载，统一收编历轮遗留样式）
+   原则：类名与布局结构不动（JS 依赖），只推翻视觉语言：
+   - 深色科幻 HUD → 暖云白玻璃（昼）/ 暮色玻璃（夜）
+   - 青蓝荧光 #22d3f0 → 果冻海蓝绿 + 阳光金 + 珊瑚橙
+   - 硬脉冲光效 → 轻柔浮动（缆车摇篮感）
+   - 超椭圆圆角（n=5）统一全 UI（图标规范联动）
+   ============================================================ */
+
+/* ---------- 0. 色彩系统 ---------- */
+:root {
+  /* 主色：果冻海蓝绿（方岛/康岛通用的“家园之海”） */
+  --sea: #2fc4c9;
+  --sea-mid: #1ea8b8;
+  --sea-deep: #14798c;
+  /* 强调 */
+  --sun: #ffcf6e;        /* 阳光金：奖励/方币 */
+  --sun-deep: #e8a63c;
+  --coral: #ff9a62;      /* 珊瑚橙：互动点/提示 */
+  --mango: #ffb84d;
+  --sakura: #ff9db5;     /* 樱粉：方琪系/柔和提示 */
+  --ginger: #f2a65a;     /* 廿七姜黄：猫系元素 */
+  /* 功能色 */
+  --ok: #58c98f;
+  --warn: #f2b04b;
+  --bad: #e86a6a;
+  /* 玻璃：昼（暖云白，半透明，深字） */
+  --glass: rgba(252, 254, 255, 0.80);
+  --glass-2: rgba(244, 250, 252, 0.92);
+  --glass-hud: rgba(250, 253, 255, 0.72);
+  /* 玻璃：夜（暮色玻璃，浅字）——body.night 时启用 */
+  --glass-night: rgba(16, 28, 44, 0.78);
+  --glass-night-2: rgba(11, 22, 37, 0.92);
+  /* 文字 */
+  --ink: #23404e;        /* 主字：墨蓝（昼） */
+  --ink-sub: #6b8394;    /* 副字 */
+  --ink-night: #eaf4f8;
+  --ink-night-sub: #9fb6c4;
+  /* 线 */
+  --line: rgba(35, 64, 78, 0.14);
+  --line-sea: rgba(47, 196, 201, 0.35);
+  --line-night: rgba(255, 255, 255, 0.14);
+  /* 形状：超椭圆近似（n=5 观感：更鼓、更温和的圆角） */
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  --shadow-day: 0 10px 32px rgba(46, 84, 104, 0.16), 0 2px 8px rgba(46, 84, 104, 0.08);
+  --shadow-night: 0 12px 36px rgba(0, 10, 20, 0.5);
+  --ease: cubic-bezier(.25, .9, .3, 1);
+}
+
+/* ---------- 1. 全局基底 ---------- */
+body {
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+}
+html, body { color: var(--ink); }
+
+/* 氛围联动钩子（游戏运行时由 XF.world 切换 body 的 data-mood） */
+body[data-mood="sky"] { --sea: #6fb6e8; --sea-mid: #4d92c9; --sea-deep: #2f6a99; }        /* 天空王国：暮蓝 */
+body[data-mood="kang"] { --sea: #35c9b4; --sun: #ffd98f; --glass-hud: rgba(255,253,246,.74); } /* 康岛：蜜金 */
+body.night {
+  --glass: var(--glass-night);
+  --glass-2: var(--glass-night-2);
+  --glass-hud: var(--glass-night);
+  --ink: var(--ink-night);
+  --ink-sub: var(--ink-night-sub);
+  --line: var(--line-night);
+  color: var(--ink);
+}
+
+/* ---------- 2. 通用面板 / 按钮 / 标签 ---------- */
+.panel {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  backdrop-filter: blur(22px) saturate(1.4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-day), inset 0 1px 0 rgba(255, 255, 255, .65);
+  color: var(--ink);
+}
+body.night .panel { box-shadow: var(--shadow-night), inset 0 1px 0 rgba(255,255,255,.08); }
+
+.btn {
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, .55);
+  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: .05em;
+  box-shadow: 0 2px 10px rgba(46, 84, 104, .10);
+  transition: transform .16s var(--ease), filter .16s, box-shadow .16s, background .16s;
+}
+.btn:hover {
+  filter: none;
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgba(47, 196, 201, .28);
+  border-color: var(--line-sea);
+  transform: translateY(-1px);
+}
+.btn:active { transform: scale(.97); }
+.btn.primary {
+  background: linear-gradient(160deg, #43d9d6, #2fa7c4);
+  color: #073040;
+  border-color: transparent;
+  box-shadow: 0 6px 20px rgba(47, 196, 201, .38);
+}
+.btn.primary:hover { box-shadow: 0 10px 26px rgba(47, 196, 201, .5); }
+.btn.gold, .btn.sun {
+  background: linear-gradient(160deg, #ffd98f, #f2a94e);
+  color: #5c3a08;
+  border-color: transparent;
+  box-shadow: 0 6px 20px rgba(242, 169, 78, .35);
+}
+.btn.ghost { background: rgba(255, 255, 255, .30); box-shadow: none; }
+body.night .btn { background: rgba(255, 255, 255, .10); color: var(--ink); }
+body.night .btn.primary { color: #08222c; }
+.btn.danger { border-color: rgba(232, 106, 106, .45); color: #c95050; background: rgba(255, 235, 235, .6); }
+body.night .btn.danger { color: #ffb1b1; background: rgba(120, 40, 40, .35); }
+
+.tag {
+  background: rgba(47, 196, 201, .16);
+  color: var(--sea-deep);
+  border: 1px solid var(--line-sea);
+  font-weight: 700;
+}
+body.night .tag { color: #7fe6ea; }
+
+/* 滚动条 */
+.scroll::-webkit-scrollbar-thumb { background: rgba(47, 196, 201, .4); border-radius: 6px; }
+
+/* ---------- 3. 加载 / 标题画面 ---------- */
+#loading { background: linear-gradient(180deg, #dff4f7 0%, #f6fbfd 55%, #fdf3e3 100%); }
+#loading .logo { color: #1d5e73; text-shadow: 0 4px 24px rgba(47, 196, 201, .35); }
+#loading .logo b { color: var(--sea-mid); }
+#loading .bar { background: rgba(29, 94, 115, .12); }
+#loading .bar i { background: linear-gradient(90deg, #2fc4c9, #7fe3cf); box-shadow: 0 0 14px rgba(47, 196, 201, .7); }
+#loading .tip { color: #6b8394; }
+
+#title .vignette { background: radial-gradient(ellipse at 50% 38%, rgba(224, 246, 250, 0) 0%, rgba(190, 226, 236, .38) 62%, rgba(120, 170, 190, .55) 100%); }
+#title .brand .sub { color: rgba(29, 94, 115, .72); }
+#title .brand h1 {
+  color: #17505f;
+  text-shadow: 0 6px 30px rgba(47, 196, 201, .35), 0 2px 0 rgba(255, 255, 255, .5);
+}
+#title .brand h1 em { color: var(--sea-mid); }
+#title .brand .by { color: rgba(29, 94, 115, .6); }
+#title .slogan { color: var(--sun-deep); text-shadow: 0 2px 10px rgba(255, 255, 255, .6); }
+#title .menu .btn { background: rgba(255, 255, 255, .72); backdrop-filter: blur(12px); color: #1d5e73; }
+#title .menu .btn.primary { background: linear-gradient(160deg, #43d9d6, #2fa7c4); color: #073040; box-shadow: 0 10px 34px rgba(47, 196, 201, .4); }
+#title .foot { color: rgba(29, 94, 115, .5); }
+
+/* ---------- 4. HUD ---------- */
+.hud-chip {
+  background: var(--glass-hud);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-day);
+}
+body.night .hud-chip { background: var(--glass-night); color: var(--ink); }
+.hud-time { color: var(--ink); }
+.hud-date, .hud-loc { color: var(--ink-sub); }
+.hud-loc b { color: var(--ink); }
+.hud-money { color: var(--sun-deep); }
+body.night .hud-money { color: var(--sun); }
+
+#minimapWrap {
+  border: 2px solid rgba(255, 255, 255, .55);
+  box-shadow: var(--shadow-day), inset 0 0 0 1px rgba(47, 196, 201, .3);
+  background: #0e3442;
+}
+body.night #minimapWrap { border-color: rgba(255, 255, 255, .25); box-shadow: var(--shadow-night); }
+#minimapWrap .north { color: #7fe6ea; }
+#minimapWrap .ring { box-shadow: inset 0 0 20px rgba(8, 40, 55, .5); }
+
+.quest-box {
+  background: var(--glass-hud);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-day);
+  color: var(--ink);
+}
+body.night .quest-box { background: var(--glass-night); color: var(--ink); }
+.quest-box .qh { color: var(--sea-deep); }
+body.night .quest-box .qh { color: #7fe6ea; }
+.quest-box .qt { color: var(--ink); }
+.quest-box .qd, .quest-box .qo { color: var(--ink-sub); }
+body.night .quest-box .qd, body.night .quest-box .qo { color: var(--ink-night-sub); }
+
+/* ---------- 5. 对话框 ---------- */
+.say, .dialog-box, .dg-box {
+  background: var(--glass-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: var(--r-lg);
+}
+.opt {
+  background: rgba(255, 255, 255, .6);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: var(--r-md);
+  transition: all .14s var(--ease);
+}
+.opt:hover { background: #fff; border-color: var(--line-sea); box-shadow: 0 4px 14px rgba(47, 196, 201, .25); transform: translateX(3px); }
+body.night .opt { background: rgba(255, 255, 255, .08); color: var(--ink); }
+body.night .opt:hover { background: rgba(255, 255, 255, .16); }
+
+/* ---------- 6. 模态通用 ---------- */
+.modal-mask { background: rgba(30, 52, 66, .38); }
+body.night .modal-mask { background: rgba(4, 12, 20, .55); }
+.modal { border-radius: var(--r-xl); }
+.mhead {
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+}
+.mhead h2 { color: var(--ink); }
+.mhead .close { color: var(--ink-sub); border-radius: 50%; transition: all .14s var(--ease); }
+.mhead .close:hover { color: #fff; background: var(--sea-mid); }
+body.night .mhead { border-color: var(--line-night); color: var(--ink); }
+body.night .mhead h2 { color: var(--ink); }
+body.night .mhead .close:hover { background: rgba(255,255,255,.18); color: #fff; }
+
+/* ---------- 7. 手机 / 状态栏（Nexus OS 26 Mobile 皮肤）---------- */
+.phone {
+  border-radius: 34px;
+  background: linear-gradient(175deg, rgba(250, 253, 255, .94), rgba(240, 249, 252, .96));
+  box-shadow: 0 24px 70px rgba(30, 60, 80, .4), 0 0 0 6px rgba(255, 255, 255, .5), 0 0 0 7px rgba(35, 64, 78, .18);
+  color: var(--ink);
+}
+body.night .phone { background: linear-gradient(175deg, rgba(16, 28, 44, .96), rgba(11, 22, 37, .97)); color: var(--ink); box-shadow: 0 24px 70px rgba(0, 8, 16, .6), 0 0 0 6px rgba(255, 255, 255, .16); }
+.statusbar { color: var(--ink-sub); }
+.dock .appicon, .appicon {
+  border-radius: 30%;                 /* 超椭圆近似：图标规范（n=5）联动 */
+  box-shadow: 0 4px 12px rgba(46, 84, 104, .18);
+}
+.notch { background: #23404e; }
+body.night .notch { background: #0b1625; }
+
+/* ---------- 8. 双主角轮盘（duo_ui）---------- */
+.duo-wheel-layer { background: radial-gradient(ellipse at 50% 50%, rgba(190, 236, 240, .38), rgba(24, 52, 68, .52)); }
+.duo-card {
+  border-radius: var(--r-xl);
+  background: var(--glass-2);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-day);
+  color: var(--ink);
+}
+.duo-card:hover, .duo-card.active { box-shadow: 0 14px 44px rgba(47, 196, 201, .4); border-color: var(--line-sea); transform: translateY(-3px); }
+.duo-wheel-core { color: var(--ink); }
+body.night .duo-wheel-layer { background: radial-gradient(ellipse at 50% 50%, rgba(30, 60, 90, .45), rgba(4, 12, 22, .72)); }
+body.night .duo-card { background: var(--glass-night-2); color: var(--ink); }
+
+/* ---------- 9. 剧情树 / 章节 / 回顾 ---------- */
+.stm-panel { border-radius: var(--r-xl); color: var(--ink); }
+.tree-chip { border-radius: 999px; }
+.tstep, .hk-card, .hk-card .hk-ic { border-radius: var(--r-md); }
+.qh .qdist { color: var(--sea-deep); }
+
+/* ---------- 10. 时间轮盘 / 加速 ---------- */
+.tw-item { border-radius: var(--r-md); color: var(--ink); }
+.tw-item-sea { background: rgba(47, 196, 201, .14); }
+
+/* ---------- 11. Toast / 提示 ---------- */
+.toast {
+  background: var(--glass-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-day);
+}
+body.night .toast { background: var(--glass-night-2); color: var(--ink); }
+
+/* ---------- 12. 关键点交互标记 / 商店价签 ---------- */
+.price { color: var(--sun-deep); font-weight: 700; }
+body.night .price { color: var(--sun); }
+.good, .got { color: var(--ok); }
+
+/* ---------- 13. 动效替换：硬脉冲 → 摇篮浮动 ---------- */
+@keyframes floatSoft { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.pulseGlow { animation: floatSoft 2.6s ease-in-out infinite; }
+
+/* 面板入场改为轻柔上浮+微缩放（缆车滑入感） */
+@keyframes panelInSoft { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+.panel.in { animation: panelInSoft .26s var(--ease) both; }
+
+/* ---------- 14. 新增：三岛氛围徽标（供 HUD 地点 chip 使用） ---------- */
+.mood-dot {
+  display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+  background: var(--sea); box-shadow: 0 0 8px rgba(47, 196, 201, .5);
+}
+body[data-mood="sky"] .mood-dot { background: #6fb6e8; box-shadow: 0 0 8px rgba(111, 182, 232, .5); }
+body[data-mood="kang"] .mood-dot { background: #35c9b4; box-shadow: 0 0 8px rgba(53, 201, 180, .5); }
+
+/* ---------- 15. 夜间强制段（对抗 style.css 历轮高特异性覆盖） ----------
+   22:00 后 HUD 全系切换「暮色玻璃」：深底浅字，不改布局。 */
+html body.night .hud-chip,
+html body.night .quest-box,
+html body.night .keyhint,
+html body.night #interact,
+html body.night #keyTip,
+html body.night .hud-br .roundbtn {
+  background: rgba(15, 27, 43, 0.82) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #eaf4f8 !important;
+  box-shadow: 0 10px 30px rgba(0, 8, 18, 0.5) !important;
+}
+html body.night .quest-box .qh { color: #7fe6ea !important; }
+html body.night .quest-box .qt { color: #eaf4f8 !important; }
+html body.night .quest-box .qd { color: #9fb6c4 !important; }
+html body.night .quest-box .qo { color: #cfe2ec !important; }
+html body.night .quest-box .qdist { color: var(--sun) !important; }
+html body.night .keyhint b {
+  background: rgba(47, 196, 201, .18) !important;
+  border-color: rgba(47, 196, 201, .35) !important;
+  color: #7fe6ea !important;
+}
+html body.night #dialogue .box,
+html body.night .say {
+  background: rgba(13, 24, 40, 0.9) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #eaf4f8 !important;
+}
+html body.night #dialogue .box .name { color: #7fe6ea !important; }
+html body.night .toast { background: rgba(13, 24, 40, 0.9) !important; color: #eaf4f8 !important; }
+html body.night .opt {
+  background: rgba(255, 255, 255, .08) !important;
+  color: #eaf4f8 !important;
+  border-color: rgba(255, 255, 255, .16) !important;
+}
+html body.night .modal-mask { background: rgba(2, 8, 16, 0.6) !important; }

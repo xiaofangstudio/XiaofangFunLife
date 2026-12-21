@@ -174,7 +174,7 @@
     var gy = Math.max(terrainH(x, z), -0.86);
     var grp = new THREE.Group(); grp.position.set(x, gy, z); grp.rotation.y = rnd(0, 6.28); scene.add(grp);
     var meta = KINDS[kind];
-    var spot = { id: i, kind: kind, x: x, z: z, y: gy, alive: true, respawn: 0, group: grp, vis: null, bubbles: [], targets: [], ring: null, meta: meta, bonus: meta.bonus, crabRig: null, ph: rnd(0, 6) };
+    var spot = { id: i, kind: kind, x: x, z: z, y: gy, alive: true, respawn: 0, group: grp, vis: null, bubbles: [], jets: [], targets: [], ring: null, meta: meta, bonus: meta.bonus, crabRig: null, ph: rnd(0, 6) };
     var vis = new THREE.Group(); grp.add(vis); spot.vis = vis;
     var ringMat = new THREE.MeshBasicMaterial({ color: 0x35d4f5, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
     var ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1.005, 40), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.075; grp.add(ring); spot.ring = ring;
@@ -188,6 +188,10 @@
       // 洞里探出的蛤蜊水管 / 小贝壳尖
       var sip = cyl(0.04, 0.055, 0.13, 6, M.crab); sip.position.set(0.06, 0.2, 0.02); sip.rotation.z = -0.25; vis.add(sip);
       spot.targets.push(sip);
+      // 考据：小方趣生活1 第41章 / 小方趣生活2 第99章 / 小方趣生活3 第122章 蛏子洞喷水柱
+      var jet = cyl(0.028, 0.05, 0.34, 6, M.bubble); jet.position.set(-0.09, 0.32, -0.05); jet.castShadow = false; vis.add(jet);
+      var jetTop = sphere(0.07, M.bubble, 1, 0.7, 1, 8); jetTop.position.set(-0.09, 0.52, -0.05); vis.add(jetTop);
+      spot.jets.push({ m: jet, top: jetTop, base: 0.32, ph: Math.random() });
       makeBubble(spot, vis, -0.05, 0.24, 0.06); makeBubble(spot, vis, 0.09, 0.27, -0.03); makeBubble(spot, vis, 0.01, 0.3, 0.08);
     } else if (kind === 'crab_rock') {
       var r1 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5, 1), M.rock); r1.scale.set(1.05, 0.72, 0.95); r1.position.set(-0.42, 0.23, -0.24); r1.rotation.y = 0.5; r1.castShadow = true; r1.receiveShadow = true; vis.add(r1);
@@ -290,6 +294,116 @@
     return added;
   }
 
+  // ===================== 东滩 / 栖霞海岸 静态场景装饰 =====================
+  // 考据：小方趣生活1 第41章、小方趣生活2 第99章、小方趣生活3 第122章
+  var sceneryBuckets = null;
+  function sPut(mat, geo) { if (!sceneryBuckets) sceneryBuckets = {}; (sceneryBuckets[mat] || (sceneryBuckets[mat] = [])).push(geo); }
+  function sFlush(group, prefix) {
+    for (var k in sceneryBuckets) {
+      var arr = sceneryBuckets[k]; if (!arr || !arr.length) continue;
+      var m = new THREE.Mesh(U.mergeGeoms(arr), M[k]);
+      m.castShadow = true; m.receiveShadow = true; m.name = prefix + '_' + k;
+      group.add(m);
+    }
+    sceneryBuckets = {};
+  }
+  function buildBeachScenery() {
+    initMats(); // 修复：boot 步骤 9 可能先于其他 initMats 入口执行，M 为 null 会崩
+    var T = XF.world.terrain; if (!T) return;
+    var grp = new THREE.Group(); grp.name = 'beachScenery'; scene.add(grp);
+    var sr = U.rng(20261221);
+    function eastOK(x, z, pad) {
+      if (!T.eastBeach(x, z) || T.urban(x, z)) return false;
+      if (T.sd(x, z) > -3.5) return false; // 不入水，留在内侧干沙/滩上
+      for (var i = 0; i < spots.length; i++) if (Math.hypot(spots[i].x - x, spots[i].z - z) < (pad || 2.2)) return false;
+      return true;
+    }
+    // 东滩赶海遮阳伞 2–3 把（干沙内侧）
+    [[1352, -120], [1364, 180], [1358, 470]].forEach(function (sd) {
+      if (!eastOK(sd[0], sd[1], 2.4)) return;
+      var gy = Math.max(T.heightAt(sd[0], sd[1]), 0.02);
+      sPut('metal', new THREE.CylinderGeometry(0.05, 0.06, 2.3, 6).translate(sd[0], gy + 1.15, sd[1]));
+      sPut('blueLight', new THREE.ConeGeometry(1.18, 0.56, 8).translate(sd[0], gy + 2.36, sd[1]));
+      sPut('white', new THREE.ConeGeometry(0.5, 0.42, 8).translate(sd[0], gy + 2.46, sd[1]));
+    });
+    // 海鸥群 ×8（静态低模，落在干沙/礁石边）
+    for (var g0 = 0; g0 < 8; g0++) {
+      var gx = 1340 + sr() * 90, gz = -160 + sr() * 620;
+      if (!eastOK(gx, gz, 1.6)) continue;
+      var gy = T.heightAt(gx, gz), rot = sr() * 6.28;
+      var body = new THREE.SphereGeometry(0.16, 8, 6); body.scale(1.5, 0.7, 0.9); body.rotateY(rot); body.translate(gx, gy + 0.12, gz); sPut('white', body);
+      var head = new THREE.SphereGeometry(0.08, 8, 6); head.translate(gx + Math.cos(rot) * 0.16, gy + 0.26, gz + Math.sin(rot) * 0.16); sPut('white', head);
+      [-1, 1].forEach(function (sg) {
+        var wing = new THREE.BoxGeometry(0.3, 0.03, 0.16); wing.rotateY(rot); wing.translate(gx + sg * 0.14, gy + 0.14, gz); sPut('rockLight', wing);
+      });
+      var beak = new THREE.ConeGeometry(0.03, 0.08, 5); beak.rotateX(Math.PI / 2); beak.translate(gx + Math.cos(rot) * 0.23, gy + 0.25, gz + Math.sin(rot) * 0.23); sPut('orange', beak);
+    }
+    // 海豹晒太阳石 ×2（低模静态，中立远景）
+    [[1346, -40], [1360, 320]].forEach(function (sd) {
+      if (!eastOK(sd[0], sd[1], 2.0)) return;
+      var gy = T.heightAt(sd[0], sd[1]);
+      var body = new THREE.SphereGeometry(0.34, 10, 7); body.scale(1.6, 0.72, 1.0); body.translate(sd[0], gy + 0.22, sd[1]); sPut('rock', body);
+      var head = new THREE.SphereGeometry(0.19, 10, 7); head.translate(sd[0] - 0.45, gy + 0.3, sd[1]); sPut('rockLight', head);
+      [-1, 1].forEach(function (sg) {
+        var flip = new THREE.BoxGeometry(0.3, 0.06, 0.16); flip.translate(sd[0] + 0.3, gy + 0.08, sd[1] + sg * 0.3); sPut('rockDark', flip);
+      });
+    });
+    // 海胆刺球 ×5
+    for (var u = 0; u < 5; u++) {
+      var ux = 1345 + sr() * 80, uz = -140 + sr() * 600;
+      if (!eastOK(ux, uz, 1.4)) continue;
+      var uy = T.heightAt(ux, uz);
+      var core = new THREE.SphereGeometry(0.12, 8, 6); core.translate(ux, uy + 0.09, uz); sPut('hole', core);
+      for (var sp = 0; sp < 8; sp++) {
+        var a = sp / 8 * 6.28, rr = 0.13;
+        var spk = new THREE.ConeGeometry(0.02, 0.1, 4); spk.rotateZ(Math.PI / 2 - 0.5); spk.rotateY(a); spk.translate(ux + Math.cos(a) * rr, uy + 0.1, uz + Math.sin(a) * rr); sPut('rockDark', spk);
+      }
+    }
+    // 猫眼螺 ×5
+    for (var sn = 0; sn < 5; sn++) {
+      var nx = 1345 + sr() * 80, nz = -140 + sr() * 600; if (!eastOK(nx, nz, 1.4)) continue;
+      var ny = T.heightAt(nx, nz);
+      var sh = new THREE.SphereGeometry(0.13, 8, 6); sh.scale(1, 0.7, 0.85); sh.translate(nx, ny + 0.07, nz); sPut('shellCream', sh);
+      var tip = new THREE.ConeGeometry(0.07, 0.16, 7); tip.rotateZ(1.2); tip.translate(nx + 0.08, ny + 0.1, nz); sPut('shellBlue', tip);
+    }
+    // 海参 ×4
+    for (var sc = 0; sc < 4; sc++) {
+      var cx = 1345 + sr() * 80, cz = -140 + sr() * 600; if (!eastOK(cx, cz, 1.4)) continue;
+      var cy = T.heightAt(cx, cz);
+      var hb = new THREE.SphereGeometry(0.14, 8, 6); hb.scale(1.6, 0.55, 0.8); hb.rotateY(sr() * 6.28); hb.translate(cx, cy + 0.08, cz); sPut('rockDark', hb);
+    }
+    // 蓝环章鱼（金底蓝环贴图小道具，非可抓）×2
+    var octoTex = (function () {
+      var cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+      var c2 = cv.getContext('2d');
+      c2.fillStyle = '#e8a838'; c2.fillRect(0, 0, 128, 128);
+      c2.strokeStyle = '#1b6fe0'; c2.lineWidth = 5;
+      for (var i = 0; i < 7; i++) { c2.beginPath(); c2.arc(18 + ((i * 37) % 92), 18 + ((i * 53) % 92), 7 + (i % 3) * 3, 0, 6.28); c2.stroke(); }
+      return new THREE.CanvasTexture(cv);
+    })();
+    var octoMat = new THREE.MeshStandardMaterial({ map: octoTex, roughness: 0.6 });
+    for (var oc = 0; oc < 2; oc++) {
+      var ox = 1345 + sr() * 80, oz = -140 + sr() * 600; if (!eastOK(ox, oz, 1.4)) continue;
+      var oy = T.heightAt(ox, oz);
+      var og = new THREE.Group(); og.position.set(ox, oy, oz); grp.add(og);
+      var ob = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 7), octoMat); ob.scale.y = 0.85; ob.position.y = 0.14; og.add(ob);
+      for (var t = 0; t < 6; t++) {
+        var ta = t / 6 * 6.28;
+        var tent = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.2, 5), octoMat);
+        tent.position.set(Math.cos(ta) * 0.14, 0.06, Math.sin(ta) * 0.14);
+        tent.rotation.z = Math.cos(ta) * 0.9; tent.rotation.x = -Math.sin(ta) * 0.9; og.add(tent);
+      }
+    }
+    // 远景低模帆船 ×2（西海面上）
+    [[-900, -1.3], [-560, -1.3]].forEach(function (sd) {
+      var sx = sd[0], sz = shoreZAt(sx, sd[1]) + 8;
+      var hull = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.35, 0.5), M.woodDark); hull.position.set(sx, -1.15, sz); grp.add(hull);
+      var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 2.4, 6), M.wood); mast.position.set(sx, -0.95, sz); grp.add(mast);
+      var sail = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.8), M.white); sail.position.set(sx + 0.25, 0.25, sz); sail.rotation.y = Math.PI / 2; grp.add(sail);
+    });
+    sFlush(grp, 'scenery');
+  }
+
   // ===================== 钓鱼点建模 =====================
   function buildFishingSpot(i, x) {
     initMats();
@@ -319,7 +433,7 @@
     var signPost = cyl(0.05, 0.06, 1.9, 6, M.woodDark); signPost.position.set(-1.62, 0.95, -1.45); grp.add(signPost);
     var tex = makeLabelTexture(['栖霞钓鱼点', '鱼竿 · 按住 E 收线'], 384, 128, '#103a55', '#ffffff', '#66d8f5');
     var sign = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 0.52), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, emissive: 0x18384a, emissiveIntensity: 0.35, emissiveMap: tex, side: THREE.DoubleSide }));
-    sign.position.set(-1.55, 1.72, -1.38); sign.rotation.y = 0.35; grp.add(sign);
+    sign.position.set(-1.55, 1.72, -1.38); sign.rotation.y = Math.PI - 0.35; grp.add(sign); // R40：牌面朝北侧入口，文字不再左右镜像
 
     var target = { x: x, z: zWater + 1.6, y: Math.max(terrainH(x, zWater + 1.6) + 0.06, -1.035) };
     var fs = { id: i, x: x, z: zPlat, y: gy, group: grp, target: target, label: '' };
@@ -370,6 +484,15 @@
     wallBucket.add(addAt(wallBucket, cyl(0.27, 0.21, 0.36, 14, M.blue), 0, 0, 0));
     var life = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.12, 8, 22), M.orange); life.position.set(1.72, 1.92, -1.2); grp.add(life);
     [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach(function (a) { var band = box(0.14, 0.075, 0.07, M.white); band.position.set(1.72 + Math.cos(a) * 0.34, 1.92 + Math.sin(a) * 0.34, -1.13); band.rotation.z = a + Math.PI / 2; grp.add(band); });
+    // 考据：小方趣生活1 第2/41章 渔具屋墙上挂渔网与浮漂串
+    var netFrame = box(1.5, 0.95, 0.05, M.woodDark); netFrame.position.set(-1.15, 1.86, -1.24); grp.add(netFrame);
+    for (var nl = -2; nl <= 2; nl++) {
+      var nlineV = box(0.02, 0.9, 0.02, M.rope); nlineV.position.set(-1.15 + nl * 0.28, 1.86, -1.2); grp.add(nlineV);
+      var nlineH = box(1.4, 0.02, 0.02, M.rope); nlineH.position.set(-1.15, 1.86 + nl * 0.18, -1.2); grp.add(nlineH);
+    }
+    for (var fl = 0; fl < 5; fl++) {
+      var flt = cyl(0.07, 0.07, 0.1, 8, fl % 2 ? M.red : M.white); flt.rotation.x = Math.PI / 2; flt.position.set(-1.75 + fl * 0.3, 2.36, -1.18); grp.add(flt);
+    }
     // 柜台上的样品：水桶 + 鱼竿 + 夹子
     var cb = new THREE.Group(); cb.position.set(-1.65, 1.56, 0.94); cb.scale.setScalar(0.72); grp.add(cb);
     cb.add(addAt(cb, cyl(0.27, 0.21, 0.36, 14, M.blue), 0, 0, 0));
@@ -482,6 +605,8 @@
     // 提手顶点正好落在左手手心（handL ≈ x -0.53, y 0.45, z 0.08），桶底贴近地面，像真提着走
     rigBucket.position.set(-0.54, 0.0, 0.10); rigBucket.rotation.y = 0.25; actorTools.add(rigBucket);
     rigHands = new THREE.Group(); rigHands.position.set(-0.68, 0.7, 0.36); actorTools.add(rigHands);
+    // R37：工具组默认全部隐藏——只有真的在海滩且装备了对应工具时才显示，杜绝回城还提着鱼竿水桶
+    actorTools.visible = false; rigTongs.visible = false; rigRod.visible = false; rigBucket.visible = false; rigHands.visible = false;
     if (rigRod.userData.tip) rodTipWorldObj = rigRod.userData.tip;
 
     // 第一人称视角模型（挂在相机空间）
@@ -489,6 +614,7 @@
     viewTongs = buildTongsModel(0.95); viewTongs.position.set(0.44, -0.52, -0.62); viewTongs.rotation.set(-0.72, -0.2, -0.34); viewRig.add(viewTongs);
     viewRod = buildRodModel(0.95); viewRod.position.set(0.45, -0.48, -0.42); viewRod.rotation.set(-1.02, -0.12, -0.2); viewRig.add(viewRod);
     viewBucket = buildBucketModel(0.95); viewBucket.position.set(-0.52, -0.52, -0.72); viewBucket.rotation.y = 0.25; viewRig.add(viewBucket);
+    viewRig.visible = false; viewTongs.visible = false; viewRod.visible = false; viewBucket.visible = false;
     if (viewRod.userData.tip) rodTipViewObj = viewRod.userData.tip;
   }
   function activeRodTip() {
@@ -500,12 +626,16 @@
   }
   function syncToolVisuals() {
     var s = B.state(), p = P(); if (!actorTools) return;
-    var tongsOn = s.hasTools && s.activeTool === 'tongs';
-    var rodOn = s.hasTools && s.activeTool === 'rod';
-    var bucketOn = s.hasTools && s.bucketEquipped;
+    // R31：切主角（小方↔方方）后工具组跟着当前操控者走，不再留在旧角色身上错位穿插
+    if (p && p.actor && p.actor.root && actorTools.parent !== p.actor.root) p.actor.root.add(actorTools);
+    // R31：赶海工具只在海滩区域（z>1120）才拿在手上；回城里/社区里自动收起，避免提着桶拿着网穿模
+    var onBeach = !!(p && p.z > 1120);
+    var tongsOn = onBeach && s.hasTools && s.activeTool === 'tongs';
+    var rodOn = onBeach && s.hasTools && s.activeTool === 'rod';
+    var bucketOn = onBeach && s.hasTools && s.bucketEquipped;
     rigTongs.visible = tongsOn; rigRod.visible = rodOn; rigBucket.visible = bucketOn;
     // 没拿桶时，手上最多 3 只海货直接拿着；拿桶后放进桶里
-    rigHands.visible = !bucketOn && s.catches.length > 0;
+    rigHands.visible = onBeach && !bucketOn && s.catches.length > 0;
     if (rigHands.visible) {
       while (rigHands.children.length) rigHands.remove(rigHands.children[0]);
       s.catches.slice(0, 3).forEach(function (c, i) {
@@ -514,6 +644,11 @@
     }
     if (rigBucket && rigBucket.userData.peek) rigBucket.userData.peek.visible = s.catches.length > 0;
     if (viewBucket && viewBucket.userData.peek) viewBucket.userData.peek.visible = s.catches.length > 0;
+    // 离开海滩 / 没工具：两个工具组一起藏死，第一人称和第三人称都不会再拿鱼竿或桶
+    if (!onBeach || !s.hasTools) {
+      if (viewRig) viewRig.visible = false;
+      if (viewTongs) viewTongs.visible = false; if (viewRod) viewRod.visible = false; if (viewBucket) viewBucket.visible = false;
+    }
     if (p.actor && p.actor.setHands) p.actor.setHands(tongsOn || rodOn || bucketOn);
   }
 
@@ -783,6 +918,13 @@
           var ph = (t * b.sp + b.ph) % 1;
           b.m.position.y = b.base + ph * 0.46; var sc = Math.sin(ph * Math.PI); b.m.scale.setScalar(0.35 + sc * 0.95);
         });
+        // 蛏子洞喷水柱脉冲（考据：小方趣生活1 第41章）
+        sp.jets.forEach(function (j) {
+          var ph = (t * 0.5 + j.ph) % 1;
+          j.m.scale.y = 0.6 + ph * 0.7;
+          j.top.position.y = j.base + 0.16 + ph * 0.22;
+          j.top.scale.setScalar(0.4 + Math.sin(ph * Math.PI) * 0.7);
+        });
         if (sp.crabRig) {
           sp.crabRig.userData.claws.forEach(function (c, i) { c.rotation.x = Math.sin(t * 2.4 + i * 1.7 + sp.ph) * 0.25; c.position.y = 0.13 + Math.sin(t * 2.4 + i) * 0.025; });
           sp.crabRig.rotation.y = Math.sin(t * 0.9 + sp.ph) * 0.3;
@@ -885,11 +1027,14 @@
       return true;
     });
 
-    // 工具视觉同步（相机空间 viewRig）
+    // 工具视觉同步（相机空间 viewRig）——R37：仅在真实海滩区域（z>1120）且已拿到赶海工具时才显示
     var fp = p && (p.firstPerson || p.camDist <= 2.1);
+    var onBeachNow = !!(p && p.z > 1120);
+    if (B._onBeach === undefined) B._onBeach = onBeachNow;
+    if (B._onBeach !== onBeachNow) { B._onBeach = onBeachNow; syncToolVisuals(); }
     if (viewRig && XF.engine && XF.engine.camera) {
       var cam = XF.engine.camera;
-      var showView = fp && s.hasTools && !(XF.ui.cam && XF.ui.cam.active) && !(XF.ui.hud && XF.ui.hud.vis === false);
+      var showView = fp && onBeachNow && s.hasTools && !(XF.ui.cam && XF.ui.cam.active) && !(XF.ui.hud && XF.ui.hud.vis === false);
       // 若处于回顾/对话/面板，收起视角模型
       if (XF.ui.dialogue && XF.ui.dialogue.isOpen && XF.ui.dialogue.isOpen()) showView = false;
       if (XF.ui.phone && XF.ui.phone.open) showView = false;
@@ -902,7 +1047,7 @@
         var bobX = Math.sin(P().speed * 1.6 + t * 6.5) * 0.012 * Math.min(1, P().speed / 5);
         var bobY = Math.abs(Math.sin(t * 7.2)) * 0.018 * Math.min(1, P().speed / 5);
         viewRig.translateX(bobX); viewRig.translateY(bobY);
-        viewTongs.visible = s.activeTool === 'tongs'; viewRod.visible = s.activeTool === 'rod'; viewBucket.visible = s.bucketEquipped;
+        viewTongs.visible = onBeachNow && s.activeTool === 'tongs'; viewRod.visible = onBeachNow && s.activeTool === 'rod'; viewBucket.visible = onBeachNow && s.bucketEquipped;
         // 收线时鱼竿轻抖
         if (f && f.phase === 'reel') { viewRod.position.y = -0.48 + Math.sin(t * 20) * 0.015; viewRod.rotation.x = -1.02 + Math.sin(t * 15) * 0.035; }
         else { viewRod.position.y = -0.48; viewRod.rotation.x = -1.02; }
@@ -912,7 +1057,8 @@
     // 第三人称手持工具跟随角色；桶口渔获可见
     if (actorTools) {
       var camDist = p ? p.camDist : 3;
-      actorTools.visible = !(p && (p.firstPerson || camDist <= 2.1));
+      actorTools.visible = onBeachNow && !(p && (p.firstPerson || camDist <= 2.1));
+      if (!onBeachNow) { if (rigTongs) rigTongs.visible = false; if (rigRod) rigRod.visible = false; if (rigBucket) rigBucket.visible = false; if (rigHands) rigHands.visible = false; }
       if (rigRod && rigRod.visible) { rigRod.rotation.x = -0.98 + (f && f.phase === 'reel' ? Math.sin(t * 16) * 0.05 : 0); }
     }
     // 快捷栏容量刷新（避免每帧写 DOM）
@@ -1139,6 +1285,7 @@
     spawnForage();
     spawnEastForage();     // R18：东滩（小说里岛东面的赶海沙滩）也撒一片赶海点
     buildKiosk();
+    buildBeachScenery();   // 东滩/栖霞海岸静态装饰：遮阳伞、海鸥、海豹石、海货道具、远帆
     buildFishingFx();
     buildWorldToolVisuals();
     injectUI();

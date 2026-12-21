@@ -68,6 +68,26 @@
     m.position.set(x, y, z); m.rotation.y = ry || 0; G.add(m); return m;
   }
 
+  // 考据：小方趣生活1 第25章 商场外立面电子春联与剪纸航天贺岁短片；小方趣生活2 第98章 玻璃幕墙正门
+  function posterTex(bg, accent, title, sub) {
+    var cv = document.createElement('canvas'); cv.width = 256; cv.height = 320;
+    var c = cv.getContext('2d');
+    c.fillStyle = bg; c.fillRect(0, 0, 256, 320);
+    c.strokeStyle = accent; c.lineWidth = 10; c.strokeRect(10, 10, 236, 300);
+    c.fillStyle = accent;
+    c.beginPath(); c.arc(128, 104, 44, 0, Math.PI * 2); c.fill();
+    c.fillStyle = bg; c.beginPath(); c.arc(144, 92, 28, 0, Math.PI * 2); c.fill();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#fff7e6'; c.font = 'bold 32px "Microsoft YaHei", sans-serif';
+    c.fillText(title, 128, 206);
+    c.font = '19px "Microsoft YaHei", sans-serif'; c.fillText(sub, 128, 252);
+    var tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4; return tex;
+  }
+  function poster(x, y, z, ry, tex) {
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.8), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
+    m.position.set(x, y, z); m.rotation.y = ry || 0; G.add(m); return m;
+  }
+
   function extents(c) {
     if (c.type === 'box') return { x0: c.minX, x1: c.maxX, z0: c.minZ, z1: c.maxZ };
     if (c.type === 'circle') return { x0: c.x - c.r, x1: c.x + c.r, z0: c.z - c.r, z1: c.z + c.r };
@@ -121,6 +141,13 @@
     }
     // 层间腰线
     for (var f = 1; f < 5; f++) box(W, 0.12, 0.18, cx, f * (H / 5), z1 - 0.1, matTrim, false);
+    // 考据：小方趣生活1 第25章 商场外立面灯带（竖向柔光线条，不刺眼）；幕墙分格高光补缺
+    var stripM = new THREE.MeshBasicMaterial({ color: 0x6fc7d8, toneMapped: false });
+    for (var st = 1; st < mull; st++) {
+      var sx = x0 + (W * st) / mull;
+      box(0.05, H - 0.6, 0.06, sx, H / 2, z1 - 0.05, stripM, false);
+    }
+    for (var fh = 1; fh < 5; fh++) box(W - 0.4, 0.05, 0.06, cx, fh * (H / 5) + 0.18, z1 - 0.05, matTrim, false);
 
     // 屋顶平台铺面 + 女儿墙（屋顶留给 kart.js，只铺底 + 围栏）
     box(W, 0.2, D, cx, roofY - 0.1, cz, matSlab, false);
@@ -154,6 +181,29 @@
     coll(x1 - 0.3, cz, 0.6, D, roofY, roofY + parH, 'mallB_par');
   }
 
+  // ---------- 2b) 主入口：橱窗海报 / 花箱 / 导视立牌 ----------
+  // 考据：小方趣生活1 第25章 红金年货与航天贺岁外立面；小方趣生活2 第98章 玻璃幕墙正门
+  function buildEntranceDecor() {
+    var P = R.plaza, y = P.y;
+    var texRed = posterTex('#a8261f', '#e8b64c', '航天贺岁', '新春快乐 · 中心商场');
+    var texBlue = posterTex('#1d4d6a', '#7fd8e8', '潮流生活', '1F 新品季');
+    // A 馆南立面一层橱窗海报（避开门前 3m 通道）
+    poster(-232, 1.95, 225.42, 0, texRed);
+    poster(-218, 1.95, 225.42, 0, texBlue);
+    poster(-182, 1.95, 225.42, 0, texBlue);
+    poster(-168, 1.95, 225.42, 0, texRed);
+    // 入口两侧花箱
+    function planter(x, z) {
+      box(1.7, 0.5, 0.7, x, y + 0.25, z, matWood(), false);
+      sph(0.26, x - 0.5, y + 0.55, z, std(0x6fae5a, 0.8), 1.1);
+      sph(0.26, x + 0.5, y + 0.55, z, std(0x5a9a50, 0.8), 1.1);
+    }
+    planter(-204.5, 227.6); planter(-195.5, 227.6);
+    // 导视立牌（偏西，不挡中央 ≥6m 通道）
+    box(0.3, 2.2, 0.3, -211, y + 1.1, 229.5, matMetal, false);
+    sign('商场导览 ↑', -211, y + 1.8, 229.3, 0, 1.7, 0.8, '#1d3346', '#eaf6ff');
+  }
+
   // ---------- 3) 空中廊桥 ×2 ----------
   function buildBridges() {
     var B = R.mallB, A = R.mallA;
@@ -182,6 +232,9 @@
       // 发光灯带（桥面两侧）
       box(len, 0.05, 0.06, cx, y + 0.05, cz - bw / 2 + 0.08, matNeon, false);
       box(len, 0.05, 0.06, cx, y + 0.05, cz + bw / 2 - 0.08, matNeon, false);
+      // 考据：小方趣生活1 第25章 空中廊桥桥头指示牌
+      sign('← A馆', xA + 0.15, y + 1.7, cz, Math.PI / 2, 1.5, 0.7, '#16323f', '#bff2ff');
+      sign('B馆 →', xB - 0.15, y + 1.7, cz, -Math.PI / 2, 1.5, 0.7, '#16323f', '#bff2ff');
       // 桥面站立碰撞
       coll(cx, cz, len, bw, -2, y, 'bridge_deck');
     });
@@ -243,6 +296,20 @@
     box(15.2, 0.16, 0.4, tx, gy + 2.2, tz, matWood(), false);
     // 灯光步道（中轴）
     for (var s = 0; s < 6; s++) box(0.8, 0.05, 1.2, tx, gy + 0.03, Gd.z0 + 4 + s * 5.6, matNeon, false);
+    // 考据：小方趣生活3 第127章 天台花园木平台/串灯/座椅补缺
+    // 木平台（中轴步道）
+    box(3.0, 0.06, 64, tx, gy + 0.03, tz, matWood(), false);
+    // 藤架串灯（暖黄/青/粉交替，低面数小球）
+    var lampGold = new THREE.MeshBasicMaterial({ color: 0xffd98a, toneMapped: false });
+    var lampCols = [lampGold, matNeon, matNeonPink, lampGold, matNeon, matNeonPink];
+    for (var sl = 0; sl < 6; sl++) {
+      sph(0.09, tx - 6.5 + sl * 2.6, gy + 1.95, tz, lampCols[sl], 1);
+    }
+    // 花园座椅（咖啡座北侧）
+    var bnx = Gd.x1 - 5, bnz = tz + 3.2;
+    box(1.6, 0.08, 0.5, bnx, gy + 0.46, bnz, matWood(), false);
+    box(0.08, 0.46, 0.44, bnx - 0.6, gy + 0.23, bnz, matMetal, false);
+    box(0.08, 0.46, 0.44, bnx + 0.6, gy + 0.23, bnz, matMetal, false);
     // 咖啡座（花园中段东侧）
     var cfx = Gd.x1 - 5, cfz = tz;
     cyl(0.55, 0.55, 0.07, cfx, gy + 0.74, cfz, matWood(), 16);
@@ -325,6 +392,31 @@
       box(0.12, 0.04, 1.4, -200, y + 0.03, lz, lineMat, false);   // → A 馆
       box(0.12, 0.04, 1.4, -131.5, y + 0.03, lz, lineMat, false);  // → B 馆
     }
+
+    // 考据：小方趣生活1 第25章 广场节庆小红灯笼/旗串；小方趣生活1 第1章 广场导视/长椅/花坛补缺
+    // 节庆旗串（两立柱之间微垂）
+    var fpL = -236, fpR = -156, fpZ = 238, fpH = 2.6;
+    box(0.22, fpH, 0.22, fpL, y + fpH / 2, fpZ, matMetal, false);
+    box(0.22, fpH, 0.22, fpR, y + fpH / 2, fpZ, matMetal, false);
+    var pennM = [0xc43a3a, 0xe8b64c, 0x3f7aa8, 0xd05a9a].map(function (c) {
+      return new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+    });
+    for (var pn = 0; pn < 7; pn++) {
+      var pt = (pn + 0.5) / 7;
+      var px = fpL + (fpR - fpL) * pt;
+      var py = y + fpH - 0.28 * Math.sin(Math.PI * pt);
+      var pm = box(0.34, 0.34, 0.05, px, py, fpZ, pennM[pn % 4], false);
+      pm.rotation.z = 0.12 * (pn % 2 ? 1 : -1);
+    }
+    // 垃圾桶（沿西侧/东侧留白，不堵门与通道）
+    cyl(0.28, 0.26, 0.8, -184, y + 0.4, 235, matMetal, 12);
+    cyl(0.28, 0.26, 0.8, -234, y + 0.4, 241, matMetal, 12);
+    // 树池（广场南北两角）
+    function treePool(x, z) {
+      cyl(1.1, 1.15, 0.35, x, y + 0.175, z, std(0x7a5a3c, 0.7), 16);
+      sph(0.5, x, y + 0.7, z, std(0x5a9a50, 0.8), 1.15);
+    }
+    treePool(-249, 243); treePool(-149, 243);
   }
 
   // ---------- 入口交互点 ----------
@@ -350,6 +442,7 @@
     buildBridges();
     buildRoof();
     buildPlaza();
+    buildEntranceDecor();
     scene.add(G);
     registerEntrance();
     if (XF.player && XF.player.rebuildGrid) XF.player.rebuildGrid();

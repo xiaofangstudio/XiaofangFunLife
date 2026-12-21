@@ -57,6 +57,9 @@
   // ================= 顶点色几何缓冲（Float32 直写，无中间数组，建块快） =================
   function VBuf(cap) { cap = cap || 12288; this.p = new Float32Array(cap); this.n = new Float32Array(cap); this.c = new Float32Array(cap); this.nv = 0; }
   VBuf.prototype._grow = function () {
+    // 上限保护：单块顶点数封顶 8M float（约 270 万顶点）。超过一定是有 bug 的无限写入，
+    // 报错交给 RB.update 捕获 —— 那块退化成低模，绝不能每帧重试把内存吃干。
+    if (this.p.length >= 8388608) throw new Error('VBuf too large: ' + this.p.length);
     var cap = this.p.length * 2, a = new Float32Array(cap), b = new Float32Array(cap), c = new Float32Array(cap), m = this.nv * 3;
     a.set(this.p.subarray(0, m)); b.set(this.n.subarray(0, m)); c.set(this.c.subarray(0, m));
     this.p = a; this.n = b; this.c = c;
@@ -526,6 +529,9 @@
 
   // ================= 分块 LOD 管理 =================
   var CK = 76, HI_R = 112, DROP_R = 155;
+  // R32：室内（家具/隔墙）只在近处看得见——55m 外窗户就几个像素，却仍整层全量绘制
+  // （单块 room 30-43 万 tri，站前广场 11 块同时画 ≈ 400 万 tri）。外墙/玻璃照旧到 DROP_R。
+  var ROOM_R = 58;
 
   function buildHi(ck) {
     if (ck.hiBuilt) return;
@@ -536,7 +542,7 @@
     var _t1 = performance.now();
     var grp = new THREE.Group(); grp.name = 'rb_hi_' + ck.key;
     if (wB.p.length) { var wm = new THREE.Mesh(wB.geo(), matWall); wm.castShadow = true; wm.receiveShadow = true; wm.name = 'wall'; grp.add(wm); }
-    if (rB.p.length) { var rm = new THREE.Mesh(rB.geo(), matRoom); rm.name = 'room'; rm.castShadow = false; rm.receiveShadow = false; grp.add(rm); }
+    if (rB.p.length) { var rm = new THREE.Mesh(rB.geo(), matRoom); rm.name = 'room'; rm.castShadow = false; rm.receiveShadow = false; grp.add(rm); ck.room = rm; }
     if (gB.p.length) { var gm = new THREE.Mesh(gB.geo(), matGlass); gm.name = 'glass'; gm.castShadow = false; gm.renderOrder = 3; grp.add(gm); }
     RB.scene.add(grp);
     ck.hi = grp; ck.hiBuilt = true;
@@ -550,7 +556,7 @@
       ck.hi.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
       RB.scene.remove(ck.hi);
     }
-    ck.hi = null; ck.hiBuilt = false;
+    ck.hi = null; ck.room = null; ck.hiBuilt = false;
     if (ck.lo) ck.lo.visible = true;
   }
 
@@ -560,16 +566,30 @@
     var px = cam.position.x, pz = cam.position.z;
     var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
     var cand = [];
+    // R34b：低模距离剔除——676 块 × 3985 个 mesh 常驻是家里 6fps 的主因。
+    // 高模建好后 ck.lo 已隐藏；没建高模的远处低模也不用画（视距外）。留出 1.25 倍余量防转身露空。
+    var LO_R = Math.min(720, (XF.engine && XF.engine.settings && XF.engine.settings.viewDist) || 720) * 0.95;
     for (var i = 0; i < RB.chunkList.length; i++) {
       var ck = RB.chunkList[i];
       var dx = Math.max(0, Math.abs(px - ck.x) - ck.hw), dz = Math.max(0, Math.abs(pz - ck.z) - ck.hd);
       var d = Math.sqrt(dx * dx + dz * dz);
-      if (d < HI_R) { if (!ck.hiBuilt) cand.push({ ck: ck, d: d }); }
+      // 近处/高模已建的低模交给 hi/lo 自己的可见性；只切远处低模
+      if (ck.lo && !ck.hiBuilt && ck.lo.visible !== (d < LO_R)) ck.lo.visible = d < LO_R;
+      if (d < HI_R) {
+        if (!ck.hiBuilt) cand.push({ ck: ck, d: d });
+        // R32：室内网格按距离显隐（近处才画），外墙/玻璃不受影响
+        if (ck.room && ck.room.visible !== (d < ROOM_R)) ck.room.visible = d < ROOM_R;
+      }
       else if (d > DROP_R && ck.hiBuilt) disposeHi(ck);
     }
     if (cand.length > 1) cand.sort(function (a, b) { return a.d - b.d; });
     for (var j = 0; j < cand.length; j++) {
-      buildHi(cand[j].ck);
+      // 建块失败（例如分块过大 / 内存不足）不能每帧重试 —— 否则会变成「每帧一次巨额分配 + 抛异常」的死亡循环。
+      // 失败就标记一下，这一块保持低模，等玩家走远再重置。
+      try { buildHi(cand[j].ck); } catch (eB) {
+        cand[j].ck.hiBuilt = true; cand[j].ck.hiFail = true;
+        try { console.warn('[realbld] chunk build failed', cand[j].ck.key, eB && eB.message); } catch (e2) { }
+      }
       var now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
       if (now - t0 > 8 && j >= 0) break;
     }

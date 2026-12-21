@@ -546,6 +546,7 @@
     m.name = 'kd_sea';
     m.userData.noMerge = true;
     m.renderOrder = -2;
+    m.visible = false; // R40：康岛外海交给全局 Ultra-Water 极坐标海面渲染，旧平面海隐藏
     root.add(m);
     K.sea = m;
   };

@@ -1,11 +1,14 @@
-/* 小方趣生活 · 海面：程序化波浪 + 菲涅尔反射天空色 + 太阳高光 + 岸线浪花 + 雾混合 */
+/* 小方趣生活 · Ultra-Water 海面（R40）
+ * ported from IanCadle/Ultra-Water (MIT)：3 级联 FFT 位移/白沫 + 拍岸碎浪带 + 水下焦散 + 太阳闪点 + 次表面散射。
+ * r128 兼容方案：ultra_water.js 用 CPU 64² Tessendorf FFT 产出 6 张 RGBA8 可平铺纹理；本文件是相机跟随极坐标海网格 + 着色器。
+ */
 (function () {
   'use strict';
   var XF = (window.XF = window.XF || {});
   XF.world = XF.world || {};
 
-  var O = { mesh: null, mat: null };
-  // 把地形岛岸有向距离烘成一张贴图，海面着色器直接采样——保证浪花 / 浅水带严丝合缝跟着不规则海岸线走
+  var O = { mesh: null, mat: null, renderer: null, _uw: null, _flat: null };
+
   O.buildCoastTex = function () {
     var Tn = XF.world.terrain; if (!Tn || !Tn.sd) return null;
     var N = 1024, X0 = -1600, Z0 = -1500, W = 3500, H = 3500;
@@ -28,12 +31,57 @@
     O.coastOrigin = new THREE.Vector2(X0, Z0); O.coastSize = new THREE.Vector2(W, H);
     return tex;
   };
+
+  function flatTex() {
+    var data = new Uint8Array(64 * 64 * 4);
+    for (var i = 0; i < 64 * 64; i++) { data[i * 4] = 128; data[i * 4 + 1] = 128; data[i * 4 + 2] = 128; data[i * 4 + 3] = 0; }
+    var t = new THREE.DataTexture(data, 64, 64, THREE.RGBAFormat, THREE.UnsignedByteType);
+    t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true;
+    return t;
+  }
+
+  // 极坐标相机中心网格：近处 0.32m 密度，按 1.09 倍几何外扩到 7.2km 海平线
+  function polarGeo(seg, rings, r0, rMax) {
+    var pos = [], idx = [];
+    pos.push(0, 0, 0);
+    for (var i = 0; i < rings; i++) {
+      var r = i === 0 ? r0 : r0 * Math.pow(rMax / r0, i / (rings - 1));
+      for (var j = 0; j <= seg; j++) {
+        var a = j / seg * Math.PI * 2;
+        pos.push(Math.cos(a) * r, 0, Math.sin(a) * r);
+      }
+    }
+    var ringStart = function (i) { return 1 + i * (seg + 1); };
+    for (var j2 = 0; j2 < seg; j2++) idx.push(0, ringStart(0) + j2 + 1, ringStart(0) + j2);
+    for (var i2 = 0; i2 < rings - 1; i2++) {
+      var a0 = ringStart(i2), b0 = ringStart(i2 + 1);
+      for (var j3 = 0; j3 < seg; j3++) {
+        var v00 = a0 + j3, v01 = a0 + j3 + 1, v10 = b0 + j3, v11 = b0 + j3 + 1;
+        idx.push(v00, v11, v10, v00, v01, v11); // +Y 朝上
+      }
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeBoundingSphere();
+    return g;
+  }
+
   O.init = function (scene) {
-    var geo = new THREE.PlaneGeometry(9000, 9000, 200, 200);
-    geo.rotateX(-Math.PI / 2);
+    var prof = XF.engine && XF.engine.profile;
+    var low = prof && (prof.software || prof.mobile);
+    var geo = low ? polarGeo(88, 84, 0.4, 6800) : polarGeo(128, 122, 0.32, 7200);
     var coastTex = O.buildCoastTex();
+    O._flat = flatTex();
+    O.renderer = (XF.engine && XF.engine.renderer) || null;
+    var uw = XF.world.ultraWater;
+    if (uw && !uw.ready && O.renderer) { try { uw.init(O.renderer); } catch (e) { } }
+    O._uw = uw && uw.ready ? uw : null;
+    var dT = function (i) { return (O._uw && O._uw.disp[i]) || O._flat; };
+    var sT = function (i) { return (O._uw && O._uw.slope[i]) || O._flat; };
+    var TH = [0.55, 0.18, 0.045];
     var mat = new THREE.ShaderMaterial({
-      // 深度偏移：远距离深度精度有限，把海面稍微推远，避免和沙滩/地形互相穿透出现条纹
       polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 16,
       uniforms: {
         uTime: { value: 0 },
@@ -41,95 +89,178 @@
         uSunColor: { value: new THREE.Color(0xfff2d0) },
         uSkyTop: { value: new THREE.Color(0x2c6fbb) },
         uSkyHorizon: { value: new THREE.Color(0xa9d7f0) },
-        // 果冻海（对齐小说封面）：浅青碧透明，近岸薄荷绿，外海蒂芙尼蓝
         uDeep: { value: new THREE.Color(0x17a6b8) },
         uShallow: { value: new THREE.Color(0x7ff0dc) },
         uMid: { value: new THREE.Color(0x37cfd0) },
+        uDeepF: { value: new THREE.Color(0x083a66) },
+        uShallowF: { value: new THREE.Color(0x4bdccb) },
+        uMidF: { value: new THREE.Color(0x1491b8) },
         uFogColor: { value: new THREE.Color(0xbfe0f0) },
         uFogDensity: { value: 0.00022 },
         uRain: { value: 0 },
         uSunI: { value: 1.0 },
         uCoast: { value: coastTex },
         uCoastOrigin: { value: O.coastOrigin || new THREE.Vector2(-1600, -1500) },
-        uCoastSize: { value: O.coastSize || new THREE.Vector2(3500, 3500) }
+        uCoastSize: { value: O.coastSize || new THREE.Vector2(3500, 3500) },
+        uDisp0: { value: dT(0) }, uDisp1: { value: dT(1) }, uDisp2: { value: dT(2) },
+        uSlope0: { value: sT(0) },
+        uLen: { value: new THREE.Vector3(600, 85, 12) },
+        uHMax: { value: new THREE.Vector3(TH[0] * 5, TH[1] * 5, TH[2] * 5) },
+        uDMax: { value: new THREE.Vector3(TH[0] * 6, TH[1] * 6, TH[2] * 6) },
+        uDetail: { value: low ? 0.55 : 1.0 }
       },
       vertexShader: [
-        'uniform float uTime;',
-        'uniform sampler2D uCoast;',
-        'uniform vec2 uCoastOrigin; uniform vec2 uCoastSize;',
-        'varying vec3 vWorld;',
+        'uniform float uTime; uniform sampler2D uCoast; uniform vec2 uCoastOrigin; uniform vec2 uCoastSize;',
+        'uniform sampler2D uDisp0; uniform sampler2D uDisp1; uniform sampler2D uDisp2;',
+        'uniform vec3 uLen; uniform vec3 uHMax; uniform vec3 uDMax;',
+        'varying vec3 vWorld; varying vec2 vBase; varying float vSD; varying float vCalm;',
+        'vec3 fftD(sampler2D t, vec2 uv, float hm, float dm){ vec4 d = texture2D(t, uv); return vec3((d.r*2.0-1.0)*hm, (d.g*2.0-1.0)*dm, (d.b*2.0-1.0)*dm); }',
         'void main(){',
         '  vec4 wp = modelMatrix * vec4(position, 1.0);',
-        '  float w = sin(wp.x * 0.045 + uTime * 0.8) * 0.35 + sin(wp.z * 0.06 - uTime * 0.65) * 0.3 + sin((wp.x + wp.z) * 0.028 + uTime * 0.45) * 0.4;',
-        '  // 靠岸 / 陆地上方浪高衰减到 0（避免浪峰盖到沙滩和城区），外海正常起伏',
-        '  vec2 cuv = (wp.xz - uCoastOrigin) / uCoastSize;',
-        '  float sdv = texture2D(uCoast, clamp(cuv, 0.001, 0.999)).r * 240.0 - 120.0;',
-        '  float calm = smoothstep(14.0, 150.0, sdv);',
-        '  wp.y += w * (0.02 + 0.48 * calm);',
-        '  vWorld = wp.xyz;',
+        '  vec2 p = wp.xz;',
+        '  vec2 cuv = (p - uCoastOrigin) / uCoastSize;',
+        '  float inb = step(0.0, cuv.x) * step(cuv.x, 1.0) * step(0.0, cuv.y) * step(cuv.y, 1.0);',
+        '  float sd = mix(120.0, texture2D(uCoast, clamp(cuv, 0.001, 0.999)).r * 240.0 - 120.0, inb);',
+        '  float calm = smoothstep(12.0, 148.0, sd);',
+        '  float dcam = length(cameraPosition - wp.xyz);',
+        '  float w1 = 1.0 - smoothstep(130.0, 430.0, dcam);',
+        '  float w2 = 1.0 - smoothstep(38.0, 140.0, dcam);',
+        '  vec3 a0 = fftD(uDisp0, p / uLen.x, uHMax.x, uDMax.x);',
+        '  vec3 a1 = fftD(uDisp1, p / uLen.y, uHMax.y, uDMax.y) * w1;',
+        '  vec3 a2 = fftD(uDisp2, p / uLen.z, uHMax.z, uDMax.z) * w2;',
+        '  float ampK = 1.0 + 0.15 * smoothstep(-6800.0, -5200.0, p.x);',
+        '  float shoreK = 0.06 + 0.94 * calm;',
+        '  float farW = 1.0 - smoothstep(140.0, 520.0, dcam);',
+        '  float h = (a0.x + a1.x + a2.x) * shoreK * ampK * farW;',
+        '  vec2 chop = (a0.yz + a1.yz * mix(0.25, 1.0, calm) + a2.yz * mix(0.1, 1.0, calm)) * (0.2 + 0.8 * calm) * ampK * farW;',
+        '  wp.y += h * 0.92;',
+        '  wp.xz += chop * 0.55;',
+        '  vBase = p; vSD = sd; vCalm = calm; vWorld = wp.xyz;',
         '  gl_Position = projectionMatrix * viewMatrix * wp;',
         '}'
       ].join('\n'),
       fragmentShader: [
         'uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uSkyTop; uniform vec3 uSkyHorizon;',
         'uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uMid; uniform vec3 uFogColor; uniform float uFogDensity; uniform float uRain; uniform float uSunI;',
+        'uniform vec3 uDeepF; uniform vec3 uShallowF; uniform vec3 uMidF;',
         'uniform sampler2D uCoast; uniform vec2 uCoastOrigin; uniform vec2 uCoastSize;',
-        'varying vec3 vWorld;',
+        'uniform sampler2D uDisp0; uniform sampler2D uDisp1; uniform sampler2D uDisp2;',
+        'uniform vec3 uLen; uniform float uDetail;',
+        'varying vec3 vWorld; varying vec2 vBase; varying float vSD; varying float vCalm;',
         'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
         'float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);',
         '  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }',
-        'float fbm(vec2 p){ float s = 0.0, a = 0.5; for(int i=0;i<4;i++){ s += a*noise(p); p*=2.03; a*=0.5; } return s; }',
+        'float fbm3(vec2 p){ float s = 0.0, a = 0.5; for(int i=0;i<3;i++){ s += a*noise(p); p = p*2.03 + vec2(11.3, 7.7); a *= 0.5; } return s; }',
+        'vec2 fbmGrad(vec2 p){ float e = 0.14; float n0 = fbm3(p); return vec2(n0 - fbm3(p+vec2(e,0.0)), n0 - fbm3(p+vec2(0.0,e))) / e; }',
         'void main(){',
-        '  vec2 p = vWorld.xz;',
-        '  // 岛岸有向距离：采样地形烘焙的不规则海岸线（凹凹凸凸，不再是一条方块边）',
-        '  vec2 cuv = (p - uCoastOrigin) / uCoastSize;',
-        '  float sd = texture2D(uCoast, clamp(cuv, 0.001, 0.999)).r * 240.0 - 120.0;',
-        '  float t = uTime;',
-        '  // 解析法线（多组行波叠加）',
-        '  float nx = 0.0, nz = 0.0;',
-        '  nx += cos(p.x*0.09 + t*1.1) * 0.10; nz += cos(p.y*0.11 - t*0.9) * 0.10;',
-        '  nx += cos((p.x+p.y)*0.17 + t*1.6) * 0.06; nz += cos((p.x-p.y)*0.19 - t*1.3) * 0.06;',
-        '  vec2 np = p * 0.35 + vec2(t*0.2, -t*0.15);',
-        '  float e = 0.35;',
-        '  float n0 = fbm(np); float nX = fbm(np + vec2(e,0.0)); float nY = fbm(np + vec2(0.0,e));',
-        '  nx += (n0 - nX) * (0.8 + uRain*1.5); nz += (n0 - nY) * (0.8 + uRain*1.5);',
-        '  vec3 N = normalize(vec3(nx, 1.0, nz));',
+        '  vec2 p = vBase; float sd = vSD; float calm = vCalm; float t = uTime;',
+        '  float dist = length(cameraPosition - vWorld);',
+        '  float w1 = 1.0 - smoothstep(130.0, 430.0, dist);',
+        '  float w2 = 1.0 - smoothstep(38.0, 140.0, dist);',
+        '  float detailFade = 1.0 - smoothstep(45.0, 420.0, dist) * 0.90;',
+        '  // ---- 连续解析波法线（多组方向波 + 分形细波，彻底消除纹理平铺格子）----',
+        '  vec2 sl0 = vec2(0.0);',
+        '  sl0 += vec2( 0.72,  0.34) * cos(dot(p, vec2( 0.205,  0.115)) + t * 1.05) * 0.36;',
+        '  sl0 += vec2(-0.42,  0.80) * cos(dot(p, vec2(-0.170,  0.270)) + t * 1.45 + 1.3) * 0.28;',
+        '  sl0 += vec2( 0.88, -0.52) * cos(dot(p, vec2( 0.520, -0.310)) + t * 2.25 + 2.1) * 0.17;',
+        '  sl0 += vec2(-0.62, -0.86) * cos(dot(p, vec2(-0.830, -0.660)) + t * 2.90 + 0.7) * 0.11;',
+        '  sl0 += vec2( 0.30,  0.98) * cos(dot(p, vec2( 0.390,  1.280)) + t * 3.70 + 3.3) * 0.07;',
+        '  vec2 sl = sl0;',
+        '  sl += fbmGrad(p * 0.42 + vec2(t * 0.22, -t * 0.16)) * 0.24 * detailFade;',
+        '  sl += fbmGrad(p * 1.65 + vec2(-t * 0.42, t * 0.33)) * 0.035 * detailFade;',
+        '  sl += vec2(sin(p.y * 2.9 + t * 7.5), cos(p.x * 3.1 - t * 6.8)) * uRain * 0.18;',
+        '  float waveK = (0.30 + 0.70 * calm) * (0.64 + 0.36 * uDetail);',
+        '  vec3 Ns = normalize(vec3(sl0.x * waveK, 1.0, sl0.y * waveK));',
+        '  vec3 N = normalize(vec3(sl.x * waveK, 1.0, sl.y * waveK));',
         '  vec3 V = normalize(cameraPosition - vWorld);',
-        '  float fres = 0.025 + 0.975 * pow(1.0 - max(dot(N, V), 0.0), 5.0);',
-        '  vec3 R = reflect(-V, N);',
-        '  vec3 skyRef = mix(uSkyHorizon, uSkyTop, clamp(R.y * 1.4, 0.0, 1.0));',
-        '  // 岛岸浅水、拍岸浪花（跟着沙滩水线 sd≈34m 走）',
-        '  // 果冻海：近岸薄荷绿浅滩 → 蒂芙尼蓝中层 → 外海青碧，天空反射压低，整体像透明果冻',
-        '  float shallow = 1.0 - smoothstep(30.0, 235.0, sd);',
-        '  float midT = 1.0 - smoothstep(110.0, 640.0, sd);',
-        '  vec3 waterCol = mix(uDeep, uMid, midT * 0.88);',
-        '  waterCol = mix(waterCol, uShallow, shallow * 0.9);',
-        '  waterCol += vec3(0.06, 0.11, 0.09) * (1.0 - smoothstep(0.0, 55.0, sd));',
-        '  vec3 col = mix(waterCol, skyRef * vec3(0.72, 0.96, 0.96), fres * 0.40);',
-        '  // 太阳高光',
-        '  float sunD = max(dot(R, normalize(uSunDir)), 0.0);',
-        '  col += uSunColor * (pow(sunD, 260.0) * 4.0 + pow(sunD, 24.0) * 0.35) * uSunI;',
-        '  // 岸线浪花：只在贴岸的浅水带出现，由噪声打散成不规则白沫（不再出现一圈圈等距泡沫带）',
-        '  float lipN = fbm(p * 0.35 + vec2(t * 0.22, -t * 0.16));',
-        '  float lipN2 = fbm(p * 0.11 - vec2(t * 0.08, t * 0.05));',
-        '  float shore = (1.0 - smoothstep(26.0, 54.0, sd)) * smoothstep(3.0, 20.0, sd);',
-        '  float lipW = 0.5 + 0.5 * sin(sd * 0.62 - t * 2.1 + lipN * 6.5);',
-        '  float foam = shore * smoothstep(0.42, 0.86, lipW * (0.35 + 0.85 * lipN) + lipN2 * 0.25 - 0.12);',
-        '  float foam2 = shore * smoothstep(0.62, 0.9, lipN2 + 0.35 * sin(sd * 1.4 - t * 3.2 + lipN * 4.0)) * 0.55;',
-        '  foam = clamp(foam + foam2, 0.0, 1.0);',
-        '  col = mix(col, vec3(0.93, 0.97, 1.0), clamp(foam, 0.0, 1.0) * 0.85);',
-        '  // 雾',
-        '  float d = length(cameraPosition - vWorld);',
-        '  float fogF = 1.0 - exp(-d * uFogDensity);',
-        '  col = mix(col, uFogColor, fogF);',
-        '  gl_FragColor = vec4(col, 1.0);',
+        '  float NdotV = max(dot(N, V), 0.001);',
+        '  vec3 sdv = normalize(uSunDir);',
+        '  vec3 sunCol = uSunColor * uSunI;',
+        '  float sunUp = clamp(sdv.y, 0.0, 1.0);',
+        '  float F = 0.02 + 0.98 * pow(1.0 - NdotV, 5.0);',
+        '  vec3 R = reflect(-V, N); R.y = abs(R.y) * 0.96 + 0.02; R = normalize(R);',
+        '  vec3 Rs = reflect(-V, Ns); Rs.y = abs(Rs.y) * 0.96 + 0.02; Rs = normalize(Rs);',
+        '  float sunR = max(dot(Rs, sdv), 0.0);',
+        '  // ---- 天空反射：保留黄昏/晴天原色，只轻微染海蓝 ------',
+        '  vec3 skyRef = mix(uSkyHorizon, uSkyTop, smoothstep(0.0, 0.55, R.y));',
+        '  skyRef = mix(skyRef, skyRef * vec3(0.62, 0.84, 1.0), 0.32);',
+        '  skyRef += sunCol * (pow(sunR, 420.0) * 4.5 + pow(sunR, 40.0) * 0.85 + pow(sunR, 10.0) * 0.14);',
+        '  // ---- 海体颜色：方岛深钴蓝外海 / 康岛果冻海，近岸薄荷浅滩 + 水下沙底焦散 ----',
+        '  float jk = 1.0 - smoothstep(-6800.0, -5200.0, p.x);',
+        '  vec3 deepC = mix(uDeepF, uDeep, jk), midC = mix(uMidF, uMid, jk), shalC = mix(uShallowF, uShallow, jk);',
+        '  float shallow = 1.0 - smoothstep(18.0, 125.0, sd);',
+        '  float midT = 1.0 - smoothstep(55.0, 390.0, sd);',
+        '  vec3 body = mix(deepC, midC, midT * 0.94);',
+        '  body = mix(body, shalC, shallow * 0.88);',
+        '  body += sunCol * vec3(0.045, 0.13, 0.15) * (0.35 + 0.65 * sunUp) * (0.35 + 0.65 * midT);',
+        '  float sb = 1.0 - smoothstep(1.0, 40.0, sd);',
+        '  vec2 cp = p * 0.11 + vec2(t * 0.13, -t * 0.09);',
+        '  float ca = fbm3(cp + vec2(fbm3(cp * 1.7 + t * 0.08), fbm3(cp * 1.3 - t * 0.07)));',
+        '  float caust = pow(clamp(ca * 1.75 - 0.35, 0.0, 1.0), 4.0);',
+        '  vec3 sandC = mix(vec3(0.86, 0.79, 0.60), vec3(0.58, 0.86, 0.80), 0.35) + vec3(0.42, 0.38, 0.22) * caust * (0.25 + 0.75 * sunUp);',
+        '  body = mix(body, sandC, sb * 0.46);',
+        '  body *= (0.80 + 0.20 * clamp(NdotV * 1.4, 0.0, 1.0));',
+        '  // 光影逻辑：太阳越低，海水越深越暗并染上暖色天光，不再出现"黄昏紫天配亮青海"',
+        '  float dayF = smoothstep(-0.03, 0.30, sdv.y);',
+        '  float dusk = 1.0 - dayF;',
+        '  body = mix(body * vec3(0.30, 0.34, 0.46), body, dayF);',
+        '  body += mix(uFogColor, sunCol, 0.55) * dusk * 0.10;',
+        '  // 浪峰次表面散射（迎光浪尖泛翡翠绿）',
+        '  float hc = texture2D(uDisp0, p / uLen.x).r * 2.0 - 1.0;',
+        '  float crest = smoothstep(-0.15, 0.78, hc);',
+        '  float nearF = 1.0 - smoothstep(110.0, 520.0, dist);',
+        '  float cr = crest * nearF;',
+        '  float sss = pow(clamp(dot(N, sdv) * 0.5 + 0.5, 0.0, 1.0), 2.0) * (0.25 + 0.75 * cr) * calm;',
+        '  body += vec3(0.08, 0.50, 0.38) * sunCol * sss * 0.58;',
+        '  float backLit = pow(max(dot(V, -sdv), 0.0), 3.0) * max(0.0, hc) * nearF * 0.36;',
+        '  body += vec3(0.22, 0.66, 0.50) * sunCol * backLit;',
+        '  float Fw = clamp(F, 0.0, 0.86) * 0.34;',
+        '  vec3 col = mix(body, skyRef, Fw);',
+        '  // ---- 太阳高光带 + 太阳路径上的碎钻闪点 -------------------',
+        '  vec3 H = normalize(sdv + V);',
+        '  float NdotH = max(dot(Ns, H), 0.0), NdotL = max(dot(N, sdv), 0.0);',
+        '  float spec = (pow(NdotH, 260.0) * 1.9 + pow(NdotH, 42.0) * 0.28 + pow(NdotH, 12.0) * 0.03) * (0.45 + 0.55 * sunUp);',
+        '  col += sunCol * spec * (0.35 + 0.65 * F);',
+        '  // 太阳路径上的柔光碎钻（平滑函数，不引入 hash 噪点）',
+        '  col += sunCol * pow(sunR, 140.0) * 0.65 * uDetail * (0.4 + 0.6 * sunUp);',
+        '  // ---- 白沫：FFT 挤压白浪 + 浪尖白帽 + 拍岸碎浪带 + 水线白边 ----',
+        '  float f0 = texture2D(uDisp0, p / uLen.x).a;',
+        '  float f1 = texture2D(uDisp1, p / uLen.y).a * 0.9 * w1;',
+        '  float f2 = texture2D(uDisp2, p / uLen.z).a * 0.6 * w2;',
+        '  float lace = fbm3(p * 0.20 + vec2(t * 0.16, -t * 0.11));',
+        '  float patchN = fbm3(p * 0.030 + vec2(t * 0.018, 4.7));',
+        '  float cap = smoothstep(0.34, 0.80, hc) * (0.30 + 0.70 * smoothstep(0.46, 0.72, lace)) * 0.42 * calm * nearF;',
+        '  float whitecap = clamp(smoothstep(0.55, 1.05, (f0 + f1 + f2) * 1.25 + cap) * nearF + cap * 0.35, 0.0, 1.0);',
+        '  float sn = fbm3(p * 0.055 + vec2(t * 0.03, 0.0));',
+        '  float sn2 = fbm3(p * 0.23 + vec2(t * 0.07, 1.3));',
+        '  float ph1 = sd * 0.36 + t * 1.55 + sn * 5.2 + (sn2 - 0.5) * 2.4;',
+        '  float ph2 = sd * 0.21 + t * 1.08 + sn * 4.1 + 1.7 + (sn2 - 0.5) * 2.0;',
+        '  float band1 = (1.0 - smoothstep(8.0, 46.0, sd)) * smoothstep(0.8, 4.0, sd);',
+        '  float band2 = (1.0 - smoothstep(18.0, 82.0, sd)) * smoothstep(5.0, 18.0, sd) * 0.80;',
+        '  float patchK = 0.62 + 0.38 * smoothstep(0.24, 0.58, patchN);',
+        '  float b1 = smoothstep(0.45, 0.88, sin(ph1) * 0.5 + 0.5 + (lace - 0.5) * 0.85) * band1 * patchK;',
+        '  float b2 = smoothstep(0.55, 0.93, sin(ph2) * 0.5 + 0.5 + (lace - 0.5) * 0.75) * band2 * patchK;',
+        '  float swash = (1.0 - smoothstep(0.0, 13.0, sd)) * smoothstep(-3.0, 2.5, sd) * (0.45 + 0.55 * smoothstep(0.25, 0.7, 0.5 + 0.5 * sin(sd * 1.15 + t * 1.9 + sn * 5.0)));',
+        '  float edge = (1.0 - smoothstep(1.2, 8.0, sd)) * (0.60 + 0.40 * sin(sd * 1.35 + t * 2.2 + sn * 6.0));',
+        '  edge = smoothstep(0.25, 0.75, edge * (0.55 + 0.75 * lace));',
+        '  float foam = clamp(whitecap * 0.66 + (b1 + b2) * (0.72 + 0.5 * lace) + swash * 0.75 + edge * 0.95, 0.0, 1.0);',
+        '  vec3 foamCol = mix(vec3(0.86, 0.93, 1.0), sunCol * 0.42 + vec3(0.52), 0.35);',
+        '  foamCol += sunCol * 0.14 * pow(max(dot(N, sdv), 0.0), 2.0);',
+        '  col = mix(col, foamCol, foam * 0.90);',
+        '  col += vec3(0.22, 0.52, 0.48) * (1.0 - smoothstep(0.0, 22.0, sd)) * 0.06;',
+        '  // ---- 海雾 / 海平线雾化 ----------------------------------',
+        '  float fogF = 1.0 - exp(-dist * uFogDensity * 0.30);',
+        '  float haze = smoothstep(2600.0, 6800.0, dist) * 0.86;',
+        '  col = mix(col, mix(uFogColor, uSkyHorizon, 0.45), clamp(fogF + haze, 0.0, 0.95));',
+        '  gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);',
         '}'
       ].join('\n')
     });
     var mesh = new THREE.Mesh(geo, mat);
-    mesh.position.y = XF.world.terrain.SEA_Y;
+    mesh.position.set(0, XF.world.terrain.SEA_Y, 0);
     mesh.name = 'ocean';
     mesh.frustumCulled = false;
+    mesh.renderOrder = -1;
     scene.add(mesh);
     O.mesh = mesh; O.mat = mat;
     return mesh;
@@ -139,6 +270,20 @@
     if (!O.mat) return;
     var u = O.mat.uniforms;
     u.uTime.value += dt;
+    var uw = XF.world.ultraWater;
+    if (uw) {
+      if (!uw.ready && O.renderer) { try { uw.init(O.renderer); } catch (e) { } }
+      if (uw.ready) {
+        uw.update(dt);
+        u.uDisp0.value = uw.disp[0]; u.uDisp1.value = uw.disp[1]; u.uDisp2.value = uw.disp[2];
+      }
+    }
+    var cam = (XF.engine && XF.engine.camera) || XF.camera;
+    if (O.mesh && cam) {
+      O.mesh.position.x = cam.position.x;
+      O.mesh.position.z = cam.position.z;
+      O.mesh.position.y = XF.world.terrain.SEA_Y;
+    }
     if (skyState) {
       u.uSunDir.value.copy(skyState.sunDir);
       u.uSunColor.value.copy(skyState.sunColor);
@@ -148,7 +293,7 @@
       u.uFogDensity.value = skyState.fogDensity;
       u.uSunI.value = skyState.sunIntensity;
     }
-    u.uRain.value = XF.clock.rain;
+    u.uRain.value = XF.clock ? XF.clock.rain : 0;
   };
   XF.world.ocean = O;
 })();

@@ -46,7 +46,7 @@
   XF.ui.settings = S;
 
   var TABS = [
-    { id: 'video', name: '画面' }, { id: 'control', name: '操作' }, { id: 'audio', name: '声音' }, { id: 'game', name: '游戏' }
+    { id: 'video', name: '画面' }, { id: 'gfx', name: '高级画质' }, { id: 'control', name: '操作' }, { id: 'audio', name: '声音' }, { id: 'game', name: '游戏' }
   ];
 
   S.build = function () {
@@ -70,11 +70,15 @@
 
   S.resetDefaults = function () {
     var E = XF.engine, s = E.settings;
-    s.post = true; s.bloom = 0.7; s.resScale = 1; s.shadows = true; s.sens = 1; s.fov = 62;
-    E.setQuality('high');
+    var pr = E.profile || {};
+    s.post = !(pr.software || pr.mobile); s.bloom = 0.7; s.resScale = pr.software ? 0.55 : (pr.mobile ? 0.8 : 1); s.shadows = !(pr.software || pr.mobile); s.sens = 1; s.fov = 62;
+    // R37 高级画质默认值
+    s.aa = 'fxaa'; s.ssaa = 1.0; s.sharp = 0.55; s.god = 1.0; s.flare = 1.0; s.ssao = 0.65; s.film = 0.35; s.ca = 0.5; s.vig = 0.34; s.grain = 0.5; s.sat = 1.08; s.autoPerf = true; s.occ = true;
+    s.viewDist = pr.software ? 380 : (pr.mobile ? 460 : 1400);
+    E.setQuality(pr.software ? 'low' : (pr.mobile ? 'medium' : 'ultra'));
     if (XF.player) XF.player.fovBase = 62;
-    E.renderer.shadowMap.enabled = true;
-    if (XF.sky && XF.sky.sun) XF.sky.sun.castShadow = true;
+    E.renderer.shadowMap.enabled = s.shadows;
+    if (XF.sky && XF.sky.sun) XF.sky.sun.castShadow = s.shadows;
     if (XF.input) { XF.input.lockEnabled = true; XF.input.releaseLock(); }
     if (XF.audio) { XF.audio.vol.master = 0.7; XF.audio.vol.music = 0.35; XF.audio.vol.sfx = 0.7; XF.audio.vol.amb = 0.5; XF.audio.setVolumes(XF.audio.vol); }
     XF.game.saveSettings();
@@ -120,9 +124,14 @@
   S.pane_video = function (p) {
     var E = XF.engine, st = E.settings;
     grp(p, '画质与性能');
-    srow(p, '画质预设', '「低」适合老旧电脑，关闭后处理与阴影', seg([{ t: '高', v: 'high' }, { t: '中', v: 'medium' }, { t: '低', v: 'low' }], E.quality, function (v) { E.setQuality(v); XF.game.saveSettings(); }));
-    srow(p, '后期处理', '泛光 / 太阳六边形光斑 / 丁达尔光柱 / 暗角 / 色散 / 胶片颗粒', toggle(st.post, function (on) { st.post = on; XF.game.saveSettings(); }));
-    srow(p, '泛光强度', '夜间霓虹与灯光的光晕', numDrag(p, { value: st.bloom, min: 0, max: 2, step: 0.05, onChange: function (v) { st.bloom = v; XF.game.saveSettings(); } }));
+    var _pr = E.profile || {};
+    var _gpuTxt = _pr.software ? ('未检测到独立显卡 · 软件渲染（' + (_pr.gpu || '未知') + '）· 默认流畅档，也可手动开超高（自动降档保帧率）') : (_pr.mobile ? '移动端设备 · 默认均衡档，自动显示虚拟摇杆与触屏按钮' : ('显卡：' + (_pr.gpu || '未知') + ' · 超高画质默认开启'));
+    var gRow = el('div', 'srow'); gRow.appendChild(el('div', 'lbl', '当前设备<small>' + _gpuTxt + '</small>')); p.appendChild(gRow);
+    srow(p, '画质预设', '超高 = 超采样锐化 + 法线材质增强 + 厚积云云影 + 远视距；低 = 偏糊省电', seg([{ t: '超高', v: 'ultra' }, { t: '高', v: 'high' }, { t: '中', v: 'medium' }, { t: '低', v: 'low' }], E.quality, function (v) { E.setQuality(v); XF.game.saveSettings(); }));
+    // R37：所有后期/抗锯齿开关集中到独立的「高级画质」页，这里只留画质预设与分辨率
+    var _advRow = el('div', 'srow'); _advRow.innerHTML = '<div class="lbl">抗锯齿 / 后期处理 / 电影调色<small>已在顶部「高级画质」独立页统一调节：FXAA、SSAA、锐化、SSAO、丁达尔、光斑、色散、暗角、颗粒、ACES</small></div>';
+    var _advBtn = el('button', 'btn small', '打开高级画质'); _advBtn.addEventListener('click', function () { S.selectTab('gfx'); });
+    _advRow.appendChild(_advBtn); p.appendChild(_advRow);
     srow(p, '渲染分辨率', '低于 1 可提高帧率（偏糊）', numDrag(p, { value: st.resScale, min: 0.5, max: 1.0, step: 0.05, fmt: function (v) { return v.toFixed(2); }, onChange: function (v) { st.resScale = v; E.resize(); XF.game.saveSettings(); } }));
     srow(p, '阴影', '建筑与树的实时影子', toggle(st.shadows !== false, function (on) { st.shadows = on; E.renderer.shadowMap.enabled = on; if (XF.sky && XF.sky.sun) XF.sky.sun.castShadow = on; XF.game.saveSettings(); }));
     // R29：本地缓存用量 + 一键清除（IndexedDB，硬上限 1GB，超限自动 LRU 淘汰）
@@ -137,7 +146,37 @@
     }
     grp(p, '镜头');
     srow(p, '视野 FOV', '默认 62', numDrag(p, { value: st.fov || 62, min: 50, max: 85, step: 1, onChange: function (v) { st.fov = v; if (XF.player) XF.player.fovBase = v; XF.game.saveSettings(); } }));
-    srow(p, '视距（米）', '近处薄雾、超视距的景物直接不渲染；调低更流畅，调高看得更远', numDrag(p, { value: st.viewDist || 720, min: 220, max: 1600, step: 20, onChange: function (v) { st.viewDist = v; XF.game.saveSettings(); } }));
+    srow(p, '视距（米）', '近处薄雾、超视距的景物直接不渲染；超高画质默认 1400m，最远 2400m', numDrag(p, { value: st.viewDist || 720, min: 220, max: 2400, step: 20, onChange: function (v) { st.viewDist = v; XF.game.saveSettings(); } }));
+  };
+  // —— 高级画质（R37 独立页：抗锯齿 / 超采样 / 后期处理 / 电影调色 / 性能）——
+  S.pane_gfx = function (p) {
+    var E = XF.engine, st = E.settings, pr = E.profile || {};
+    function save() { if (XF.game && XF.game.saveSettings) XF.game.saveSettings(); }
+    grp(p, '总开关 · 抗锯齿');
+    var note = el('div', 'srow'); note.style.display = 'block';
+    note.innerHTML = '<div class="lbl" style="max-width:100%">高级画质体验区<small>「超高」画质下启用：FXAA 边缘抗锯齿 + 可选 1.5× 超采样（SSAA）+ 4 邻域锐化 + SSAO 环境光遮蔽 + ACES 电影调色 + 丁达尔光柱 + 六边形镜头光斑；高/中档会按比例减弱，低档自动关闭后期以保帧率。</small></div>';
+    p.appendChild(note);
+    srow(p, '后期处理', '关闭后画面直出（无泛光/丁达尔/光斑/SSAO/调色），最省性能', toggle(!!st.post, function (on) { st.post = on; E.resize(); save(); }));
+    srow(p, '抗锯齿 FXAA', '在边缘方向做定向混合，压平建筑/树叶/人物轮廓的阶梯锯齿', seg([{ t: '关闭', v: 'off' }, { t: 'FXAA', v: 'on' }], st.aa === 'off' ? 'off' : 'on', function (v) { st.aa = v === 'on' ? 'fxaa' : 'off'; save(); }));
+    srow(p, '超采样倍率 SSAA', '以更高分辨率渲染场景再缩放回屏幕（1.5× 最锐利，显卡压力也最大）', seg([{ t: '1.0×', v: 1.0 }, { t: '1.25×', v: 1.25 }, { t: '1.5×', v: 1.5 }], Math.round((st.ssaa || 1) * 100) / 100, function (v) { st.ssaa = v; E.resize(); save(); }));
+    srow(p, '锐化强度', '0 = 关闭；0.55 为超高默认，更高更「刀锐」', numDrag(p, { value: st.sharp !== undefined ? st.sharp : 0.55, min: 0, max: 1.5, step: 0.05, fmt: function (v) { return v.toFixed(2); }, onChange: function (v) { st.sharp = v; save(); } }));
+    grp(p, '光影后期');
+    srow(p, '泛光强度', '太阳、霓虹、路灯、水面高光的柔光光晕', numDrag(p, { value: st.bloom !== undefined ? st.bloom : 0.7, min: 0, max: 2, step: 0.05, fmt: function (v) { return v.toFixed(2); }, onChange: function (v) { st.bloom = v; save(); } }));
+    srow(p, '丁达尔光束', '体积光柱强度：阳光穿过树冠/云层/建筑缝隙的晨光与夕照', numDrag(p, { value: st.god !== undefined ? st.god : 1.0, min: 0, max: 2, step: 0.05, fmt: function (v) { return v.toFixed(2); }, onChange: function (v) { st.god = v; save(); } }));
+    srow(p, '镜头光斑', '正对太阳时的六向星芒 + 六边形光圈鬼影 + 小六边形散景', numDrag(p, { value: st.flare !== undefined ? st.flare : 1.0, min: 0, max: 2, step: 0.05, fmt: function (v) { return v.toFixed(2); }, onChange: function (v) { st.flare = v; save(); } }));
+    srow(p, '环境光遮蔽 SSAO', '墙角/桌底/台阶/脚边接触阴影（需要 WebGL2 深度纹理，不支持时自动跳过）', numDrag(p, { value: st.ssao !== undefined ? st.ssao : 0.65, min: 0, max: 1, step: 0.05, fmt: function (v) { return v.toFixed(2); }, onChange: function (v) { st.ssao = v; save(); } }));
+    srow(p, '电影调色 ACES', '冷阴影 + 暖高光分离色调 + 温和 ACES 胶片曲线；0 = 关闭', numDrag(p, { value: st.film !== undefined ? st.film : 0.35, min: 0, max: 1, step: 0.05, fmt: function (v) { return v.toFixed(2); }, onChange: function (v) { st.film = v; save(); } }));
+    srow(p, '饱和度', '1.00 原始；超高默认 1.08 稍提通透感', numDrag(p, { value: st.sat !== undefined ? st.sat : 1.08, min: 0.6, max: 1.4, step: 0.02, fmt: function (v) { return v.toFixed(2); }, onChange: function (v) { st.sat = v; save(); } }));
+    srow(p, '镜头色散', '画面边缘轻微红蓝错位，模拟真实镜头；0 = 关闭', numDrag(p, { value: st.ca !== undefined ? st.ca : 0.5, min: 0, max: 1, step: 0.05, fmt: function (v) { return v.toFixed(2); }, onChange: function (v) { st.ca = v; save(); } }));
+    srow(p, '暗角', '画面四周压暗，聚焦中心；0 = 关闭', numDrag(p, { value: st.vig !== undefined ? st.vig : 0.34, min: 0, max: 1, step: 0.02, fmt: function (v) { return v.toFixed(2); }, onChange: function (v) { st.vig = v; save(); } }));
+    srow(p, '胶片颗粒', '暗部细腻噪点，避免色带；0 = 关闭', numDrag(p, { value: st.grain !== undefined ? st.grain : 0.5, min: 0, max: 1, step: 0.05, fmt: function (v) { return v.toFixed(2); }, onChange: function (v) { st.grain = v; save(); } }));
+    grp(p, '性能 · 全平台适配');
+    srow(p, '自动降档保帧率', '帧率掉到 30 以下自动逐级降后期/分辨率/画质，回暖后自动升回；关掉则强制锁定当前档位', toggle(st.autoPerf !== false, function (on) { st.autoPerf = on; save(); }));
+    srow(p, '遮挡剔除（射线）', '从相机向模型采样点发射射线，被建筑/墙完全挡住的静态模型不渲染；100m 外自动切遥远地平线多档 LOD（100–300/300–600/600–1000/1000m+ 纯色块，地标永不降成方块）', toggle(st.occ !== false, function (on) { st.occ = on; if (XF.core.culling) XF.core.culling.setOcc(on); save(); }));
+    var info = el('div', 'srow'); info.style.display = 'block';
+    info.innerHTML = '<div class="lbl" style="max-width:100%">设备自适应<small>' + (pr.software ? '无 GPU 软件渲染：默认流畅档；可在「画面」手动切超高，引擎会自动降低内部像素预算并逐级保帧。' : (pr.mobile ? '移动端：默认均衡档，自动开启左下虚拟摇杆 + 右下交互/跳跃/奔跑/手机/地图按钮；可手动切高档。' : '电脑端：默认超高画质（超高 1.25× 像素 + 4096 阴影 + 厚积云 + 云影 + 地平线远景缓存）。')) + '</small></div>';
+    p.appendChild(info);
+    srow(p, '重置高级画质', '恢复上述全部后期/抗锯齿参数为推荐值', (function () { var b = el('button', 'btn small', '恢复推荐'); b.addEventListener('click', function () { var s = E.settings; s.aa = 'fxaa'; s.ssaa = 1.0; s.sharp = 0.55; s.god = 1.0; s.flare = 1.0; s.ssao = 0.65; s.film = 0.35; s.ca = 0.5; s.vig = 0.34; s.grain = 0.5; s.sat = 1.08; s.post = true; s.bloom = 0.7; s.autoPerf = true; s.occ = true; E.resize(); if (XF.core.culling) XF.core.culling.setOcc(true); save(); S.selectTab('gfx'); if (XF.ui.hud) XF.ui.hud.toast('高级画质已恢复推荐值'); }); return b; })());
   };
   // —— 操作 ——
   S.pane_control = function (p) {

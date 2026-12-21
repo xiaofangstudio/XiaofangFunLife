@@ -134,7 +134,7 @@
     ui.appendChild(cv);
     this.canvas = cv; this.ctx = cv.getContext('2d');
     var bar = document.createElement('div'); bar.id = 'mapTopBar';
-    bar.innerHTML = '<div class="mtop"><b>方岛地图</b><span class="mhint" id="mapHint">拖动平移 · 滚轮缩放 · 点地图设目的地</span><span class="mhint" id="mapSelHint"></span><button class="mexit ghost" id="mapClearBtn">清除导航</button><button class="mexit ghost" id="mapFitBtn">全岛</button><button class="mexit" id="mapCloseBtn">退出地图 (M)</button></div>';
+    bar.innerHTML = '<div class="mtop"><b id="mapTitle">方岛地图</b><span class="mhint" id="mapHint">拖动平移 · 滚轮缩放 · 点地图设目的地</span><span class="mhint" id="mapSelHint"></span><button class="mexit ghost" id="mapClearBtn">清除导航</button><button class="mexit ghost" id="mapFitBtn">全图</button><button class="mexit" id="mapCloseBtn">退出地图 (M)</button></div>';
     ui.appendChild(bar);
     this.bar = bar;
     var self = this;
@@ -212,8 +212,22 @@
     this.dpr = dpr;
   };
 
+  // R31：三张大地图——按玩家当前所在区域自动切到方岛 / 康岛 / 天空王国专属地图
+  Mp.detectRegion = function () {
+    var P = XF.player; if (!P) return 'fang';
+    var KD = XF.world && XF.world.kangdao;
+    if (KD && KD.contains && KD.contains(P.x, P.z)) return 'kangdao';
+    if (XF.world && XF.world.skycity && XF.world.skycity.contains && XF.world.skycity.contains(P.x, P.z)) return 'sky';
+    return 'fang';
+  };
+  Mp.REGION = {
+    fang: { title: '方岛地图', sub: '拖动平移 · 滚轮缩放 · 点地图设目的地', b: [-1265, 1555, -930, 1440] },
+    kangdao: { title: '康岛地图', sub: '果冻海十岛 · 缆车 / 接驳船 / 真空管道列车', b: [-9760, -7690, 2020, 3230] },
+    sky: { title: '天空王国 · 新城地图', sub: '云海之上 · 环新城线大巴 · 观云台', b: [5950, 6450, 2185, 2775] }
+  };
   Mp.fitAll = function () {
-    var x0 = -1265, x1 = 1555, z0 = -930, z1 = 1440;
+    var rg = Mp.REGION[this.region || 'fang'] || Mp.REGION.fang;
+    var x0 = rg.b[0], x1 = rg.b[1], z0 = rg.b[2], z1 = rg.b[3];
     var w = cssW() - (this.sideOpen ? 300 : 60), h = cssH() - 150;
     this.view.s = Math.min(w / (x1 - x0), h / (z1 - z0));
     this.view.cx = (x0 + x1) / 2; this.view.cz = (z0 + z1) / 2;
@@ -263,6 +277,11 @@
     var P = XF.player;
     this.vis = true;
     this.sideOpen = true;
+    // R31：根据玩家所在区域切地图（方岛 / 康岛 / 天空王国）
+    this.region = this.detectRegion();
+    var rg = Mp.REGION[this.region] || Mp.REGION.fang;
+    var ttl = this.bar && this.bar.querySelector('#mapTitle'); if (ttl) ttl.textContent = rg.title;
+    var hnt = this.bar && this.bar.querySelector('#mapHint'); if (hnt) hnt.textContent = rg.sub;
     this.resize();
     if (!this._coast) this.buildCoast();
     this.fitAll();
@@ -291,7 +310,7 @@
     var nav = XF.game && XF.game.nav;
     if (nav) {
       var np = null, nd = 1e9;
-      (XF.data.pois || []).forEach(function (p) { var dd = Math.hypot(p.x - nav.x, p.z - nav.z); if (dd < nd) { nd = dd; np = p; } });
+      this._poisOfRegion().forEach(function (p) { var dd = Math.hypot(p.x - nav.x, p.z - nav.z); if (dd < nd) { nd = dd; np = p; } });
       var nm = (np && nd < 80) ? np.name : (nav.name && nav.name.length <= 12 ? nav.name : '目的地');
       this.picked = { x: nav.x, z: nav.z, name: nm };
     } else this.picked = null;
@@ -318,9 +337,14 @@
   Mp.toggle = function () { this.vis ? this.close() : this.open(); };
 
   // ---------- 选点 ----------
+  Mp._poisOfRegion = function () {
+    var rg = this.region || 'fang';
+    if (rg === 'fang') return (XF.data.pois || []);
+    return Mp._REGION_POIS[rg] || [];
+  };
   Mp.pickAt = function (wx, wz) {
     var near = null, nd = 1e9;
-    (XF.data.pois || []).forEach(function (p) { var d = Math.hypot(p.x - wx, p.z - wz); if (d < nd) { nd = d; near = p; } });
+    this._poisOfRegion().forEach(function (p) { var d = Math.hypot(p.x - wx, p.z - wz); if (d < nd) { nd = d; near = p; } });
     var thresh = 22 / this.view.s;
     var snap = (near && nd < thresh) ? near : null;
     if (snap) this.choose(snap);
@@ -339,6 +363,15 @@
   Mp._recalcPreview = function () {
     var P = XF.player;
     if (!this.picked || !P) { this.path = null; this.pathLen = 0; this._setHint(''); return; }
+    if ((this.region || 'fang') !== 'fang') {
+      // 康岛 / 天空王国：不做方岛路网寻路，直接直线距离 + 交通提示
+      this.path = null;
+      this.pathLen = Math.hypot(this.picked.x - P.x, this.picked.z - P.z);
+      var tip = this.region === 'kangdao' ? '直线距离（跨岛请到码头/缆车站）' : '直线距离';
+      this._setHint('导航：' + this.picked.name + ' · ' + Math.round(this.pathLen) + ' 米 · ' + tip);
+      this.rebuild3D();
+      return;
+    }
     this.path = Mp.findPath(P.x, P.z, this.picked.x, this.picked.z);
     this.pathLen = Mp.pathLength(this.path);
     var mins = Math.max(1, Math.round(this.pathLen / 1.35 / 60));
@@ -352,7 +385,7 @@
     var P = XF.player; if (!P) return;
     var tab = this.tab || 'all';
     var mapKind = { home: ['home'], shop: ['shop'], park: ['park', 'landmark'], station: ['station', 'tower'], school: ['school'] };
-    var items = (XF.data.pois || []).filter(function (p) { return !!p.kind; }).slice();
+    var items = this._poisOfRegion().filter(function (p) { return !!p.kind; }).slice();
     if (tab !== 'all') items = items.filter(function (p) { return (mapKind[tab] || []).indexOf(p.kind) >= 0; });
     if (this.q) { var q = this.q.toLowerCase(); items = items.filter(function (p) { return (p.name + ' ' + (p.sub || '') + ' ' + (p.area || '')).toLowerCase().indexOf(q) >= 0; }); }
     items.forEach(function (p) { p._d = Math.hypot(p.x - P.x, p.z - P.z); });
@@ -386,6 +419,8 @@
 
   Mp.draw = function (now) {
     var ctx = this.ctx, w = cssW(), h = cssH(), v = this.view;
+    if (this.region === 'kangdao') { Mp.drawKangdao(ctx, w, h, now); return; }
+    if (this.region === 'sky') { Mp.drawSky(ctx, w, h, now); return; }
     ctx.fillStyle = '#d7ebf6'; ctx.fillRect(0, 0, w, h);
     var g = ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(150,205,230,.22)');
@@ -617,6 +652,15 @@
     while (kids.length) { var c = kids.pop(); if (c.geometry) c.geometry.dispose(); }
     if (!nav || !P) return;
     if (P.x > 5000 || P.y > 150) return;
+    // R31：康岛不做方岛路网寻路，只在目的地打一束光柱 + 落点圈
+    if ((this.region || this.detectRegion()) === 'kangdao') {
+      var gyK = P.y;
+      var beamK = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 10, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide }));
+      beamK.position.set(nav.x, gyK + 5, nav.z); this.pathGroup.add(beamK);
+      var ringK = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.5, 28), new THREE.MeshBasicMaterial({ color: 0xff8a00, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));
+      ringK.rotation.x = -Math.PI / 2; ringK.position.set(nav.x, gyK + 0.2, nav.z); this.pathGroup.add(ringK);
+      return;
+    }
     var path = this.findPath(P.x, P.z, nav.x, nav.z);
     function groundAt(x, z) { return (XF.world.city && XF.world.city.groundHeight) ? XF.world.city.groundHeight(x, z) : 0; }
     var dotGeo = new THREE.CircleGeometry(0.34, 12); dotGeo.rotateX(-Math.PI / 2);
@@ -693,6 +737,301 @@
       XF.ui.hud && XF.ui.hud.toast('已到达：<b>' + nav.name + '</b>');
       XF.game.setNav(null);
     }
+  };
+
+  // =====================================================================
+  // R31：康岛地图 / 天空王国地图（专属 2D 手绘地图）
+  // =====================================================================
+  var KDX = -8600, KDZ = 2600, SKX = 6200, SKZ = 2400;
+  var KD_NAMES = { main: '康岛主岛', hub: '中转枢纽', lotus: '莲叶国际换乘港', hotspring: '温泉岛', aurora: '极光岛', volcano: '火山岛', green: '绿坪', food: '风味岛', happy: '欢乐岛', explore: '探险岛' };
+  var KD_FILL = { main: '#7ed16b', hub: '#cfd8de', lotus: '#b9e8d3', hotspring: '#79c97a', aurora: '#bfe6f2', volcano: '#8f9282', green: '#72d066', food: '#97d67e', happy: '#86d77a', explore: '#6cc48a' };
+  Mp._REGION_POIS = {
+    kangdao: [
+      { x: KDX - 40, z: KDZ - 125, name: '康岛国际大酒店', kind: 'home', sub: '23 层云端酒店 · 3F 缆车站', area: '主岛' },
+      { x: KDX + 290, z: KDZ + 42, name: '康岛大马戏团 · 游乐园', kind: 'park', sub: '摩天轮/过山车/大马戏', area: '主岛' },
+      { x: KDX + 85, z: KDZ + 274, name: '金沙海滩', kind: 'park', sub: '果冻海 · 沙堡 · 浮潜', area: '主岛' },
+      { x: KDX + 46, z: KDZ - 9.6, name: '康岛主岛站 · 环岛缆车', kind: 'station', sub: '环岛观光线', area: '主岛' },
+      { x: KDX - 505, z: KDZ + 200, name: '莲叶国际换乘港', kind: 'station', sub: '海上平台 · 贝壳屋顶航站楼', area: '莲叶岛' },
+      { x: KDX - 1000, z: KDZ + 140, name: '康岛中转枢纽', kind: 'station', sub: '缆车顶层站 · 真空管道列车', area: '枢纽' },
+      { x: KDX - 290, z: KDZ - 430, name: '温泉岛', kind: 'park', sub: '绿荫温泉 · 水上乐园', area: '温泉岛' },
+      { x: KDX + 50, z: KDZ - 450, name: '极光穹顶', kind: 'park', sub: '室内滑雪场', area: '极光岛' },
+      { x: KDX + 480, z: KDZ - 420, name: '火山岛', kind: 'park', sub: '火山口观景台 · 泥浆池', area: '火山岛' },
+      { x: KDX - 420, z: KDZ + 310, name: '绿坪', kind: 'park', sub: '野餐 · 露营', area: '绿坪' },
+      { x: KDX + 40, z: KDZ + 440, name: '风味岛', kind: 'shop', sub: '美食岛 · 接驳船码头', area: '风味岛' },
+      { x: KDX + 470, z: KDZ + 310, name: '欢乐岛', kind: 'park', sub: '滑水滑梯 · 充气城堡', area: '欢乐岛' },
+      { x: KDX + 610, z: KDZ - 115, name: '探险岛', kind: 'park', sub: '高空索道 · 营地篝火', area: '探险岛' },
+      { x: KDX - 150, z: KDZ + 294.5, name: '酒店私家码头 · 接驳船', kind: 'station', sub: '往返风味岛', area: '主岛' },
+      { x: KDX + 22, z: KDZ + 318, name: '观光游轮码头', kind: 'station', sub: '康岛观光游轮', area: '主岛' }
+    ],
+    sky: [
+      { x: SKX + 0, z: SKZ - 150, name: '天空王国新城枢纽站', kind: 'station', sub: '1F 售票厅 · 2F 站台', area: '枢纽' },
+      { x: SKX + 0, z: SKZ - 172, name: '新生号 · 1 站台', kind: 'station', sub: '开往方岛', area: '枢纽' },
+      { x: SKX + 0, z: SKZ + 58, name: '新城广场', kind: 'plaza', sub: '站前广场 · 下沉花园', area: '广场' },
+      { x: SKX - 19, z: SKZ + 104, name: '云上街道', kind: 'shop', sub: '云上生活馆 · 方岛特产', area: '街道' },
+      { x: SKX - 130, z: SKZ + 152, name: '云巅之光酒店', kind: 'home', sub: '大堂 · 504 客房', area: '西区' },
+      { x: SKX + 120, z: SKZ + 150, name: '新生纪纪念馆', kind: 'landmark', sub: '天空王国历史', area: '东区' },
+      { x: SKX - 185, z: SKZ + 62, name: '未来规划馆', kind: 'landmark', sub: '未来城市沙盘', area: '西区' },
+      { x: SKX + 0, z: SKZ + 330, name: '观云台', kind: 'tower', sub: '海拔 400 米 · 球形观景层', area: '北端' },
+      { x: SKX - 16, z: SKZ + 286, name: 'B1 云巅之光北站', kind: 'station', sub: '环新城线', area: 'B1 环线' },
+      { x: SKX + 16, z: SKZ + 226, name: 'B1 云上街道中站', kind: 'station', sub: '环新城线', area: 'B1 环线' },
+      { x: SKX - 16, z: SKZ + 168, name: 'B1 观云台北站', kind: 'station', sub: '环新城线', area: 'B1 环线' },
+      { x: SKX + 16, z: SKZ + 104, name: 'B1 新城市集站', kind: 'station', sub: '环新城线', area: 'B1 环线' },
+      { x: SKX + 44, z: SKZ + 46, name: 'B1 新城广场东站', kind: 'station', sub: '环新城线', area: 'B1 环线' },
+      { x: SKX - 44, z: SKZ + 46, name: 'B1 新城广场西站', kind: 'station', sub: '环新城线', area: 'B1 环线' }
+    ]
+  };
+  function mapText(ctx, txt, x, y, size, col, halo, weight, align) {
+    ctx.font = (weight || 700) + ' ' + size + 'px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+    ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
+    if (halo !== false) { ctx.lineWidth = Math.max(2.6, size * 0.26); ctx.strokeStyle = halo || 'rgba(255,255,255,.92)'; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y); }
+    ctx.fillStyle = col; ctx.fillText(txt, x, y);
+  }
+  function mapPoi(ctx, p, s, big) {
+    var x = Mp.sx(p.x), y = Mp.sy(p.z), col = POI_COL[p.kind] || '#2aa7d4';
+    var r = big ? 7 : 5.5;
+    ctx.beginPath(); ctx.arc(x, y, r + 2.6, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill();
+    if (big) { ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.35, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fill(); }
+    if (big) mapText(ctx, p.name, x, y + r + 16, 13.5, '#0e3f5a', 'rgba(255,255,255,.95)', 700);
+  }
+  function mapPlayer(ctx, P, now) {
+    var x = Mp.sx(P.x), y = Mp.sy(P.z);
+    var ph = (now * 0.0016) % 1;
+    for (var k = 0; k < 2; k++) { var q = (ph + k * 0.5) % 1; ctx.beginPath(); ctx.arc(x, y, 8 + q * 20, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(0,170,255,' + (0.55 * (1 - q)) + ')'; ctx.lineWidth = 2.4; ctx.stroke(); }
+    var dx = -Math.sin(P.yaw), dz = -Math.cos(P.yaw);
+    var ang = Math.atan2(dz, dx);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+    ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-8, -8.5); ctx.lineTo(-3.5, 0); ctx.lineTo(-8, 8.5); ctx.closePath();
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#0f6fa8'; ctx.lineWidth = 3; ctx.stroke(); ctx.fill();
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fillStyle = '#1fb6ff'; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+  }
+  function mapNavLine(ctx, P, col) {
+    if (!P) return;
+    var tx = null, ty = null, nm = '';
+    if (Mp.picked) { tx = Mp.picked.x; ty = Mp.picked.z; nm = Mp.picked.name; }
+    else if (XF.game && XF.game.nav) { tx = XF.game.nav.x; ty = XF.game.nav.z; nm = XF.game.nav.name; }
+    if (tx === null) return;
+    var ax = Mp.sx(P.x), ay = Mp.sy(P.z), bx = Mp.sx(tx), by = Mp.sy(ty);
+    ctx.save(); ctx.setLineDash([9, 7]); ctx.lineDashOffset = -(performance.now() * 0.02) % 16;
+    ctx.strokeStyle = col || 'rgba(255,122,0,.92)'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(bx, by, 9, 0, Math.PI * 2); ctx.fillStyle = '#ff8a00'; ctx.fill();
+    ctx.beginPath(); ctx.arc(bx, by, 9, 0, Math.PI * 2); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.6; ctx.stroke();
+    var dist = Math.round(Math.hypot(tx - P.x, ty - P.z));
+    mapText(ctx, nm + ' · ' + dist + 'm', bx, by - 22, 13.5, '#7a3a00', 'rgba(255,255,255,.96)', 800);
+    ctx.restore();
+  }
+  function mapCompass(ctx, w, h, dark) {
+    var x = w - 72, y = 82;
+    ctx.save(); ctx.translate(x, y);
+    ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.fillStyle = dark ? 'rgba(12,30,60,.55)' : 'rgba(255,255,255,.78)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.strokeStyle = dark ? 'rgba(150,220,255,.6)' : 'rgba(30,110,150,.4)'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -21); ctx.lineTo(6.5, 4); ctx.lineTo(0, 0); ctx.lineTo(-6.5, 4); ctx.closePath(); ctx.fillStyle = '#e8563f'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, 21); ctx.lineTo(6.5, -4); ctx.lineTo(0, 0); ctx.lineTo(-6.5, -4); ctx.closePath(); ctx.fillStyle = dark ? 'rgba(220,240,255,.8)' : 'rgba(60,90,110,.7)'; ctx.fill();
+    mapText(ctx, 'N', 0, -40, 14, dark ? '#eaf7ff' : '#134a63', dark ? false : 'rgba(255,255,255,.9)', 800);
+    ctx.restore();
+  }
+  function mapScaleBar(ctx, w, h, dark) {
+    var s = Mp.view.s, len = 100 * s; // 100m
+    while (len > 220) { len /= 2; }
+    var x = 28, y = h - 34;
+    ctx.save(); ctx.lineWidth = 3;
+    ctx.strokeStyle = dark ? 'rgba(230,245,255,.9)' : 'rgba(16,66,90,.85)';
+    ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x, y); ctx.lineTo(x + len, y); ctx.lineTo(x + len, y - 6); ctx.stroke();
+    mapText(ctx, Math.round(len / s) + ' 米', x + len / 2, y + 12, 12, dark ? '#eaf7ff' : '#10425a', dark ? false : 'rgba(255,255,255,.85)', 700);
+    ctx.restore();
+  }
+
+  Mp.drawKangdao = function (ctx, w, h, now) {
+    var KD = XF.world && XF.world.kangdao; var P = XF.player;
+    // 果冻海
+    var g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#1b96d2'); g.addColorStop(0.42, '#2fbfe3'); g.addColorStop(0.78, '#5fdcEC'); g.addColorStop(1, '#8ff0f2');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.save(); ctx.globalAlpha = 0.12; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4;
+    for (var y = -60; y < h + 60; y += 30) {
+      ctx.beginPath();
+      for (var x = -24; x <= w + 24; x += 26) { var yy = y + Math.sin((x + now * 0.02) / 80) * 5; if (x === -24) ctx.moveTo(x, yy); else ctx.lineTo(x, yy); }
+      ctx.stroke();
+    }
+    ctx.restore();
+    // 浅滩光晕
+    for (var i = 0; i < 5; i++) { var gx = (i * 0.23 + 0.08) * w, gy = ((i * 37) % 60 + 18) / 100 * h; var rg = ctx.createRadialGradient(gx, gy, 0, gx, gy, 160); rg.addColorStop(0, 'rgba(210,255,245,.22)'); rg.addColorStop(1, 'rgba(210,255,245,0)'); ctx.fillStyle = rg; ctx.fillRect(gx - 160, gy - 160, 320, 320); }
+    // 岛群（用真实岛屿几何：中心/半径/海岸扰动）
+    var ids = (KD && KD.order && KD.isl) ? KD.order.slice() : [];
+    ids.sort(function (a, b) { return ((KD.isl[a].rx * KD.isl[a].rz) - (KD.isl[b].rx * KD.isl[b].rz)); });
+    ids.forEach(function (id) {
+      var isl = KD.isl[id]; if (!isl || !isl.rx) return;
+      function trace(scale) {
+        var N = 84; ctx.beginPath();
+        for (var k = 0; k <= N; k++) { var a = k / N * Math.PI * 2, e = KD.edgeOf ? KD.edgeOf(isl, a) : 1; var lx = isl.cx + Math.cos(a) * isl.rx * e * scale, lz = isl.cz + Math.sin(a) * isl.rz * e * scale; var px = Mp.sx(KDX + lx), py = Mp.sy(KDZ + lz); if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+        ctx.closePath();
+      }
+      // 沙滩外环
+      ctx.save(); ctx.shadowColor = 'rgba(4,58,92,.45)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 9;
+      trace(1.0); ctx.fillStyle = '#f8e9bd'; ctx.fill(); ctx.restore();
+      trace(1.0); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2.2; ctx.stroke();
+      // 草地内芯
+      trace(0.86);
+      var col = KD_FILL[id] || '#7ed16b';
+      ctx.fillStyle = col; ctx.fill();
+      trace(0.86); ctx.strokeStyle = 'rgba(255,255,255,.30)'; ctx.lineWidth = 2; ctx.stroke();
+      // 主岛细节：游乐园彩色区 + 酒店 + 海滩
+      if (id === 'main') {
+        var pc = { x: KDX + 290, z: KDZ + 42 };
+        ctx.save(); ctx.beginPath(); ctx.ellipse(Mp.sx(pc.x), Mp.sy(pc.z), 150 * Mp.view.s, 176 * Mp.view.s, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,214,120,.42)'; ctx.fill(); ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(230,140,40,.85)'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+        mapText(ctx, '🎡 游乐园', Mp.sx(pc.x), Mp.sy(pc.z) + 2, 13, '#8a4a00', 'rgba(255,248,225,.95)', 800);
+        // 酒店（白色大方块 + 金色屋顶）
+        var hx = Mp.sx(KDX - 40), hy = Mp.sy(KDZ - 125), hs = Mp.view.s;
+        ctx.save(); ctx.shadowColor = 'rgba(0,50,80,.4)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(hx - 44 * hs, hy - 30 * hs, 88 * hs, 60 * hs);
+        ctx.restore();
+        ctx.fillStyle = '#e7b64a'; ctx.fillRect(hx - 48 * hs, hy - 36 * hs, 96 * hs, 9 * hs);
+        mapText(ctx, '康岛国际大酒店', hx, hy + 2, 13, '#134a63', 'rgba(255,255,255,.95)', 800);
+        // 金沙海滩弧线
+        ctx.save(); ctx.beginPath(); ctx.arc(Mp.sx(KDX + 85), Mp.sy(KDZ + 274) + 120 * Mp.view.s, 150 * Mp.view.s, Math.PI * 1.18, Math.PI * 1.82); ctx.strokeStyle = 'rgba(255,236,170,.95)'; ctx.lineWidth = 10 * Mp.view.s; ctx.lineCap = 'round'; ctx.stroke(); ctx.restore();
+      }
+      // 岛名
+      var nm = KD_NAMES[id] || id;
+      var cx = Mp.sx(KDX + isl.cx), cy = Mp.sy(KDZ + isl.cz);
+      var fs = id === 'main' ? 26 : (id === 'hub' || id === 'lotus' ? 16 : 16);
+      if (id === 'main') mapText(ctx, nm, cx, cy - 70 * Mp.view.s - 10, fs, '#0d4f3a', 'rgba(255,255,255,.96)', 900);
+      else mapText(ctx, nm, cx, cy - isl.rz * Mp.view.s - 14, fs, '#0b4a63', 'rgba(255,255,255,.96)', 800);
+      // 温泉/滑雪/火山 小图标
+      if (id === 'hotspring') mapText(ctx, '♨', cx, cy + 4, 18, '#1c6f4a', false, 700);
+      if (id === 'aurora') mapText(ctx, '❄', cx, cy + 4, 18, '#1a6ea8', false, 700);
+      if (id === 'volcano') mapText(ctx, '🌋', cx, cy + 4, 17, '#5a3a1a', false, 700);
+      if (id === 'happy') mapText(ctx, '🏊', cx, cy + 4, 16, '#1a6ea8', false, 700);
+      if (id === 'explore') mapText(ctx, '🪢', cx, cy + 4, 16, '#1c6f4a', false, 700);
+      if (id === 'food') mapText(ctx, '🍜', cx, cy + 4, 16, '#8a4a00', false, 700);
+      if (id === 'green') mapText(ctx, '⛺', cx, cy + 4, 16, '#1c6f4a', false, 700);
+    });
+    // 缆车线（白色虚线）+ 接驳船线（青蓝虚线）
+    function kdLine(pts, col, dash) {
+      ctx.save(); ctx.setLineDash(dash || [7, 6]); ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.lineJoin = 'round';
+      ctx.beginPath(); pts.forEach(function (p, i) { var px = Mp.sx(KDX + p[0]), py = Mp.sy(KDZ + p[1]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke(); ctx.restore();
+    }
+    [[-40, -93], [-290, -340]].forEach(function () { });
+    var hm = [-40, -93];
+    [[-290, -340], [161, -400], [372, -352], [-426, 367], [85, 270], [370, 257], [510, -96]].forEach(function (p) { kdLine([hm, p], 'rgba(255,255,255,.8)', [6, 6]); });
+    kdLine([[-1000, 112], [-503, 167]], 'rgba(255,255,255,.8)', [6, 6]);
+    kdLine([[-503, 167], [46, -9]], 'rgba(255,255,255,.8)', [6, 6]);
+    kdLine([[-150, 294], [30, 337]], 'rgba(0,230,255,.95)', [10, 6]);
+    // 地标 POI
+    Mp._poisOfRegion().forEach(function (p) { var big = Mp.view.s > 0.34; mapPoi(ctx, p, Mp.view.s, big); });
+    mapNavLine(ctx, P, 'rgba(255,122,0,.92)');
+    if (P) mapPlayer(ctx, P, now);
+    mapCompass(ctx, w, h, false); mapScaleBar(ctx, w, h, false);
+    // 图例
+    ctx.save(); ctx.fillStyle = 'rgba(8,52,78,.62)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(w - 208, h - 88, 184, 62, 12) : ctx.rect(w - 208, h - 88, 184, 62); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(w - 194, h - 66); ctx.lineTo(w - 158, h - 66); ctx.stroke();
+    ctx.setLineDash([]); mapText(ctx, '云端缆车', w - 150, h - 66, 12.5, '#eaf8ff', false, 600, 'left');
+    ctx.strokeStyle = 'rgba(0,230,255,.95)'; ctx.setLineDash([8, 5]); ctx.beginPath(); ctx.moveTo(w - 194, h - 42); ctx.lineTo(w - 158, h - 42); ctx.stroke(); ctx.setLineDash([]);
+    mapText(ctx, '风味岛接驳船', w - 150, h - 42, 12.5, '#eaf8ff', false, 600, 'left');
+    ctx.restore();
+  };
+
+  Mp.drawSky = function (ctx, w, h, now) {
+    var P = XF.player;
+    // 高空天色
+    var g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#123468'); g.addColorStop(0.42, '#2a67b4'); g.addColorStop(0.78, '#7fbdef'); g.addColorStop(1, '#d6edff');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    // 星点
+    for (var i = 0; i < 70; i++) { var sx = (i * 197.3) % w, sy = (i * 83.7) % (h * 0.55); var tw = 0.35 + 0.35 * Math.sin(now * 0.002 + i); ctx.fillStyle = 'rgba(255,255,255,' + tw * 0.7 + ')'; ctx.fillRect(sx, sy, 1.8, 1.8); }
+    // 云海（底部 + 四周云团，缓慢飘动）
+    ctx.save();
+    for (var c = 0; c < 16; c++) {
+      var cx = ((c * 173.5 + now * (6 + c % 4 * 2)) % (w + 420)) - 210, cy = h - 70 - (c % 5) * 34 + Math.sin(now * 0.0006 + c) * 6, rw = 190 + (c % 4) * 60, rh = 54 + (c % 3) * 18;
+      var cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, rw * 0.62); cg.addColorStop(0, 'rgba(255,255,255,.82)'); cg.addColorStop(0.65, 'rgba(240,250,255,.42)'); cg.addColorStop(1, 'rgba(240,250,255,0)');
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(cx, cy, rw, rh, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    var S = (XF.world && XF.world.skycity) || { x: SKX, y: 320, z: SKZ };
+    var s = Mp.view.s;
+    // 浮空台体（500 × 590，中心在 local (0,80)）
+    var x0 = Mp.sx(S.x - 250), x1 = Mp.sx(S.x + 250), y0 = Mp.sy(S.z - 137), y1 = Mp.sy(S.z + 377);
+    ctx.save(); ctx.shadowColor = 'rgba(6,26,66,.55)'; ctx.shadowBlur = 34; ctx.shadowOffsetY = 16;
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x0, y0, x1 - x0, y1 - y0, 46); else ctx.rect(x0, y0, x1 - x0, y1 - y0);
+    var pg = ctx.createLinearGradient(0, y0, 0, y1); pg.addColorStop(0, '#f7fbff'); pg.addColorStop(0.5, '#e4eef6'); pg.addColorStop(1, '#c7d8e5');
+    ctx.fillStyle = pg; ctx.fill(); ctx.restore();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x0, y0, x1 - x0, y1 - y0, 46); else ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.stroke();
+    // 青色灯带描边（夜里像发光托盘 → 这里做科技感呼吸边）
+    var pulse = 0.55 + 0.35 * Math.sin(now * 0.0024);
+    ctx.lineWidth = 4.5; ctx.strokeStyle = 'rgba(56,214,255,' + pulse + ')'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x0 + 5, y0 + 5, x1 - x0 - 10, y1 - y0 - 10, 40); else ctx.rect(x0 + 5, y0 + 5, x1 - x0 - 10, y1 - y0 - 10); ctx.stroke();
+    // 地面铺装网格（淡）
+    ctx.save(); ctx.globalAlpha = 0.35; ctx.strokeStyle = '#9db3c6'; ctx.lineWidth = 1;
+    for (var lx = -220; lx <= 220; lx += 40) { ctx.beginPath(); ctx.moveTo(Mp.sx(S.x + lx), y0 + 14); ctx.lineTo(Mp.sx(S.x + lx), y1 - 14); ctx.stroke(); }
+    for (var lz = -110; lz <= 350; lz += 40) { ctx.beginPath(); ctx.moveTo(x0 + 14, Mp.sy(S.z + lz)); ctx.lineTo(x1 - 14, Mp.sy(S.z + lz)); ctx.stroke(); }
+    ctx.restore();
+    // 主干道：中央大道（南北）+ 广场横街 + 云上街道
+    function road(pts, width, col) {
+      ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = col; ctx.lineWidth = width * s;
+      ctx.beginPath(); pts.forEach(function (p, i) { var px = Mp.sx(S.x + p[0]), py = Mp.sy(S.z + p[1]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke(); ctx.restore();
+    }
+    road([[0, -137], [0, 58], [0, 290]], 20, '#aebfd0');
+    road([[-120, 58], [0, 58], [120, 58]], 16, '#b6c6d5');
+    road([[-19, 58], [-19, 110], [-70, 140], [-130, 152]], 12, '#b6c6d5');
+    road([[19, 104], [70, 120], [120, 150]], 12, '#b6c6d5');
+    road([[0, 290], [0, 330]], 10, '#b6c6d5');
+    ctx.save(); ctx.globalAlpha = 0.55; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.setLineDash([10, 12]);
+    ctx.beginPath(); ctx.moveTo(Mp.sx(S.x), Mp.sy(S.z - 137)); ctx.lineTo(Mp.sx(S.x), Mp.sy(S.z + 290)); ctx.stroke(); ctx.restore();
+    // B1 环新城线（发光青蓝环线 + 站点圆点）
+    var BUS_ROUTE = [[-9, 300], [-9, 76], [-38, 54], [-70, 26], [-44, -4], [0, -22], [44, -4], [70, 26], [38, 54], [9, 76], [9, 300], [0, 307]];
+    var BUS_STOPS = [[-16, 286], [16, 226], [-16, 168], [16, 104], [44, 46], [-44, 46]];
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(56,214,255,.35)'; ctx.lineWidth = 11 * s; ctx.beginPath();
+    BUS_ROUTE.forEach(function (p, i) { var px = Mp.sx(S.x + p[0]), py = Mp.sy(S.z + p[1]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.closePath(); ctx.stroke();
+    ctx.strokeStyle = '#1fc9ff'; ctx.lineWidth = 4.5 * s; ctx.setLineDash([12 * s, 8 * s]); ctx.lineDashOffset = -(now * 0.02) % 20; ctx.beginPath();
+    BUS_ROUTE.forEach(function (p, i) { var px = Mp.sx(S.x + p[0]), py = Mp.sy(S.z + p[1]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.closePath(); ctx.stroke();
+    ctx.setLineDash([]);
+    BUS_STOPS.forEach(function (p) { var px = Mp.sx(S.x + p[0]), py = Mp.sy(S.z + p[1]); ctx.beginPath(); ctx.arc(px, py, 6.5 * Math.max(0.75, s), 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#16a8de'; ctx.stroke(); });
+    ctx.restore();
+    // —— 建筑 / 地标（矢量图标） ——
+    function bldg(lx, lz, bw, bd, col, roof, label, fs) {
+      var bx = Mp.sx(S.x + lx - bw / 2), by = Mp.sy(S.z + lz - bd / 2), ww = bw * s, hh = bd * s;
+      ctx.save(); ctx.shadowColor = 'rgba(8,32,70,.4)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 5;
+      ctx.fillStyle = col; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, by, ww, hh, 7); else ctx.rect(bx, by, ww, hh); ctx.fill(); ctx.restore();
+      if (roof) { ctx.fillStyle = roof; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, by, ww, Math.max(7, hh * 0.22), 6); else ctx.rect(bx, by, ww, hh * 0.22); ctx.fill(); }
+      if (label) mapText(ctx, label, bx + ww / 2, by + hh / 2 + (roof ? hh * 0.12 : 0), fs || 13, '#0e3a5c', 'rgba(255,255,255,.95)', 800);
+    }
+    // 枢纽站（含站台）
+    bldg(0, -170, 150, 64, '#eef5fb', '#2f9cd6', '天空王国新城枢纽站', 15);
+    // 雨棚线条
+    ctx.save(); ctx.strokeStyle = '#2f9cd6'; ctx.lineWidth = 2; ctx.globalAlpha = 0.6;
+    for (var rx = -60; rx <= 60; rx += 20) { ctx.beginPath(); ctx.moveTo(Mp.sx(S.x + rx), Mp.sy(S.z - 196)); ctx.lineTo(Mp.sx(S.x + rx), Mp.sy(S.z - 144)); ctx.stroke(); }
+    ctx.restore();
+    // 酒店
+    bldg(-130, 152, 86, 58, '#fff6e2', '#d9a441', '云巅之光酒店', 14);
+    // 纪念馆 / 规划馆
+    bldg(120, 150, 80, 56, '#e8f2fb', '#5a8fd8', '新生纪纪念馆', 13);
+    bldg(-185, 62, 76, 54, '#eaf7f3', '#3ab28e', '未来规划馆', 13);
+    // 观云台（塔）
+    var tx = Mp.sx(S.x), ty = Mp.sy(S.z + 330);
+    ctx.save(); ctx.beginPath(); ctx.ellipse(tx, ty + 14 * s, 26 * s + 14, 10 * s + 6, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(8,40,80,.28)'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(tx - 5, ty + 12); ctx.lineTo(tx - 2.2, ty - 34); ctx.lineTo(tx + 2.2, ty - 34); ctx.lineTo(tx + 5, ty + 12); ctx.closePath(); ctx.fillStyle = '#f4f9ff'; ctx.strokeStyle = '#2f7fc4'; ctx.lineWidth = 2; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(tx, ty - 40, 9, 0, Math.PI * 2); ctx.fillStyle = '#ffd86b'; ctx.strokeStyle = '#2f7fc4'; ctx.lineWidth = 2.4; ctx.fill(); ctx.stroke();
+    ctx.restore();
+    mapText(ctx, '观云台 · 400m', tx, ty - 58, 14, '#0e3a5c', 'rgba(255,255,255,.95)', 800);
+    // 新城广场（圆环广场 + 喷泉点）
+    var px0 = Mp.sx(S.x), py0 = Mp.sy(S.z + 58);
+    ctx.save(); ctx.beginPath(); ctx.ellipse(px0, py0, 26 * s + 8, 16 * s + 6, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(120,205,240,.55)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4; ctx.stroke(); ctx.restore();
+    // 全岛 POI
+    Mp._poisOfRegion().forEach(function (p) { mapPoi(ctx, p, s, s > 0.5 && p.kind !== 'station' ? true : (s > 0.72)); });
+    // 缆车 / 大巴小图例标注：B1 站名（缩放大时显示）
+    if (s > 0.55) { Mp._REGION_POIS.sky.forEach(function (p) { if (p.area === 'B1 环线') mapText(ctx, p.name.replace('B1 ', ''), Mp.sx(p.x), Mp.sy(p.z) + 20, 11.5, '#0c5a7a', 'rgba(255,255,255,.92)', 600); }); }
+    mapNavLine(ctx, P, 'rgba(255,122,0,.92)');
+    if (P) mapPlayer(ctx, P, now);
+    mapCompass(ctx, w, h, false); mapScaleBar(ctx, w, h, false);
+    // 右上角小标：云海之上
+    ctx.save(); ctx.fillStyle = 'rgba(10,36,74,.55)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(w - 232, h - 86, 208, 58, 12); else ctx.rect(w - 232, h - 86, 208, 58); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#1fc9ff'; ctx.lineWidth = 4; ctx.setLineDash([10, 6]); ctx.beginPath(); ctx.moveTo(w - 218, h - 68); ctx.lineTo(w - 178, h - 68); ctx.stroke(); ctx.setLineDash([]);
+    mapText(ctx, 'B1 环新城线', w - 170, h - 68, 12.5, '#eaf8ff', false, 600, 'left');
+    ctx.strokeStyle = '#aebfd0'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(w - 218, h - 44); ctx.lineTo(w - 178, h - 44); ctx.stroke();
+    mapText(ctx, '主干道 / 云上街道', w - 170, h - 44, 12.5, '#eaf8ff', false, 600, 'left');
   };
 })();
 
