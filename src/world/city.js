@@ -2320,6 +2320,16 @@
     var py0 = y === undefined ? 0.05 : y;
     g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, py0, (z0 + z1) / 2);
     batch(key).push(g);
+    // R59：所有铺装/广场/步道四周加 2.4m 宽双向渐隐过渡带（砂土→铺装自然晕开，不再一刀切硬边）
+    if (key !== 'parkPath' && key !== 'sand' && key !== 'plazaStone') {
+      var eb2 = batch('edgeBlend'), cxm2 = (x0 + x1) / 2, czm2 = (z0 + z1) / 2, bw2 = 2.4, ey = py0 + 0.018;
+      [[cxm2, z0, true], [cxm2, z1, true], [x0, czm2, false], [x1, czm2, false]].forEach(function (e) {
+        var eg = new THREE.PlaneGeometry(e[2] ? (w + bw2) : bw2, e[2] ? bw2 : (d + bw2));
+        eg.rotateX(-Math.PI / 2); if (!e[2]) eg.rotateY(Math.PI / 2);
+        var euv = eg.attributes.uv; for (var eu = 0; eu < euv.count; eu++) euv.setXY(eu, euv.getX(eu) * (e[2] ? w / 5 : d / 5), euv.getY(eu));
+        eg.translate(e[0], ey, e[1]); eb2.push(eg);
+      });
+    }
     // R31：铺装薄板登记成可行走 pad（栈道 0.178 / 步道 0.18 这类高于地形的路面，角色要踩在板面上）
     if (XF.world.addPad) XF.world.addPad(x0, x1, z0, z1, py0, 'pave');
   }
@@ -2471,6 +2481,166 @@
     P.addTree(-214, 552, 0.9); P.addTree(-78, 552, 0.9); P.addTree(-214, 584, 0.9); P.addTree(-78, 584, 0.9);
     P.addLamp(-212, 568, 0); P.addLamp(-80, 568, 0);
     C.addLandmark({ id: 'fire_station', x: -145, z: 534, door: [-145, 547.2] });
+  }
+
+  // ================= R56：小说里提到的方岛地标补全 =================
+  // 考据：小方趣生活2「方岛一体化粮食产业基地」（黑色哑光蜂巢网格立方体、无窗宽大门、四层垂直农业、大厅发光沙盘）
+  //       小方趣生活1 第18/44章「方岛青少年创新中心」「中心图书馆」「全息生态互动馆」
+  function buildCivicR53() {
+    var wh = batch('gateWhite'), gl = batch('tunnelGlass'), mt = batch('metal'), rs = batch('roofStuff');
+    var red = batch('awningRed'), blue = batch('awningBlue'), yl = batch('awningYellow'), lnW = batch('lineWhite'), lnY = batch('lineYellow');
+    var dkg = batch('stDarkGray'), roof = batch('stRoof'), stone = batch('stoneWall'), gold = batch('stGold') || dkg;
+    function bx(key, w, h, d, x, y, z) { var g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); batch(key).push(g); }
+    function wheel(x, z, y, r) { var g = new THREE.CylinderGeometry(r, r, 0.32, 12); g.rotateZ(Math.PI / 2); g.translate(x, y, z); dkg.push(g); }
+
+    // ---------- 1) 方岛黑河 · 农业中心 / 一体化粮食产业基地（西北工业区）----------
+    C.exclRect(-946, -798, -496, -288);
+    paveRect(-942, -802, -430, -294, 'promPave', 4.2, 0.16);
+    var AB = C.addBuilding({ x: -872, z: -452, w: 124, d: 60, h: 30, style: 'industrial', tone: 2, door: true, noCap: true });
+    // R58：地标完全自主建模——不再沿用模板楼高度/立面，黑匣子整体包住模板体量到 62m
+    var abH = 62.0;
+    // 黑色哑光蜂巢网格外壳（南立面 14 列 × 11 行 + 侧墙主筋；网格加粗提亮成暖白蜂巢）
+    bx('stDarkGray', 127, abH + 0.8, 63, -872, abH / 2, -452);
+    bx('stDarkGray', 130, 1.2, 66, -872, abH + 0.6, -452);
+    for (var gx = -7; gx <= 7; gx++) bx('gateWhite', 0.72, abH - 2.6, 0.6, -872 + gx * 8.6, abH / 2, -420.55);
+    for (var gy = 0; gy < 11; gy++) bx('gateWhite', 124, 0.62, 0.6, -872, 4.4 + gy * 5.4, -420.55);
+    for (var hx = -5; hx <= 5; hx++) bx('stDarkGray', 0.7, abH, 0.7, -872 + hx * 11.6, abH / 2, -420.3);
+    // 正门：28m 宽玻璃闸口 + 金黄色门楣 + 8m 深雨棚 + 台阶 + 发光导流柱（真正能看出来的入口）
+    gl.push(new THREE.BoxGeometry(28, 11.5, 0.8).translate(-872, 5.75, -420.0));
+    bx('awningYellow', 32, 1.1, 1.2, -872, 12.3, -419.8);
+    bx('metal', 31, 0.5, 9.0, -872, 13.2, -416.0);
+    bx('awningYellow', 31.2, 0.28, 9.2, -872, 13.6, -416.0);
+    for (var dp = -2; dp <= 2; dp++) bx('stDarkGray', 0.55, 13.0, 0.8, -872 + dp * 6.8, 6.5, -415.3);
+    for (var dr = 0; dr < 2; dr++) bx('metal', 0.35, 11.2, 0.95, -872 - 3.4 + dr * 6.8, 5.6, -419.6);
+    for (var stp = 0; stp < 4; stp++) stone.push(new THREE.BoxGeometry(34 - stp * 0.6, 0.3, 2.2).translate(-872, 0.15 + (3 - stp) * 0.24, -411.5 - stp * 1.9));
+    bx('gateWhite', 2.2, 1.1, 2.2, -857, 0.55, -409.0); bx('gateWhite', 2.2, 1.1, 2.2, -887, 0.55, -409.0);
+    // 楼顶玻璃温室 + 四层垂直种植架
+    gl.push(new THREE.BoxGeometry(92, 5.6, 30).translate(-872, abH + 3.8, -452));
+    bx('metal', 96, 0.5, 34, -872, abH + 1.1, -452);
+    bx('awningYellow', 94, 0.45, 0.5, -872, abH + 6.6, -436.8);
+    for (var vr = 0; vr < 5; vr++) bx('hedge', 84, 1.2, 2.2, -872, abH + 1.9 + (vr % 3) * 0.2, -463 + vr * 5.2);
+    // 主招牌
+    addSignQuad(-872, 20.0, -419.2, 58, 4.6, 'S', '方岛黑河 · 农业中心');
+    addSignQuad(-872, 15.0, -419.2, 58, 2.4, 'S', '方岛一体化粮食产业基地 · 四层垂直农业');
+    
+    // 物流卡车 ×2 + 装卸月台
+    function truck(x, z, bodyKey) {
+      bx(bodyKey, 2.5, 2.9, 6.4, x, 2.1, z); bx('gateWhite', 2.4, 1.9, 1.9, x, 2.0, z + 4.1);
+      bx('stDarkGray', 2.42, 0.9, 0.08, x, 2.5, z + 5.06);
+      wheel(x - 1.2, z - 2.0, 0.52, 0.52); wheel(x + 1.2, z - 2.0, 0.52, 0.52); wheel(x - 1.2, z + 3.2, 0.52, 0.52); wheel(x + 1.2, z + 3.2, 0.52, 0.52);
+      XF.world.addBox(x, z + 1, 2.8, 9.5, -1, 3.6, 'agri_truck');
+    }
+    truck(-912, -408, 'gateWhite'); truck(-832, -408, 'roofStuff');
+    P.addTree(-940, -424, 0.95); P.addTree(-804, -424, 0.95); P.addTree(-940, -486, 0.95); P.addTree(-802, -486, 0.95);
+    P.addLamp(-930, -400, 0); P.addLamp(-814, -400, 0); P.addBench(-890, -398, 0); P.addBin(-896, -397);
+    addSignQuad(-922, 2.5, -401.5, 6.4, 0.9, 'S', '方岛黑河 · 农业中心  ← 正门');
+    C.addLandmark({ id: 'agri_center', x: -872, z: -448, door: [-872, -420.2] });
+
+    // ---------- 2) 方岛中心图书馆（市中心东侧）----------
+    C.exclRect(376, 456, -112, -21);
+    paveRect(374, 458, -108, -24, 'promPave', 3.8, 0.16);
+    var LB = C.addBuilding({ x: 415, z: -86, w: 64, d: 38, h: 16, style: 'office', tone: 0, door: true, noCap: true });
+    var lbH = 25.5;
+    // R59：完全自主建模外壳——先把模板楼整体包成“石头基座 + 通高玻璃阅览厅 + 白色书脊”，不再露模板立面
+    bx('stoneWall', 67, 6.0, 41, 415, 3.0, -86);
+    bx('gateWhite', 65, 19.5, 40, 415, 15.6, -86);
+    gl.push(new THREE.BoxGeometry(60.5, 17.5, 0.7).translate(415, 15.2, -65.7));
+    for (var mm = -9; mm <= 9; mm++) bx('gateWhite', 0.24, 17.5, 0.9, 415 + mm * 3.15, 15.2, -65.2);
+    for (var mh = 0; mh < 4; mh++) bx('gateWhite', 60.5, 0.22, 0.9, 415, 8.2 + mh * 4.4, -65.2);
+    bx('gateWhite', 68, 1.3, 43, 415, 26.0, -86);
+    bx('awningBlue', 68.4, 0.45, 43.4, 415, 25.3, -86);
+    // 通长玻璃幕墙 + 白色竖向书脊立柱 + 层层挑檐（叠在新外壳前）
+    gl.push(new THREE.BoxGeometry(34, lbH - 11, 0.5).translate(415, lbH / 2 - 1.2, -65.0));
+    for (var lc = -4; lc <= 4; lc++) bx('gateWhite', 1.3, lbH - 1, 1.6, 415 + lc * 6.6, lbH / 2 - 0.4, -64.5);
+    [8.0, 12.2, 16.4].forEach(function (ly) { bx('gateWhite', 66, 0.5, 3.0, 415, ly, -64.2); });
+    // 正门：22m 宽落地玻璃 + 深蓝雨棚 + 台阶
+    gl.push(new THREE.BoxGeometry(22, 8.8, 0.7).translate(415, 4.8, -63.9));
+    for (var ld = -2; ld <= 2; ld++) bx('stDarkGray', 0.35, 8.8, 0.9, 415 + ld * 5.2, 4.8, -63.6);
+    bx('awningBlue', 26, 0.65, 7.2, 415, 9.9, -61.0);
+    bx('gateWhite', 26.2, 0.24, 7.4, 415, 10.28, -61.0);
+    // 屋顶“翻开的书”造型（抬到新外壳顶）
+    bx('gateWhite', 16, 0.9, 10, 405.5, 29.2, -86); bx('gateWhite', 16, 0.9, 10, 424.5, 29.2, -86);
+    bx('gateWhite', 0.9, 4.4, 10, 415, 28.0, -86);
+    bx('awningBlue', 9, 0.4, 7, 415, 27.2, -86);
+    addSignQuad(415, 23.2, -64.2, 36, 2.6, 'S', '方岛中心图书馆');
+    addSignQuad(415, 20.4, -64.2, 30, 1.25, 'S', '阅读 · 科普 · 自习 · 数字资源');
+    // 门前台阶、书本雕塑、长椅
+    for (var ls = 0; ls < 4; ls++) stone.push(new THREE.BoxGeometry(30, 0.28, 2.2).translate(415, 0.14 + ls * 0.26, -61 + ls * 1.4));
+    bx('awningBlue', 3.4, 0.5, 2.4, 392, 1.9, -58.5); bx('gateWhite', 3.2, 0.42, 2.2, 392.1, 2.35, -58.6);
+    bx('awningRed', 2.8, 0.4, 2.0, 392.2, 2.78, -58.7);
+    P.addBench(436, -58, Math.PI); P.addBench(444, -58, Math.PI); P.addTree(386, -98, 0.95); P.addTree(444, -98, 0.95);
+    P.addLamp(382, -56, 0); P.addLamp(448, -56, 0); P.addBin(430, -57);
+    addSignQuad(453, 2.0, -66, 4.8, 0.8, 'S', '中心图书馆站 →');
+    C.addLandmark({ id: 'library', x: 415, z: -84, door: [415, -64.4] });
+
+    // ---------- 3) 方岛青少年创新中心（学城大道西侧）----------
+    C.exclRect(340, 438, -386, -240);
+    paveRect(334, 444, -382, -244, 'promPave', 4.0, 0.16);
+    var IB = C.addBuilding({ x: 388, z: -360, w: 80, d: 42, h: 17, style: 'school', tone: 0, door: true, noCap: true });
+    var ibH = 25.0;
+    // R59：自主建模外壳——蓝色玻璃科技楼包住模板，白色折线檐口
+    bx('gateWhite', 81, 24.5, 43, 388, 12.25, -360);
+    gl.push(new THREE.BoxGeometry(73, 20.5, 0.7).translate(388, 12.2, -338.2));
+    for (var im = -7; im <= 7; im++) bx('gateWhite', 0.28, 20.5, 0.9, 388 + im * 4.9, 12.2, -337.7);
+    for (var ih = 0; ih < 4; ih++) bx('awningBlue', 73, 0.36, 0.9, 388, 4.4 + ih * 5.1, -337.6);
+    bx('gateWhite', 83, 1.4, 45, 388, 25.1, -360);
+    bx('awningBlue', 83.4, 0.5, 45.4, 388, 24.3, -360);
+    // 正门：24m 宽玻璃门厅 + 蓝色雨棚
+    gl.push(new THREE.BoxGeometry(24, 9.5, 0.8).translate(388, 5.0, -337.1));
+    for (var idr = -2; idr <= 2; idr++) bx('awningBlue', 0.55, 9.5, 1.0, 388 + idr * 6, 5.0, -336.7);
+    bx('awningBlue', 28, 0.7, 8, 388, 10.5, -334.2);
+    bx('gateWhite', 28.2, 0.3, 8.2, 388, 10.96, -334.2);
+    // 通高蓝色立柱 + 顶檐
+    gl.push(new THREE.BoxGeometry(64, 6.0, 0.5).translate(388, 5.2, -336.4));
+    for (var ic = -3; ic <= 3; ic++) bx('awningBlue', 1.6, 10.5, 1.6, 388 + ic * 10, 5.25, -335.6);
+    bx('awningBlue', 82, 0.85, 0.7, 388, 22.2, -337.1);
+    bx('gateWhite', 82, 0.55, 2.6, 388, 21.3, -336.6);
+    // 屋顶半球天文台 + 小天线
+    var domeG = new THREE.SphereGeometry(8.5, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+    domeG.translate(388, ibH + 1.0, -360); batch('gateWhite').push(domeG);
+    var slit = new THREE.CylinderGeometry(8.65, 8.65, 1.1, 18, 1, true, 0, 0.7); slit.rotateY(0.4); slit.translate(388, ibH + 6.2, -360); dkg.push(slit);
+    bx('metal', 0.28, 11, 0.28, 414, ibH + 5.8, -370); bx('awningRed', 1.0, 1.0, 1.0, 414, ibH + 11.5, -370);
+    addSignQuad(388, 17.8, -336.8, 48, 3.4, 'S', '方岛青少年创新中心');
+    addSignQuad(388, 14.6, -336.8, 42, 1.5, 'S', '未来之光 · 发明创造展 · 青少年科普');
+    // 广场 KOS 小火箭模型 + 发射架 + 长椅
+    var rk = new THREE.CylinderGeometry(1.5, 1.9, 10, 14); rk.translate(358, 6.6, -332); wh.push(rk);
+    var rc = new THREE.ConeGeometry(1.6, 4.2, 14); rc.translate(358, 13.8, -332); red.push(rc);
+    [-1, 1].forEach(function (sd) { var fin = new THREE.BoxGeometry(0.3, 3.2, 2.2); fin.translate(358 + sd * 1.9, 3.0, -332); blue.push(fin); });
+    bx('stDarkGray', 2.6, 1.2, 2.6, 358, 0.6, -332);
+    addSignQuad(358, 2.4, -329.4, 4.6, 0.9, 'S', 'KOS 火箭模型');
+    P.addTree(352, -374, 0.9); P.addTree(424, -374, 0.9); P.addBench(408, -330, Math.PI); P.addLamp(348, -328, 0); P.addLamp(428, -328, 0);
+    C.addLandmark({ id: 'youth_innovation', x: 388, z: -358, door: [388, -336.4] });
+
+    // ---------- 4) 全息生态互动馆（城东社区北侧）----------
+    C.exclRect(1000, 1106, 424, 588);
+    paveRect(996, 1110, 430, 584, 'promPave', 4.0, 0.16);
+    var EB = C.addBuilding({ x: 1052, z: 452, w: 100, d: 46, h: 16, style: 'shop', tone: 2, door: true, noCap: true });
+    var ebH = 23.5;
+    // R59：自主建模外壳——白色生态方舟体型 + 正面圆形全息主厅（包住模板楼）
+    bx('gateWhite', 101, 23, 47, 1052, 11.5, 452);
+    bx('stoneWall', 102, 3.2, 48, 1052, 1.6, 452);
+    gl.push(new THREE.BoxGeometry(90, 14, 0.7).translate(1052, 11.5, 428.0));
+    for (var em = -6; em <= 6; em++) bx('gateWhite', 1.0, 23.4, 2.0, 1052 + em * 7.7, 11.7, 427.6);
+    bx('awningGreen', 30, 8.4, 0.8, 1018, 6.3, 427.2); bx('awningBlue', 30, 8.4, 0.8, 1086, 6.3, 427.2);
+    // 正门：圆形主厅前的玻璃闸口 + 绿色雨棚
+    gl.push(new THREE.BoxGeometry(20, 9.5, 0.8).translate(1052, 4.9, 427.0));
+    for (var ed = -1; ed <= 1; ed++) bx('stDarkGray', 0.45, 9.5, 0.9, 1052 + ed * 6.2, 4.9, 426.6);
+    bx('awningGreen', 25, 0.7, 7.4, 1052, 10.4, 423.6);
+    bx('gateWhite', 25.2, 0.28, 7.6, 1052, 10.86, 423.6);
+    // 圆形主厅 + 环形全息光带 + 半球玻璃穹顶
+    var hall = new THREE.CylinderGeometry(26, 26, ebH + 2, 30); hall.translate(1052, (ebH + 2) / 2, 452); wh.push(hall);
+    var hdome = new THREE.SphereGeometry(25.6, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2); hdome.translate(1052, ebH + 2, 452); gl.push(hdome);
+    var tr = new THREE.TorusGeometry(27.4, 0.55, 8, 40); tr.rotateX(Math.PI / 2); tr.translate(1052, ebH * 0.55, 452); blue.push(tr);
+    var tr2 = new THREE.TorusGeometry(27.4, 0.42, 8, 40); tr2.rotateX(Math.PI / 2); tr2.translate(1052, ebH * 0.9, 452); blue.push(tr2);
+    // 门口两翼（生态雨林 / 海洋剖面橱窗）
+    bx('gateWhite', 24, ebH - 2, 40, 1016, (ebH - 2) / 2, 452); bx('gateWhite', 24, ebH - 2, 40, 1088, (ebH - 2) / 2, 452);
+    bx('awningGreen', 24, 9, 0.5, 1016, 7, 431.7); bx('awningBlue', 24, 9, 0.5, 1088, 7, 431.7);
+    bx('awningYellow', 22, 2.0, 4.0, 1052, 8.4, 432.5);
+    addSignQuad(1052, ebH + 8.5, 437, 42, 3.4, 'S', '全息生态互动馆');
+    addSignQuad(1052, 7.4, 430.3, 28, 1.2, 'S', '方岛生态恢复区 · 沉浸式科普');
+    P.addTree(1002, 438, 0.9); P.addTree(1102, 438, 0.9); P.addTree(1004, 486, 0.9); P.addTree(1100, 486, 0.9);
+    P.addBench(1028, 486, 0); P.addBench(1076, 486, 0); P.addLamp(1008, 490, 0); P.addLamp(1096, 490, 0);
+    C.addLandmark({ id: 'eco_hall', x: 1052, z: 450, door: [1052, 432] });
   }
 
   function buildParks() {
@@ -2961,6 +3131,7 @@
     // 特殊地标自带专属入口，稍后过滤掉重合的通用店门（避免同一扇门弹两个交互提示）
     buildSpecial();
     buildCivicR51();
+    buildCivicR53();
     buildCivicPlazas();
 
     // ---------- 通用街区填充 ----------

@@ -173,17 +173,18 @@
         '    if (uDiff > 0.75) {',
         '      float vs = fbm2((p1 + su.xz * 0.42) * 1.1) * 1.05;',
         '      if (uUltra > 0.5) vs = fbm3((p1 + su.xz * 0.62) * 0.84) * 1.06;',
-        '      shade = clamp(0.62 + (v1 - vs) * 2.4, 0.18, 1.0);',
-        '      if (uUltra > 0.5) shade = clamp(0.58 + (v1 - vs) * 3.0, 0.12, 1.0);',
+        '      shade = clamp(0.78 + (v1 - vs) * 2.0, 0.45, 1.0);',
+        '      if (uUltra > 0.5) shade = clamp(0.78 + (v1 - vs) * 2.4, 0.42, 1.0);',
         '    }',
         '    float dens = clamp((v1 - thr) / max(0.12, 1.0 - thr), 0.0, 1.0);',
-        '    vec3 cl = mix(vec3(0.52, 0.61, 0.74), vec3(1.0, 0.985, 0.955), shade * (0.62 + 0.38 * (1.0 - dens)));',
-        '    cl = mix(cl, vec3(0.60, 0.66, 0.75), uOvercast * 0.55);',
-        '    cl = mix(cl, uSunColor, 0.16 * sunCut);',
+        // R58：用户定稿——云要白白亮亮，不再灰压压；暗部也抬到亮灰蓝，只有最厚云底略暗
+        '    vec3 cl = mix(vec3(0.84, 0.90, 0.97), vec3(1.0, 0.995, 0.985), clamp(0.35 + shade * 0.75 + (1.0 - dens) * 0.18, 0.0, 1.0));',
+        '    cl = mix(cl, vec3(0.80, 0.85, 0.92), uOvercast * 0.35);',
+        '    cl = mix(cl, uSunColor, 0.10 * sunCut);',
         '    float rim = (1.0 - smoothstep(thr + 0.02, thr + 0.22, v1)) * smoothstep(thr - 0.06, thr + 0.06, v1) * pow(sd, 4.0);',
         '    cl += uSunColor * rim * 0.65 * uSunVis * (1.0 - clamp(uCloudSun, 0.0, 1.0) * 0.5);',
         '    cl = mix(cl, vec3(1.0, 0.86, 0.74), uDusk * 0.42);',
-        '    cl *= mix(0.42, 1.0, clamp(uSunVis + 0.28, 0.0, 1.0));',
+        '    cl *= mix(0.66, 1.0, clamp(uSunVis + 0.28, 0.0, 1.0));',
         '    col = mix(col, cl, cm * (0.84 + 0.16 * uOvercast));',
         // 高层卷云改成低对比薄纱，和积云层连续过渡，不再是一条条贴上去的白带
         '    if (yy > 0.03 && uLite < 0.5) {',
@@ -454,7 +455,10 @@
     // 天空王国在云海之上，方岛那套海雾套过来会像蒙了一层白纱
     var P0 = XF.player;
     S.inSkyCity = !!(P0 && P0.x > 5000 && P0.y > 200);
-    if (S.inSkyCity) fogD *= 0.42;
+    // R59：1–5 号附属岛同属城市近海，不该被海雾糊成白纱
+    S.inSatIsles = !!(P0 && P0.x > 1500 && P0.x < 2900 && P0.z > -900 && P0.z < 1300 && P0.y < 200);
+    if (S.inSkyCity) fogD *= 0.36;
+    else if (S.inSatIsles) fogD *= 0.5;
     else fogD *= 1 + mornAmt * 0.26 * (S._mistQ || 0);
     st.fogDensity = fogD;
     if (!XF.engine.scene.fog) XF.engine.scene.fog = new THREE.FogExp2(C.fog.getHex(), fogD);

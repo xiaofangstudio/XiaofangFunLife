@@ -277,11 +277,13 @@
     if (!s.quality) {
       if (_pr.software) { s.quality = 'low'; s.post = false; s.resScale = 0.55; s.viewDist = 380; }
       else if (_pr.mobile) { s.quality = 'medium'; s.post = false; s.resScale = 0.8; s.viewDist = 460; }
+      else if (_pr.weak) { s.quality = 'high'; s.post = true; s.viewDist = 720; }
       else { s.quality = 'ultra'; s.post = true; s.viewDist = 1400; }
     }
     // R36/R37：电脑端旧存档一次性升级到「超高画质 + 1400m 远视距 + 高级后期」
+    // R59：核显轻薄本升级到「高画质 + 720m」——UHD/610M 级核显跑不动 1.25x 超采样 + 1400m
     if (!_pr.software && !_pr.mobile && !s.qv) {
-      s.quality = 'ultra'; s.post = true; s.viewDist = Math.max(s.viewDist || 720, 1400); s.qv = 37;
+      s.quality = _pr.weak ? 'high' : 'ultra'; s.post = true; s.viewDist = Math.max(s.viewDist || 720, _pr.weak ? 720 : 1400); s.qv = 37;
       try { S.writeSettings(s); } catch (eM) { }
     }
     if (s.quality) { E.setQuality(s.quality); }

@@ -414,10 +414,13 @@
     var rg = this.region || 'fang';
     var base = rg === 'fang' ? ((XF.data && XF.data.pois) || []) : (Mp._REGION_POIS[rg] || []);
     base = base.slice();
-    if (rg === 'sky' && Mp.view.s < 0.14) {
-      // 全图尺度只留枢纽级点位，避免核心区二十多个点挤成一团字
-      var MAJOR = { '天空王国新城枢纽站': 1, '观云台': 1 };
-      base = base.filter(function (p) { return MAJOR[p.name]; });
+    if (rg === 'sky' && Mp.view.s < 0.16) {
+      // 全图尺度只把核心区（枢纽/广场/酒店/纪念馆/观云台）那二十多个挤在一起的 POI 收起来，
+      // 学院、农场、牧场、湿地、森林、机场、云边新家等全图级地标必须照常显示。
+      base = base.filter(function (p) { return !(Math.abs(p.x - SKX) < 260 && p.z > SKZ - 200 && p.z < SKZ + 380); });
+      var EX0 = XF.world && XF.world.skyExpanse, names0 = {};
+      base.forEach(function (p) { names0[p.name] = 1; });
+      if (EX0 && EX0.pois) EX0.pois.forEach(function (p) { if (p && !names0[p.name]) { names0[p.name] = 1; base.push(p); } });
     }
     if (rg === 'sky') {
       var EX = XF.world && XF.world.skyExpanse, names = {};
@@ -1186,10 +1189,10 @@
       { x: SKX - 44, z: SKZ + 46, name: 'B1 新城广场西站', kind: 'station', sub: '环新城线', area: 'B1 环线' },
       { x: SKX + 2600, z: SKZ + 1200, name: '云脊路 · 南北主干道', kind: 'road', sub: '贯穿全城的宽阔大道', area: '主干道' },
       { x: SKX + 7000, z: SKZ + 2600, name: '天光坛', kind: 'plaza', sub: '中央广场 · 音乐矩阵喷泉 · 全息雕塑', area: '城心' },
-      { x: SKX + 4200, z: SKZ + 5200, name: '天空学院', kind: 'school', sub: '主塔 · 教学楼 · 图书馆', area: '文教区' },
-      { x: SKX + 10100, z: SKZ + 5400, name: '云栖老年社区', kind: 'home', sub: '低层住宅 · 花园 · 棋室', area: '西区' },
-      { x: SKX + 10500, z: SKZ - 600, name: '新城生态农场', kind: 'park', sub: '实验田 · 生态公园', area: '东郊' },
-      { x: SKX + 2600, z: -3330 + 7340 / 2 + 2600, name: '清洁能源区', kind: 'landmark', sub: '雪山脚下 · 干净能源', area: '北缘' },
+      { x: SKX + 4200, z: SKZ + 4100, name: '天空学院', kind: 'school', sub: '主塔 · 教学楼 · 图书馆', area: '文教区' },
+      { x: SKX + 10100, z: SKZ + 3800, name: '云栖老年社区', kind: 'home', sub: '低层住宅 · 花园 · 棋室', area: '西区' },
+      { x: SKX + 10500, z: SKZ - 900, name: '新城生态农场', kind: 'park', sub: '实验田 · 生态公园', area: '东郊' },
+      { x: SKX + 2600, z: SKZ + 4240, name: '清洁能源区', kind: 'landmark', sub: '雪山脚下 · 干净能源', area: '北缘' },
       { x: SKX + 1500, z: SKZ - 2000, name: '云栖住宅区', kind: 'home', sub: '低层住宅 · 街心花园', area: '西南' },
       { x: SKX + 9800, z: SKZ + 1200, name: '新城商业街', kind: 'shop', sub: '店铺 · 餐饮 · 云上生活', area: '东区' }
     ]
@@ -1552,6 +1555,60 @@
     // 2) 核心区详图底印（精细化的一小块）
     stdFoot(ctx, function (c) { return c.tag === 'building' && Math.abs(c.minX - S.x) < 300; });
 
+    // 2.5) R56：160km² 国土分区底色——森林/湿地/牧场/农场/温室 + 全岛楼群底印（之前只画了核心区 300m，才显得像只有空街道）
+    if (EX) {
+      function useEll(c, fill, stroke, lbl, sub, col) {
+        if (!c) return;
+        var cx0 = Mp.sx(c.x), cy0 = Mp.sy(c.z), rrx = c.rx * s, rry = c.rz * s;
+        if (rrx < 2 || rry < 2) return;
+        ctx.save(); ctx.beginPath(); ctx.ellipse(cx0, cy0, rrx, rry, 0, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill();
+        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+        ctx.restore();
+        if (lbl && rrx > 22) {
+          ctx.font = '700 ' + Math.max(8, Math.min(12, 8 + rrx * 0.04)) + 'px ' + MAP_FONT;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = col || 'rgba(32,86,64,.72)';
+          ctx.fillText(lbl, cx0, cy0 - (sub ? 6 : 0));
+          if (sub) ctx.fillText(sub, cx0, cy0 + 7);
+        }
+      }
+      useEll(EX.forest, 'rgba(150,196,146,.72)', 'rgba(86,142,102,.7)', '云岭森林', '自然栖息地', 'rgba(28,82,52,.82)');
+      useEll(EX.wetland, 'rgba(154,214,222,.72)', 'rgba(88,160,176,.75)', '云海湿地', '生态观测站', 'rgba(24,82,100,.82)');
+      useEll(EX.innovation, 'rgba(190,226,168,.7)', 'rgba(104,156,92,.6)', '农业科创', '立体森林温室', 'rgba(38,92,48,.78)');
+      if (EX.ranch) {
+        var rcx = Mp.sx(EX.ranch.x), rcy = Mp.sy(EX.ranch.z), rrw = EX.ranch.rx * s, rrh = EX.ranch.rz * s;
+        ctx.fillStyle = 'rgba(196,222,150,.78)'; ctx.fillRect(rcx - rrw, rcy - rrh, rrw * 2, rrh * 2);
+        ctx.strokeStyle = 'rgba(150,122,72,.85)'; ctx.lineWidth = 1.2; ctx.strokeRect(rcx - rrw, rcy - rrh, rrw * 2, rrh * 2);
+        if (rrw > 18) {
+          ctx.font = '700 10px ' + MAP_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(92,52,28,.85)';
+          ctx.fillText('云顶生态牧场', rcx, rcy - 5); ctx.fillText('养殖场 · 雪花牛', rcx, rcy + 8);
+        }
+      }
+      // 云上机场跑道/航站楼示意
+      if (EX.airport) {
+        var apx = Mp.sx(EX.airport.x), apy = Mp.sy(EX.airport.z);
+        ctx.fillStyle = 'rgba(176,196,208,.9)';
+        ctx.fillRect(apx - 380 * s, apy + 112 * s, 1200 * s, 76 * s);
+        ctx.fillStyle = '#bccdd9';
+        ctx.fillRect(apx - 260 * s, apy - 160 * s, 520 * s, 180 * s);
+        if (s > 0.035) {
+          ctx.font = '700 10px ' + MAP_FONT; ctx.fillStyle = 'rgba(38,74,96,.82)'; ctx.textAlign = 'center';
+          ctx.fillText('云上机场', apx, apy - 180 * s);
+        }
+      }
+      // 全岛真实楼群底印：碰撞盒遍历整块台地，太小的楼在缩小时也至少画 1.3px，避免“只有街道没有楼”
+      var cols0 = (XF.world && XF.world.colliders) || [];
+      ctx.fillStyle = 'rgba(150,174,196,.95)';
+      for (var bi0 = 0; bi0 < cols0.length; bi0++) {
+        var cc = cols0[bi0];
+        if (cc.type !== 'box' || (cc.tag !== 'building' && cc.tag !== 'barn')) continue;
+        if (cc.minX < EX.x0 || cc.maxX > EX.x1 || cc.minZ < EX.z0 || cc.maxZ > EX.z1) continue;
+        var bx0 = Mp.sx(cc.minX), by0 = Mp.sy(cc.minZ);
+        var bw0 = (cc.maxX - cc.minX) * s, bd0 = (cc.maxZ - cc.minZ) * s;
+        var rw0 = Math.max(1.5, bw0), rh0 = Math.max(1.5, bd0);
+        ctx.fillRect(bx0 + (bw0 - rw0) / 2, by0 + (bd0 - rh0) / 2, rw0, rh0);
+      }
+    }
+
     // 3) 160km² 路网：云脊路纵贯南北 + 东西向宽街 + 南北向大道
     if (EX) {
       var ridgeX = S.x + 2600;
@@ -1614,8 +1671,8 @@
     stdCompass(ctx, w, h);
     stdScale(ctx, w, h);
     stdMiniLegend(ctx, w, h, [
-      { col: '#168aa8', dash: [6, 5], label: 'S1 云海快线' },
-      { col: '#8fb2c6', dash: [6, 5], label: 'B1 环新城线' },
+      { col: '#168aa8', dash: [6, 5], label: 'S1 云海快线（无人巴士）' },
+      { col: '#8fb2c6', dash: [6, 5], label: 'B1 环新城线（核心区巴士）' },
       { col: '#b3c4d0', dash: [], label: '云脊路 / 宽街' },
       { col: '#d4548f', dash: [], label: '关键人物' }
     ]);

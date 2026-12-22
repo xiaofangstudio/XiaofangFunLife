@@ -761,106 +761,134 @@
   };
   // ---------- 方岛之眼 ----------
   T.buildEye = function (scene) {
+    // R58：方岛之眼重做——原型深圳平安金融中心：八边形圆角方形塔身、四根巨柱、收分塔冠与尖顶，
+    // 物理逻辑：观景层收在塔身顶部附近（约 254m）而不是半腰外挂一个 27m 大圆环。
     var EX = 150, EZ = 255;
-    var g = new THREE.Group(); g.position.set(EX, 0, EZ);
-    // 基座广场
-    var plaza = new THREE.Mesh(new THREE.CylinderGeometry(30, 30.5, 0.3, 40), new THREE.MeshStandardMaterial({ color: 0xc9ced2, roughness: 0.8 }));
-    plaza.position.y = 0.15; plaza.receiveShadow = true; g.add(plaza);
-    var plaza2 = new THREE.Mesh(new THREE.CylinderGeometry(20, 20.5, 0.35, 32), new THREE.MeshStandardMaterial({ color: 0x9db9c9, roughness: 0.5, metalness: 0.3 }));
-    plaza2.position.y = 0.32; g.add(plaza2);
-    // 主塔：分段渐细 + 扭纹
-    var towerMat = new THREE.MeshStandardMaterial({ color: 0xa9c7dc, roughness: 0.22, metalness: 0.72 });
-    var segs = 26;
-    for (var i = 0; i < segs; i++) {
-      var y0 = 0.5 + i * 11.1, r0 = 10.5 - i * 0.24, r1 = 10.5 - (i + 1) * 0.24;
-      var seg = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, 11.1, 12, 1, true), towerMat);
-      seg.position.y = y0 + 5.55; seg.rotation.y = i * 0.14; seg.castShadow = i < 8; g.add(seg);
-      // 螺旋发光带
-      if (i % 3 === 0) {
-        var band = new THREE.Mesh(new THREE.TorusGeometry(r0 + 0.25, 0.22, 4, 16), new THREE.MeshBasicMaterial({ color: 0x7fe4ff }));
-        band.rotation.x = Math.PI / 2; band.position.y = y0 + 0.5; g.add(band);
-      }
+    var g = new THREE.Group(); g.name = 'fangdaoEye'; g.position.set(EX, 0, EZ);
+    function std(c, r, m) { return new THREE.MeshStandardMaterial({ color: c, roughness: r === undefined ? 0.35 : r, metalness: m || 0 }); }
+    var matGlass = std(0x73a9c7, 0.16, 0.62);
+    var matGlassDark = std(0x315f7a, 0.12, 0.58);
+    var matSilver = std(0xdbe6ec, 0.26, 0.82);
+    var matWarm = new THREE.MeshBasicMaterial({ color: 0xffe7b4 });
+    var matGlow = new THREE.MeshBasicMaterial({ color: 0x8fe8ff });
+    var matPlaza = std(0xc7d0d4, 0.82, 0.05);
+    var matPlaza2 = std(0x9fb5c2, 0.6, 0.22);
+
+    // 1) 基座广场：双层圆形铺装 + 环形树池线
+    var plaza = new THREE.Mesh(new THREE.CylinderGeometry(34, 34.6, 0.3, 48), matPlaza); plaza.position.y = 0.15; plaza.receiveShadow = true; g.add(plaza);
+    var plaza2 = new THREE.Mesh(new THREE.CylinderGeometry(24, 24.6, 0.36, 40), matPlaza2); plaza2.position.y = 0.33; g.add(plaza2);
+    for (var pr = 0; pr < 4; pr++) {
+      var prm = new THREE.Mesh(new THREE.TorusGeometry(28 + pr * 1.4, 0.12, 4, 56), matGlow);
+      prm.rotation.x = Math.PI / 2; prm.position.y = 0.36; g.add(prm);
     }
-    // 三条螺旋外肋（细管）
-    for (var h = 0; h < 3; h++) {
+
+    // 2) 裙楼（八边形玻璃大厅，高 13m）+ 正门闸口 + 雨棚
+    var podium = new THREE.Mesh(new THREE.CylinderGeometry(21.5, 24.5, 13, 8), matGlassDark);
+    podium.rotation.y = Math.PI / 8; podium.position.y = 7.4; podium.castShadow = true; g.add(podium);
+    var podiumCap = new THREE.Mesh(new THREE.CylinderGeometry(23.2, 23.2, 1.1, 8), matSilver);
+    podiumCap.rotation.y = Math.PI / 8; podiumCap.position.y = 14.3; g.add(podiumCap);
+    // 裙楼竖向银色肋条
+    for (var pm = 0; pm < 8; pm++) {
+      var pa = pm / 8 * Math.PI * 2 + Math.PI / 8;
+      var pil = new THREE.Mesh(new THREE.BoxGeometry(1.25, 12.6, 1.25), matSilver);
+      pil.position.set(Math.cos(pa) * 21.8, 7.6, Math.sin(pa) * 21.8); pil.rotation.y = -pa; g.add(pil);
+    }
+    // 正门玻璃幕墙 + 金黄色门楣
+    var doorGlass = new THREE.Mesh(new THREE.BoxGeometry(20, 10.4, 0.6), matGlass); doorGlass.position.set(0, 5.5, 19.9); g.add(doorGlass);
+    var doorMull = new XF.world.Builder();
+    for (var dm = -2; dm <= 2; dm++) doorMull.box(0.4, 10.4, 0.7, dm * 4.4, 5.5, 20.0);
+    doorMull.box(21, 0.5, 0.7, 0, 10.7, 20.0); doorMull.box(21, 0.5, 0.7, 0, 0.4, 20.0);
+    g.add(doorMull.mesh(matSilver, false, false));
+    var canopy = new THREE.Mesh(new THREE.BoxGeometry(26, 0.75, 9), matSilver); canopy.position.set(0, 13.4, 22.5); g.add(canopy);
+    var canopyEdge = new THREE.Mesh(new THREE.BoxGeometry(26.3, 0.22, 9.3), new THREE.MeshBasicMaterial({ color: 0xffe2a0 })); canopyEdge.position.set(0, 13.0, 22.5); g.add(canopyEdge);
+    [-11.5, 11.5].forEach(function (cx) { var col = new THREE.Mesh(new THREE.BoxGeometry(1.1, 12.6, 1.1), matSilver); col.position.set(cx, 6.4, 26.2); g.add(col); });
+    var esign = new THREE.Mesh(new THREE.PlaneGeometry(15, 2.4), new THREE.MeshBasicMaterial({ map: M.textTexture('方岛之眼 · 观光层 255m', { w: 768, h: 128, bg: '#eef8fc', fg: '#0d5d7a', size: 50 }), toneMapped: false }));
+    esign.position.set(0, 12.1, 27.05); g.add(esign);
+
+    // 3) 塔身：八边形收分玻璃幕墙（底宽 30m → 顶宽 18m，282m 高）
+    var TOWER_BOTTOM = 13.6, TOWER_TOP = 282;
+    var SEGS = 28, SH = (TOWER_TOP - TOWER_BOTTOM) / SEGS;
+    function radAt(y) {
+      var t = Math.max(0, Math.min(1, (y - TOWER_BOTTOM) / (TOWER_TOP - TOWER_BOTTOM)));
+      return 15.0 * Math.pow(1 - t * 0.39, 0.86);   // 15.0 → 9.15，下粗上细、收分略带弧度
+    }
+    for (var si = 0; si < SEGS; si++) {
+      var y0 = TOWER_BOTTOM + si * SH, y1 = y0 + SH;
+      var r0 = radAt(y0), r1 = radAt(y1);
+      var seg = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, SH + 0.05, 8, 1, true), (si % 4 === 3) ? matGlassDark : matGlass);
+      seg.position.y = (y0 + y1) / 2; seg.castShadow = si < 10; g.add(seg);
+      var slab = new THREE.Mesh(new THREE.CylinderGeometry(r1 + 0.13, r1 + 0.13, 0.32, 8), matSilver);
+      slab.position.y = y1; slab.rotation.y = 0; g.add(slab);
+    }
+    // 塔身竖向肋：8 个角柱 + 4 根巨柱（平安标志性的竖向线条）
+    for (var cr = 0; cr < 8; cr++) {
+      var ca = cr / 8 * Math.PI * 2;
       var pts = [];
-      for (var t = 0; t <= 60; t++) {
-        var yy = 4 + t / 60 * 284;
-        var rr = 11.2 - t / 60 * 6.8;
-        var aa = t / 60 * Math.PI * 2 * 1.6 + h * Math.PI * 2 / 3;
-        pts.push(new THREE.Vector3(Math.cos(aa) * rr, yy, Math.sin(aa) * rr));
+      for (var tt = 0; tt <= 12; tt++) {
+        var yy = TOWER_BOTTOM + (TOWER_TOP - TOWER_BOTTOM) * tt / 12;
+        var rr = radAt(yy) + 0.18;
+        pts.push(new THREE.Vector3(Math.cos(ca) * rr, yy, Math.sin(ca) * rr));
       }
-      var hc = new THREE.CatmullRomCurve3(pts);
-      var rib = new THREE.Mesh(new THREE.TubeGeometry(hc, 70, 0.28, 5, false), new THREE.MeshStandardMaterial({ color: 0xd8edf8, roughness: 0.2, metalness: 0.8 }));
-      g.add(rib);
+      var tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, (cr % 2 === 0) ? 0.62 : 0.36, 6, false), matSilver);
+      g.add(tube);
     }
-    // 圆环观景舱（y ≈ 242）
-    var ringY = 242;
-    var ringMat = new THREE.MeshStandardMaterial({ color: 0xb6d3e4, roughness: 0.18, metalness: 0.75 });
-    var ring = new THREE.Mesh(new THREE.TorusGeometry(27, 4.0, 10, 48), ringMat);
-    ring.rotation.x = Math.PI / 2; ring.position.y = ringY; g.add(ring);
-    var ringGlass = new THREE.Mesh(new THREE.TorusGeometry(27, 3.3, 8, 48), new THREE.MeshStandardMaterial({ color: 0x2a6f96, roughness: 0.08, metalness: 0.5 }));
-    ringGlass.rotation.x = Math.PI / 2; ringGlass.position.y = ringY; g.add(ringGlass);
-    var ringGlow = new THREE.Mesh(new THREE.TorusGeometry(31.2, 0.28, 5, 48), new THREE.MeshBasicMaterial({ color: 0x8feaff }));
-    ringGlow.rotation.x = Math.PI / 2; ringGlow.position.y = ringY; g.add(ringGlow);
+    // 塔身横向暖光带（每 4 层一圈，只亮前 3/4 高度，物理上是设备层/灯带）
+    for (var lv = 4; lv < SEGS; lv += 4) {
+      var ly = TOWER_BOTTOM + lv * SH;
+      var lr = radAt(ly) + 0.16;
+      var lrng = new THREE.Mesh(new THREE.CylinderGeometry(lr, lr, 0.34, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe9b8, transparent: true, opacity: 0.75 }));
+      lrng.position.y = ly; g.add(lrng);
+    }
+
+    // 4) 高空观光层（254m，收在塔身顶部附近，宽 29m；不是半腰的巨型甜甜圈）
+    var ringY = 254;
+    var ringBase = new THREE.Mesh(new THREE.CylinderGeometry(15.6, 13.4, 1.1, 24), matSilver); ringBase.position.y = ringY - 4.2; g.add(ringBase);
+    var ringGlass = new THREE.Mesh(new THREE.CylinderGeometry(14.6, 14.9, 7.2, 24, 1, true), matGlassDark); ringGlass.position.y = ringY; g.add(ringGlass);
+    for (var rw = 0; rw < 24; rw++) {
+      var rwa = rw / 24 * Math.PI * 2;
+      var win = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.7, 0.25), matWarm);
+      win.position.set(Math.cos(rwa) * 14.85, ringY + 0.5, Math.sin(rwa) * 14.85); win.lookAt(0, ringY + 0.5, 0); g.add(win);
+    }
+    var ringTop = new THREE.Mesh(new THREE.CylinderGeometry(16.4, 14.2, 1.2, 24), matSilver); ringTop.position.y = ringY + 4.3; g.add(ringTop);
+    var ringGlow = new THREE.Mesh(new THREE.TorusGeometry(16.55, 0.25, 6, 48), matGlow); ringGlow.rotation.x = Math.PI / 2; ringGlow.position.y = ringY + 4.9; g.add(ringGlow);
     T.eyeRingGlow = ringGlow;
-    // 环上窗灯
-    for (var w = 0; w < 18; w++) {
-      var wa = w / 18 * Math.PI * 2;
-      var wm = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 0.3), new THREE.MeshBasicMaterial({ color: 0xffe9b0 }));
-      wm.position.set(Math.cos(wa) * 29.6, ringY, Math.sin(wa) * 29.6); wm.lookAt(0, ringY, 0); g.add(wm);
+    var ringSky = new THREE.Mesh(new THREE.TorusGeometry(14.9, 0.18, 5, 40), matGlow); ringSky.rotation.x = Math.PI / 2; ringSky.position.y = ringY - 4.1; g.add(ringSky);
+
+    // 5) 塔冠：收分八边形冠体 + 8 片竖向鳍 + 尖顶 + 航空障碍灯（对应平安顶部）
+    var crown = new THREE.Mesh(new THREE.CylinderGeometry(7.0, 9.15, 18, 8, 1, true), matGlassDark); crown.position.y = TOWER_TOP + 9; g.add(crown);
+    for (var fn = 0; fn < 8; fn++) {
+      var fa = fn / 8 * Math.PI * 2;
+      var fin = new THREE.Mesh(new THREE.BoxGeometry(1.15, 23, 1.7), matSilver);
+      var fr = 7.2 + (fn % 2) * 1.2;
+      fin.position.set(Math.cos(fa) * fr, TOWER_TOP + 10.5, Math.sin(fa) * fr); fin.rotation.y = -fa; fin.rotation.z = 0.05 * Math.cos(fa); g.add(fin);
     }
-    // 尖顶 (290 → 318)
-    var spire = new THREE.Mesh(new THREE.ConeGeometry(4.2, 26, 10), towerMat); spire.position.y = 300; g.add(spire);
-    var beacon = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 10), new THREE.MeshBasicMaterial({ color: 0xff6a6a })); beacon.position.y = 315; g.add(beacon);
+    var cap = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 7.0, 4.6, 8), matSilver); cap.position.y = TOWER_TOP + 20.2; g.add(cap);
+    var spire = new THREE.Mesh(new THREE.ConeGeometry(2.4, 22, 8), matSilver); spire.position.y = TOWER_TOP + 33.4; g.add(spire);
+    var beacon = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff6a6a })); beacon.position.y = TOWER_TOP + 44.6; g.add(beacon);
     T.eyeBeacon = beacon;
-    // 底部入口雨棚
-    var entrance = new THREE.Mesh(new THREE.BoxGeometry(14, 4.6, 8), new THREE.MeshStandardMaterial({ color: 0xe8edf0, roughness: 0.5 }));
-    entrance.position.set(0, 2.3, 14); g.add(entrance);
-    var esign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.6), new THREE.MeshBasicMaterial({ map: M.textTexture('方岛之眼 · 观光层', { w: 512, h: 128, bg: '#eef8fc', fg: '#0d5d7a', size: 52 }), toneMapped: false }));
-    esign.position.set(0, 4.9, 18.05); g.add(esign);
-    // 考据：小方趣生活1 第12/17/110章 方岛之眼：塔基银灰裙摆 / 塔身竖向分格暖白灯带 / 大厅VIP门·纪念品店·导览牌·排队护栏
+
+    // 6) 裙楼两侧：纪念品店门头 + VIP 侧门（保留原有交互点位的物理位置）
     var brassMat = new THREE.MeshStandardMaterial({ color: 0xc9a45c, roughness: 0.32, metalness: 0.75 });
-    var skirt = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 14.5, 5.2, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0xc3d3de, roughness: 0.3, metalness: 0.7 }));
-    skirt.position.y = 2.6; g.add(skirt);
-    var skirtRing = new THREE.Mesh(new THREE.TorusGeometry(14.6, 0.3, 5, 36), new THREE.MeshStandardMaterial({ color: 0xd9e6ee, roughness: 0.35, metalness: 0.6 }));
-    skirtRing.rotation.x = Math.PI / 2; skirtRing.position.y = 0.35; g.add(skirtRing);
-    // 塔身竖向分格 + 暖白轮廓灯带
-    var mullB = new XF.world.Builder();
-    for (var e3 = 0; e3 < 12; e3++) {
-      var ea = e3 / 12 * Math.PI * 2;
-      var mg = new THREE.BoxGeometry(0.18, 260, 0.18);
-      mg.rotateY(ea); mg.translate(Math.cos(ea) * 9.6, 135, Math.sin(ea) * 9.6); mullB.add(mg);
-    }
-    g.add(mullB.mesh(new THREE.MeshBasicMaterial({ color: 0xfff1cf }), false, false));
-    // VIP 侧门（浮雕金属门 + 香槟金门套 + 深色地毯条）
-    var vipDoor = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.2, 0.25), new THREE.MeshStandardMaterial({ color: 0x6e7f8a, roughness: 0.35, metalness: 0.7 }));
-    vipDoor.position.set(8.8, 1.6, 14.35); g.add(vipDoor);
-    var vipFrameB = new XF.world.Builder();
-    [[-1.45, 1.6], [1.45, 1.6]].forEach(function (fp) { var fpG = new THREE.BoxGeometry(0.22, 3.6, 0.3); fpG.translate(8.8 + fp[0], fp[1], 14.4); vipFrameB.add(fpG); });
-    var topF = new THREE.BoxGeometry(3.1, 0.24, 0.3); topF.translate(8.8, 3.55, 14.4); vipFrameB.add(topF);
-    g.add(vipFrameB.mesh(brassMat, true, false));
-    var vipCarpet = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 4.4), new THREE.MeshStandardMaterial({ color: 0x3a3230, roughness: 0.9 }));
-    vipCarpet.rotation.x = -Math.PI / 2; vipCarpet.position.set(8.8, 0.33, 16.8); g.add(vipCarpet);
-    // 纪念品店门头 + 小招牌（大厅左侧）
-    var shopAwn = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.24, 1.6), new THREE.MeshStandardMaterial({ color: 0xead9bd, roughness: 0.7 }));
-    shopAwn.position.set(-9.2, 3.0, 14.6); g.add(shopAwn);
-    var shopSign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.0), new THREE.MeshBasicMaterial({ map: M.textTexture('纪念品 · 方岛之眼', { w: 512, h: 128, bg: '#fff6e6', fg: '#8a5a2b', size: 52 }), toneMapped: false }));
-    shopSign.position.set(-9.2, 3.9, 15.35); g.add(shopSign);
+    var vipDoor = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.4, 0.25), std(0x546b78, 0.3, 0.7)); vipDoor.position.set(11.2, 1.9, 20.85); g.add(vipDoor);
+    [[-1.5, 1.9], [1.5, 1.9]].forEach(function (fp) { var fpM = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.8, 0.3), brassMat); fpM.position.set(11.2 + fp[0], fp[1], 20.9); g.add(fpM); });
+    var topM = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.26, 0.3), brassMat); topM.position.set(11.2, 3.85, 20.9); g.add(topM);
+    var shopAwn = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.3, 1.7), std(0xead9bd, 0.7)); shopAwn.position.set(-11.4, 3.4, 21.1); g.add(shopAwn);
+    var shopSign = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.1), new THREE.MeshBasicMaterial({ map: M.textTexture('纪念品 · 方岛之眼', { w: 512, h: 128, bg: '#fff6e6', fg: '#8a5a2b', size: 52 }), toneMapped: false }));
+    shopSign.position.set(-11.4, 4.25, 21.95); g.add(shopSign);
     // 导览立牌 + 排队护栏
-    var guide = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.6, 1.1), new THREE.MeshStandardMaterial({ color: 0x2f6b86, roughness: 0.5, metalness: 0.3 }));
-    guide.position.set(-4.6, 1.1, 19.2); g.add(guide);
-    var guideFace = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.3), new THREE.MeshBasicMaterial({ map: M.textTexture('导览 · 观光层 315m', { w: 384, h: 256, bg: '#eef8fc', fg: '#0d5d7a', size: 34 }), toneMapped: false }));
-    guideFace.position.set(-4.6, 1.1, 19.1); guideFace.rotation.y = Math.PI; g.add(guideFace);
+    var guide = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.8, 1.15), std(0x2f6b86, 0.5, 0.3)); guide.position.set(-5.6, 1.2, 24.2); g.add(guide);
+    var guideFace = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.4), new THREE.MeshBasicMaterial({ map: M.textTexture('导览 · 观光层 255m', { w: 384, h: 256, bg: '#eef8fc', fg: '#0d5d7a', size: 34 }), toneMapped: false }));
+    guideFace.position.set(-5.6, 1.25, 23.62); guideFace.rotation.y = Math.PI; g.add(guideFace);
     var railB = new XF.world.Builder();
-    [-2.5, -0.5, 1.5, 3.5].forEach(function (rx) { var st = new THREE.CylinderGeometry(0.06, 0.07, 1.0, 8); st.translate(rx, 0.5, 17.4); railB.add(st); });
-    [-1.5, 0.5, 2.5].forEach(function (rx) { var rl = new THREE.BoxGeometry(1.6, 0.08, 0.1); rl.translate(rx, 0.95, 17.4); railB.add(rl); });
-    g.add(railB.mesh(new THREE.MeshStandardMaterial({ color: 0xe6edf2, roughness: 0.4, metalness: 0.3 }), true, false));
+    for (var rx = -8.5; rx <= 8.5; rx += 1.7) railB.box(0.12, 1.05, 0.12, rx, 0.55, 24.6);
+    railB.box(17.4, 0.1, 0.12, 0, 1.05, 24.6);
+    g.add(railB.mesh(matSilver, true, false));
     scene.add(g);
     T.eye = g;
-    XF.world.addCircle(EX, EZ, 11.2, -1, 320, 'eye_tower');
-    T.eyeEntrance = { x: EX, z: EZ + 18 };
+    XF.world.addCircle(EX, EZ, 17.2, -1, 330, 'eye_tower');
+    T.eyeEntrance = { x: EX, z: EZ + 26 };
   };
+
   // ============================================================
   // 真空管道 · 磁悬浮「信风号」II（R34 重设计）
   //   原型：磁悬浮——无轮无钩爪，悬浮裙板 + 导向翼，车底青色悬浮光缝
@@ -1219,6 +1247,19 @@
         }
       };
       RT.routes.vac = T.vacRoute;
+      // R58：信风号正常购票乘车——方岛站台 & 云上中转站各一台自助售票机（20 方币/单程，出站作废）
+      if (XF.game && XF.game.registerInteractable) {
+        var buyVacTicket = function () {
+          var P = XF.player; if (!P) return;
+          if (P.vacTicket) { if (XF.ui.hud) XF.ui.hud.toast('已持有信风号车票，直接到站台候车即可（列车停靠约 30 秒）'); return; }
+          if (XF.game.spend && !XF.game.spend(20)) { if (XF.ui.hud) XF.ui.hud.toast('方币不够了…信风号车票 20 方币'); return; }
+          P.vacTicket = true;
+          if (XF.ui.hud) XF.ui.hud.toast('🎫 已购买信风号车票（20 方币 · 方岛 ⇄ 云上中转站）——列车进站停稳后按 E 上车');
+          if (XF.audio && XF.audio.ready) XF.audio.sfx('ui');
+        };
+        XF.game.registerInteractable({ id: 'vac_ticket_fang', x: px0 + 6, z: pz0 + 4, y: T.PLAT_Y, r: 5.5, label: '🎫 自助售票机 · 信风号（20 方币）', action: buyVacTicket });
+        XF.game.registerInteractable({ id: 'vac_ticket_sky', x: SKY.x + 74, z: SKY.z + 35.5, y: SKY.y + 6.6, r: 5.5, label: '🎫 自助售票机 · 信风号（20 方币）', action: buyVacTicket });
+      }
     }
   };
 

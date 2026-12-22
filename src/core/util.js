@@ -44,12 +44,28 @@
     on(e, ev, fn, opt) { e.addEventListener(ev, fn, opt || false); return fn; },
 
     // ---------- Canvas 贴图 ----------
-    canvas: function (w, h, draw) {
-      var c = document.createElement('canvas');
-      c.width = w; c.height = h;
-      var ctx = c.getContext('2d');
-      if (draw) draw(ctx, w, h);
-      return c;
+    // r56：程序化纹理统一持久缓存入口。
+    // key = 尺寸 + draw 函数源码哈希：代码升级后源码变 → key 变 → 旧缓存自动失效重建。
+    // 第 4 参传 false 可显式跳过缓存（给真正依赖会话动态状态的绘制留逃生口）。
+    // cache.init() 没完成前（首次启动）照常生成并写回，下次启动起生效。
+    canvas: function (w, h, draw, opt) {
+      var C = XF.cache;
+      if (opt !== false && C && C.isReady && C.isReady() && C.restore && typeof draw === 'function' && w > 0 && h > 0) {
+        try {
+          var key = 'ucv_' + w + 'x' + h + '_' + C.hashFn(draw);
+          var hit = C.restore(key);
+          if (hit) return hit;
+          var c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          draw(c.getContext('2d'), w, h);
+          C.put(key, c);
+          return c;
+        } catch (e) { /* 缓存层任何异常都不影响生成 */ }
+      }
+      var c2 = document.createElement('canvas');
+      c2.width = w; c2.height = h;
+      if (draw) draw(c2.getContext('2d'), w, h);
+      return c2;
     },
     tex: function (canvas, opts) {
       opts = opts || {};

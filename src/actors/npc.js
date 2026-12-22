@@ -97,9 +97,17 @@
 
   N.update = function (dt) {
     var p = XF.player, px = p ? p.x : 0, pz = p ? p.z : 0;
+    var _frame = (XF.engine && XF.engine._frame) || 0;
     for (var i = 0; i < N.all.length; i++) {
       var r = N.all[i];
       if (r.hidden) continue;
+      // R59：距离动画 LOD——60m 外的 NPC 每 4 帧才整帧更新一次（步进时 dt×4 时间补偿，
+      // 移动速度与动画节奏不变，只是远处小人变 7.5Hz 低帧率，肉眼在 60m 外不可辨）。
+      // 骨骼动画、贴地 groundAt、solidAt 碰撞全都在这 75% 的帧里跳过，人多时 CPU 明显减负。
+      var ddx0 = px - r.x, ddz0 = pz - r.z, dd20 = ddx0 * ddx0 + ddz0 * ddz0;
+      var farN = dd20 > 3600;
+      if (farN && ((_frame + i) % 4 !== 0)) continue;
+      var udt = farN ? dt * 4 : dt;
       // 小走动
       if (r.manual) {
         // R10：外部驱动器（方琪自主上下楼/坐床）已写好 x/z/y/ry/moving/speed，这里只负责同步组变换与动画
@@ -110,44 +118,44 @@
         if (d < 0.15) { r.moving = false; r.speed = 0; if (r._walkRy !== undefined) { r.ry = r._walkRy; r._walkRy = undefined; } }
         else {
           var v = Math.min(r._walkSpeed || 1.5, d * 1.2);
-          var mx = r.x + dx / d * v * dt, mz = r.z + dz / d * v * dt;
+          var mx = r.x + dx / d * v * udt, mz = r.z + dz / d * v * udt;
           // 不走进楼里/树里；剧情带路被挡时停在原地，不再穿墙过去
           if (r.followY && XF.player && XF.player.solidAt && XF.player.solidAt(mx, r.y + 0.8, mz)) {
             if (r._walkRy !== undefined) { r.moving = false; r.speed = 0; r.ry = r._walkRy; r._walkRy = undefined; }
             else { r.tx = r.homeX; r.tz = r.homeZ; r.wanderT = 2 + Math.random() * 3; }
           } else { r.x = mx; r.z = mz; }
           var want = Math.atan2(dx, dz);
-          r.ry = lerpAngle(r.ry, want, 1 - Math.exp(-8 * dt));
+          r.ry = lerpAngle(r.ry, want, 1 - Math.exp(-8 * udt));
           r.speed = v;
         }
-        if (r.faceT > 0) r.faceT -= dt;
+        if (r.faceT > 0) r.faceT -= udt;
       } else if (r.wanderR > 0 && r.faceT <= 0) {
-        r.wanderT -= dt;
+        r.wanderT -= udt;
         if (r.wanderT <= 0) {
           var a = Math.random() * Math.PI * 2, rad = Math.random() * r.wanderR;
           r.tx = r.homeX + Math.cos(a) * rad; r.tz = r.homeZ + Math.sin(a) * rad;
           r.moving = true; r.wanderT = 4 + Math.random() * 6;
         }
-      } else { r.speed = 0; if (r.faceT > 0) r.faceT -= dt; }
+      } else { r.speed = 0; if (r.faceT > 0) r.faceT -= udt; }
       // 贴地：每帧按脚下真实地面（人行道 0.14 / 公园 0.16 / 路面 0）更新高度，绝不悬空或陷地
       if (!r.manual && r.followY && !r.moving) {
         var gy = groundAt(r.x, r.z);
         r.baseY = gy;
-        r.y += (gy - r.y) * Math.min(1, dt * 10);
+        r.y += (gy - r.y) * Math.min(1, udt * 10);
       } else if (!r.manual && r.followY) {
         r.baseY = groundAt(r.x, r.z);
-        r.y += (r.baseY - r.y) * Math.min(1, dt * 10);
+        r.y += (r.baseY - r.y) * Math.min(1, udt * 10);
       }
       // 靠近玩家时看向玩家（在玩家 6m 内且没在走）
-      if (!r.manual && !r.moving && p && !p.hidden) {
+      if (!r.manual && !r.moving && p && !p.hidden && !farN) {
         var ddx = px - r.x, ddz = pz - r.z, dd = ddx * ddx + ddz * ddz;
         if (dd < 49 && dd > 0.3 && r.wanderR > 0) {
-          r.ry = lerpAngle(r.ry, Math.atan2(ddx, ddz), 1 - Math.exp(-3 * dt));
+          r.ry = lerpAngle(r.ry, Math.atan2(ddx, ddz), 1 - Math.exp(-3 * udt));
         }
       }
       r.group.position.set(r.x, r.y, r.z);
       r.group.rotation.y = r.ry;
-      r.actor.update(dt, { speed: r.moving ? r.speed : 0 });
+      r.actor.update(udt, { speed: r.moving ? r.speed : 0 });
       // 名牌：近距离渐显
       var dist2 = (px - r.x) * (px - r.x) + (pz - r.z) * (pz - r.z);
       if (r.sprite) {

@@ -104,61 +104,75 @@
       geo.translate(CX, 0, CZ);
       var pos = geo.attributes.position;
       var colors = new Float32Array(pos.count * 3);
-      var cA = new THREE.Color(), cCity = new THREE.Color(0x7d786e), cConcrete = new THREE.Color(0x9a948a);
-      var cSand = new THREE.Color(0xb68a50), cWet = new THREE.Color(0x96784d), cEdge = new THREE.Color(0xa8957a);
-      var cGrass = new THREE.Color(0x55792f), cGrass2 = new THREE.Color(0x7d9c42);
-      var cDry = new THREE.Color(0x7d773c), cDirt = new THREE.Color(0x6c5a40);
-      var cRock = new THREE.Color(0x7a766e), cRockD = new THREE.Color(0x524f49), cPeb = new THREE.Color(0x93886f);
-      var cDeep = new THREE.Color(0x1d3d4a), cShallowBed = new THREE.Color(0x3b6c70);
-      for (var i = 0; i < pos.count; i++) {
-        var x = pos.getX(i), z = pos.getZ(i);
-        var d = T.sd(x, z);
-        var h = T.heightAt(x, z);
-        pos.setY(i, h);
-        var n = U.fbm(U.noise2, x * 0.012 + 3.7, z * 0.012 + 8.1, 3);
-        var n2 = U.fbm(U.noise2, x * 0.05 + 1.2, z * 0.05 + 4.4, 2);
-        var n3 = U.fbm(U.noise2, x * 0.035 + 7.7, z * 0.035 + 2.9, 2);   // 细碎斑驳
-        var cl = U.fbm(U.noise2, x * 0.0042 + 21.3, z * 0.0042 + 5.1, 2); // 林地块（成片深色）
-        var inCity = T.urban(x, z) === 1;
-        var inWestBeach = T.westBeach(x, z) && d < 40;
-        var inEastBeach = T.eastBeach(x, z) && !inCity;
-        if (h < -0.34) {
-          // 浅滩沙底 → 海床 → 深海
-          var dt = U.clamp((-h - 0.34) / 2.2, 0, 1), dd = U.clamp((-h - 1.5) / 6.5, 0, 1);
-          cA.copy(cWet).lerp(cShallowBed, dt).lerp(cDeep, dd);
-        } else if (inWestBeach || inEastBeach) {
-          var wetW = U.clamp((n - 0.45) * 0.9, 0, 0.5);
-          var ripW = 0.5 + 0.5 * Math.sin(x * 0.18 + z * 0.11 + n * 8.0 + n2 * 4.0);
-          cA.copy(cSand).lerp(cWet, U.clamp(wetW + n2 * 0.14 + ripW * 0.1, 0, 1));
-          // 东滩内陆一侧往碎石岸/草地渐变，别是一块剃刀边的大沙砖
-          if (inEastBeach) { var ek = T.eastK(x, z); cA.lerp(cPeb, (1 - ek) * 0.75 * U.clamp((x - 1300) / 80, 0, 1)); cA.lerp(cGrass2, (1 - ek) * 0.35 * U.clamp((x - 1300) / 80, 0, 1)); }
-        } else if (inCity) {
-          // 城区：灰色街区地面（粗糙沥青/水泥变化）
-          cA.copy(cCity).lerp(cConcrete, U.clamp(n * 0.7 + n2 * 0.25, 0, 1));
-        } else {
-          // —— R18 荒野：草丘 → 枯草 → 露土/岩石（越高越秃）——
-          // 噪声是带符号的（约 ±0.6），先归一化到 0..1 再用，不然颜色几乎没起伏
-          var nn = U.clamp(n * 0.85 + 0.5, 0, 1), nn2 = U.clamp(n2 * 1.1 + 0.5, 0, 1), nn3 = U.clamp(n3 * 1.1 + 0.5, 0, 1);
-          var clN = U.clamp(cl * 0.85 + 0.5, 0, 1);
-          var nv = U.clamp(U.noise2(x * 0.09 + 4.4, z * 0.09 + 1.3) * 1.1 + 0.5, 0, 1); // 每顶点细碎草纹
-          cA.copy(cGrass).lerp(cGrass2, U.clamp(nn * 0.95 + nn2 * 0.3, 0, 1));
-          cA.lerp(cDry, U.clamp((nn2 - 0.63) * 2.4 + (nn3 - 0.5) * 0.4, 0, 0.5));
-          cA.lerp(cDirt, U.clamp((nn - 0.68) * 2.4, 0, 0.6));
-          cA.lerp(cGrass, U.clamp((clN - 0.56) * 3.4, 0, 0.85));          // 林地块压深
-          cA.multiplyScalar(0.76 + nn3 * 0.2 + nv * 0.26);                 // 中+细碎明暗
-          if (h > 2.6) cA.lerp(cRock, U.clamp((h - 2.6) / 3.2, 0, 0.75));
-          // 靠海一圈：碎石/礁石岸带往内陆 30m 平滑渐变成草（不留方格花边）
-          var shoreK = U.clamp((-d - 2) / 34, 0, 1);          // 0 水线 → 1 内陆
-          cA.lerp(cPeb, (1 - shoreK) * (1 - shoreK) * 0.9);
-          cA.lerp(cRockD, (1 - shoreK) * 0.35);
-          // 凹湾里间或露出一小段沙湾（平滑过渡）
-          var sandK = (nn > 0.56 && d > -80) ? U.clamp((26 + nn2 * 44 + d) / 24, 0, 1) : 0;
-          cA.lerp(cSand, sandK * 0.9);
-          cA.lerp(cWet, sandK * U.clamp((0.12 - h) / 0.5, 0, 1) * 0.65);
-          // 靠城区边缘过渡一点水泥色
-          cA.lerp(cConcrete, U.clamp(1 - T.urbanDist(x, z) / 16, 0, 1) * 0.5);
+      // r56：地形高度/颜色场持久缓存——20 万顶点 × 多层 fbm 每次启动重算要好几秒，缓存后直接回填
+      var C = XF.cache, TKEY = 'terrain_grid_v1';
+      var saved = (C && C.isReady && C.isReady()) ? C.getData(TKEY) : null;
+      if (saved && saved.h && saved.c && saved.h.length === pos.count && saved.c.length === colors.length) {
+        for (var wi = 0; wi < pos.count; wi++) pos.setY(wi, saved.h[wi]);
+        colors.set(saved.c);
+      } else {
+        var cA = new THREE.Color(), cCity = new THREE.Color(0x7d786e), cConcrete = new THREE.Color(0x9a948a);
+        var cSand = new THREE.Color(0xb68a50), cWet = new THREE.Color(0x96784d);
+        var cGrass = new THREE.Color(0x55792f), cGrass2 = new THREE.Color(0x7d9c42);
+        var cDry = new THREE.Color(0x7d773c), cDirt = new THREE.Color(0x6c5a40);
+        var cRock = new THREE.Color(0x7a766e), cRockD = new THREE.Color(0x524f49), cPeb = new THREE.Color(0x93886f);
+        var cDeep = new THREE.Color(0x1d3d4a), cShallowBed = new THREE.Color(0x3b6c70);
+        for (var i = 0; i < pos.count; i++) {
+          var x = pos.getX(i), z = pos.getZ(i);
+          var d = T.sd(x, z);
+          var h = T.heightAt(x, z);
+          pos.setY(i, h);
+          var n = U.fbm(U.noise2, x * 0.012 + 3.7, z * 0.012 + 8.1, 3);
+          var n2 = U.fbm(U.noise2, x * 0.05 + 1.2, z * 0.05 + 4.4, 2);
+          var n3 = U.fbm(U.noise2, x * 0.035 + 7.7, z * 0.035 + 2.9, 2);   // 细碎斑驳
+          var cl = U.fbm(U.noise2, x * 0.0042 + 21.3, z * 0.0042 + 5.1, 2); // 林地块（成片深色）
+          var inCity = T.urban(x, z) === 1;
+          var inWestBeach = T.westBeach(x, z) && d < 40;
+          var inEastBeach = T.eastBeach(x, z) && !inCity;
+          if (h < -0.34) {
+            // 浅滩沙底 → 海床 → 深海
+            var dt = U.clamp((-h - 0.34) / 2.2, 0, 1), dd = U.clamp((-h - 1.5) / 6.5, 0, 1);
+            cA.copy(cWet).lerp(cShallowBed, dt).lerp(cDeep, dd);
+          } else if (inWestBeach || inEastBeach) {
+            var wetW = U.clamp((n - 0.45) * 0.9, 0, 0.5);
+            var ripW = 0.5 + 0.5 * Math.sin(x * 0.18 + z * 0.11 + n * 8.0 + n2 * 4.0);
+            cA.copy(cSand).lerp(cWet, U.clamp(wetW + n2 * 0.14 + ripW * 0.1, 0, 1));
+            // 东滩内陆一侧往碎石岸/草地渐变，别是一块剃刀边的大沙砖
+            if (inEastBeach) { var ek = T.eastK(x, z); cA.lerp(cPeb, (1 - ek) * 0.75 * U.clamp((x - 1300) / 80, 0, 1)); cA.lerp(cGrass2, (1 - ek) * 0.35 * U.clamp((x - 1300) / 80, 0, 1)); }
+          } else if (inCity) {
+            // 城区：灰色街区地面（粗糙沥青/水泥变化）
+            cA.copy(cCity).lerp(cConcrete, U.clamp(n * 0.7 + n2 * 0.25, 0, 1));
+          } else {
+            // —— R18 荒野：草丘 → 枯草 → 露土/岩石（越高越秃）——
+            // 噪声是带符号的（约 ±0.6），先归一化到 0..1 再用，不然颜色几乎没起伏
+            var nn = U.clamp(n * 0.85 + 0.5, 0, 1), nn2 = U.clamp(n2 * 1.1 + 0.5, 0, 1), nn3 = U.clamp(n3 * 1.1 + 0.5, 0, 1);
+            var clN = U.clamp(cl * 0.85 + 0.5, 0, 1);
+            var nv = U.clamp(U.noise2(x * 0.09 + 4.4, z * 0.09 + 1.3) * 1.1 + 0.5, 0, 1); // 每顶点细碎草纹
+            cA.copy(cGrass).lerp(cGrass2, U.clamp(nn * 0.95 + nn2 * 0.3, 0, 1));
+            cA.lerp(cDry, U.clamp((nn2 - 0.63) * 2.4 + (nn3 - 0.5) * 0.4, 0, 0.5));
+            cA.lerp(cDirt, U.clamp((nn - 0.68) * 2.4, 0, 0.6));
+            cA.lerp(cGrass, U.clamp((clN - 0.56) * 3.4, 0, 0.85));          // 林地块压深
+            cA.multiplyScalar(0.76 + nn3 * 0.2 + nv * 0.26);                 // 中+细碎明暗
+            if (h > 2.6) cA.lerp(cRock, U.clamp((h - 2.6) / 3.2, 0, 0.75));
+            // 靠海一圈：碎石/礁石岸带往内陆 30m 平滑渐变成草（不留方格花边）
+            var shoreK = U.clamp((-d - 2) / 34, 0, 1);          // 0 水线 → 1 内陆
+            cA.lerp(cPeb, (1 - shoreK) * (1 - shoreK) * 0.9);
+            cA.lerp(cRockD, (1 - shoreK) * 0.35);
+            // 凹湾里间或露出一小段沙湾（平滑过渡）
+            var sandK = (nn > 0.56 && d > -80) ? U.clamp((26 + nn2 * 44 + d) / 24, 0, 1) : 0;
+            cA.lerp(cSand, sandK * 0.9);
+            cA.lerp(cWet, sandK * U.clamp((0.12 - h) / 0.5, 0, 1) * 0.65);
+            // 靠城区边缘过渡一点水泥色
+            cA.lerp(cConcrete, U.clamp(1 - T.urbanDist(x, z) / 16, 0, 1) * 0.5);
+          }
+          colors[i * 3] = cA.r; colors[i * 3 + 1] = cA.g; colors[i * 3 + 2] = cA.b;
         }
-        colors[i * 3] = cA.r; colors[i * 3 + 1] = cA.g; colors[i * 3 + 2] = cA.b;
+        // 回写缓存：高度数组 + 颜色数组（约 1.6MB，走结构化克隆零损耗）
+        if (C && C.isReady && C.isReady() && C.putData) {
+          var hArr = new Float32Array(pos.count);
+          for (var wi2 = 0; wi2 < pos.count; wi2++) hArr[wi2] = pos.getY(wi2);
+          try { C.putData(TKEY, { h: hArr, c: colors }); } catch (eTC) { }
+        }
       }
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geo.computeVertexNormals();

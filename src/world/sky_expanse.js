@@ -43,18 +43,24 @@
   E.airport = { x: X0 + 1250, z: Z0 + 900 };
   E.center = { x: OX + 7000, z: OZ + 2600 };
   E.ridge = { x: OX + 2600, z: OZ + 1200 };
-  E.school = { x: OX + 4200, z: OZ + 5200 };
-  E.retirement = { x: OX + 10100, z: OZ + 5400 };
+  E.school = { x: OX + 4200, z: OZ + 4100 };
+  E.retirement = { x: OX + 10100, z: OZ + 3800 };
   E.farm = { x: OX + 10500, z: OZ - 900 };
   E.newHome = { x: X1 - 1550, z: Z1 - 1570 };
   E.cloudVillage = { x: X1 - 900, z: OZ + 2600 };
   E.commercial = { x: OX + 9800, z: OZ + 1200 };
+  E.energy = { x: OX + 2600 + 135, z: Z1 - 700 };
+  // R56：天空王国大型生态地标（小说：城市边缘生态公园/实验农场/生态牧场/立体森林温室）
+  E.forest = { x: OX + 400, z: OZ + 950, rx: 1350, rz: 820 };      // 云岭森林·自然栖息地
+  E.wetland = { x: OX + 7600, z: OZ + 3400, rx: 780, rz: 560 };     // 云海湿地·生态观测站
+  E.ranch = { x: OX + 8600, z: OZ - 520, rx: 760, rz: 520 };       // 云顶生态牧场·养殖场
+  E.innovation = { x: OX + 3300, z: OZ - 1050 };                   // 新城农业科创中心/立体森林温室
   W.skyExpanse = E;
 
   // ---------- 材质 ----------
   var M = {};
   function mats() {
-    M.ground = new THREE.MeshStandardMaterial({ color: 0xd9d2c0, roughness: 0.96, metalness: 0.0 });
+    M.ground = new THREE.MeshStandardMaterial({ color: 0xa8c28e, roughness: 0.96, metalness: 0.0 });
     M.road = new THREE.MeshStandardMaterial({ color: 0xb9c2c6, roughness: 0.92, metalness: 0.0 });
     M.roadMain = new THREE.MeshStandardMaterial({ color: 0xcbd2d4, roughness: 0.88, metalness: 0.02 });
     M.line = new THREE.MeshBasicMaterial({ color: 0xf2f6f7 });
@@ -63,9 +69,19 @@
     M.glass = new THREE.MeshStandardMaterial({ color: 0xa8dcf0, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.35, depthWrite: false });
     M.water = new THREE.MeshStandardMaterial({ color: 0x6fc4d8, roughness: 0.16, metalness: 0.28, transparent: true, opacity: 0.85 });
     M.glow = new THREE.MeshBasicMaterial({ color: 0x8fe9ff });
-    M.green = new THREE.MeshStandardMaterial({ color: 0x6f9a6a, roughness: 0.95 });
+    M.green = new THREE.MeshStandardMaterial({ color: 0x5f9563, roughness: 0.95 });
+    M.greenDark = new THREE.MeshStandardMaterial({ color: 0x3f7452, roughness: 0.96 });
+    M.greenLight = new THREE.MeshStandardMaterial({ color: 0x86b577, roughness: 0.95 });
     M.trunk = new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.9 });
     M.farmland = new THREE.MeshStandardMaterial({ color: 0x9dbd78, roughness: 0.98 });
+    M.farmland2 = new THREE.MeshStandardMaterial({ color: 0xc9c66f, roughness: 0.98 });
+    M.soil = new THREE.MeshStandardMaterial({ color: 0x9a7a55, roughness: 0.98 });
+    M.barn = new THREE.MeshStandardMaterial({ color: 0xb6523f, roughness: 0.85 });
+    M.roof = new THREE.MeshStandardMaterial({ color: 0xf1e9d8, roughness: 0.8 });
+    M.wet = new THREE.MeshStandardMaterial({ color: 0x2f8fb5, roughness: 0.16, metalness: 0.22, transparent: true, opacity: 0.9 });
+    M.animal = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.9 });
+    M.animalDark = new THREE.MeshStandardMaterial({ color: 0x5b4a3e, roughness: 0.9 });
+    M.pasture = new THREE.MeshStandardMaterial({ color: 0x4a8b3f, roughness: 0.98 });
     M.npc = new THREE.MeshStandardMaterial({ color: 0xe8eef2, roughness: 0.8 });
     M.npcDark = new THREE.MeshStandardMaterial({ color: 0x3a5a6a, roughness: 0.8 });
     M.building = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0.04 });
@@ -128,6 +144,21 @@
     if (Math.abs(x - RIDGE_X) < 95) return true;
     return false;
   }
+  function inEll(x, z, c, scale) {
+    var dx = (x - c.x) / c.rx, dz = (z - c.z) / c.rz;
+    return dx * dx + dz * dz < scale * scale;
+  }
+  // R56：生态/农牧/地标保护范围——普通住宅格不往森林、湿地、牧场、农场里塞盒子楼
+  function inEco(x, z) {
+    if (inEll(x, z, E.forest, 1.08)) return true;
+    if (inEll(x, z, E.wetland, 1.15)) return true;
+    if (Math.abs(x - E.ranch.x) < E.ranch.rx + 60 && Math.abs(z - E.ranch.z) < E.ranch.rz + 60) return true;
+    if (Math.abs(x - E.farm.x) < 760 && z > E.farm.z - 180 && z < E.farm.z + 840) return true;
+    if (Math.abs(x - E.innovation.x) < 300 && Math.abs(z - E.innovation.z) < 220) return true;
+    if (Math.abs(x - E.airport.x - 100) < 760 && Math.abs(z - E.airport.z - 40) < 280) return true;
+    if (Math.abs(x - E.newHome.x) < 360 && Math.abs(z - E.newHome.z) < 260) return true;
+    return false;
+  }
   function buildRoads() {
     var B = W.Builder, bb = new B(), bl = new B();
     var i;
@@ -169,7 +200,8 @@
           var bx = X0 + gx * CELL + 110 + i * 190 + (R() - 0.5) * 24;
           var bz = Z0 + gz * CELL + 110 + j * 190 + (R() - 0.5) * 24;
           if (!inExpanse(bx, bz) || nearRoad(bx, bz)) continue;
-          if (R() < 0.13) continue; // 留出空地：疏朗
+          if (inEco(bx, bz)) continue; // 把生态/农牧区整块留给森林、湿地、牧场和田垄
+          if (R() < 0.10) continue; // 留出空地：疏朗
           var w = 28 + R() * 22, d = 28 + R() * 22, h = 8 + R() * 7; // 2~4 层，不高
           list.push({ x: bx, z: bz, w: w, h: h, d: d, c: PALETTE[(i * 3 + j + gx + gz) % PALETTE.length] });
         }
@@ -198,25 +230,257 @@
   // ---------- 树（小说：树少；只在街心花园与农场边缘成片） ----------
   function buildTrees() {
     var spots = [];
-    for (var gx = 0; gx < 12; gx++) for (var gz = 0; gz < 8; gz++) {
-      if (R() > 0.22) continue;
-      var bx = X0 + 1200 + gx * 1050 + R() * 300, bz = Z0 + 900 + gz * 1200 + R() * 300;
-      if (!inExpanse(bx, bz) || nearRoad(bx, bz)) continue;
-      for (var k = 0; k < 4; k++) spots.push({ x: bx + (R() - 0.5) * 90, z: bz + (R() - 0.5) * 90 });
+    for (var gx = 0; gx < 14; gx++) for (var gz = 0; gz < 9; gz++) {
+      if (R() > 0.26) continue;
+      var bx = X0 + 850 + gx * 1180 + R() * 320, bz = Z0 + 760 + gz * 1120 + R() * 300;
+      if (!inExpanse(bx, bz) || nearRoad(bx, bz) || inEco(bx, bz)) continue;
+      for (var k = 0; k < 5; k++) spots.push({ x: bx + (R() - 0.5) * 110, z: bz + (R() - 0.5) * 110 });
+    }
+    // R56：云岭森林——成片高大云杉（小说：城市边缘大片森林/自然栖息地）
+    var fcount = 0;
+    for (var fi = 0; fi < 7000 && fcount < 2600; fi++) {
+      var fa = R() * Math.PI * 2, fr = Math.sqrt(R()) * 0.96;
+      var fx = E.forest.x + Math.cos(fa) * E.forest.rx * fr, fz = E.forest.z + Math.sin(fa) * E.forest.rz * fr;
+      if (!inExpanse(fx, fz) || nearRoad(fx, fz)) continue;
+      spots.push({ x: fx, z: fz, big: 1 }); fcount++;
+    }
+    // 云海湿地外围芦苇/灌木林带（中间留出水面和观测栈道）
+    for (var wi = 0; wi < 260; wi++) {
+      var wa = R() * Math.PI * 2, wr = 0.68 + R() * 0.34;
+      var wx2 = E.wetland.x + Math.cos(wa) * E.wetland.rx * wr, wz2 = E.wetland.z + Math.sin(wa) * E.wetland.rz * wr;
+      if (!inExpanse(wx2, wz2) || nearRoad(wx2, wz2)) continue;
+      if (R() < 0.45) spots.push({ x: wx2, z: wz2, big: 0 });
+    }
+    // 牧场边果园（成排低矮果树）+ 农场防风林
+    for (var oi = 0; oi < 5; oi++) for (var oj = 0; oj < 10; oj++) {
+      spots.push({ x: E.ranch.x - E.ranch.rx + 40 + oi * 36, z: E.ranch.z - E.ranch.rz - 70 - oj * 26, big: 0 });
+    }
+    for (var ti = 0; ti < 26; ti++) {
+      var tz2 = E.farm.z - 130 - ti * 34;
+      spots.push({ x: E.farm.x - 720, z: tz2, big: 1 });
+      spots.push({ x: E.farm.x + 720, z: tz2, big: 1 });
     }
     if (!spots.length) return;
     var trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.34, 5, 7), M.trunk, spots.length);
     var crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.9, 1), M.green, spots.length);
-    trunk.frustumCulled = false; crown.frustumCulled = false;
+    var crown2 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.5, 7.4, 7), M.greenDark, spots.length);
+    trunk.frustumCulled = false; crown.frustumCulled = false; crown2.frustumCulled = false;
     for (var i = 0; i < spots.length; i++) {
-      var s = spots[i];
-      DUMMY.scale.set(1, 1, 1); DUMMY.rotation.set(0, 0, 0);
-      DUMMY.position.set(s.x, OY + 2.5, s.z); DUMMY.updateMatrix(); trunk.setMatrixAt(i, DUMMY.matrix);
-      DUMMY.position.set(s.x, OY + 6.1, s.z); DUMMY.scale.set(1, 0.85, 1); DUMMY.updateMatrix(); crown.setMatrixAt(i, DUMMY.matrix);
-      W.addCircle(s.x, s.z, 0.6, OY, OY + 5, 'tree');
+      var s = spots[i], sc0 = s.big ? 1.55 : 0.82;
+      DUMMY.scale.set(sc0 * 0.9, sc0, sc0 * 0.9); DUMMY.rotation.set(0, 0, 0);
+      DUMMY.position.set(s.x, OY + 2.5 * sc0, s.z); DUMMY.updateMatrix(); trunk.setMatrixAt(i, DUMMY.matrix);
+      DUMMY.position.set(s.x, OY + 6.1 * sc0, s.z); DUMMY.scale.set(sc0, 0.85 * sc0, sc0); DUMMY.updateMatrix(); crown.setMatrixAt(i, DUMMY.matrix);
+      DUMMY.position.set(s.x, OY + 7.4 * sc0, s.z); DUMMY.scale.set(sc0, sc0, sc0); DUMMY.updateMatrix(); crown2.setMatrixAt(i, DUMMY.matrix);
+      if (s.big) W.addCircle(s.x, s.z, 0.6, OY, OY + 5, 'tree');
     }
-    trunk.instanceMatrix.needsUpdate = true; crown.instanceMatrix.needsUpdate = true;
-    E.group.add(trunk); E.group.add(crown); E.treeCount = spots.length;
+    trunk.instanceMatrix.needsUpdate = true; crown.instanceMatrix.needsUpdate = true; crown2.instanceMatrix.needsUpdate = true;
+    E.group.add(trunk); E.group.add(crown); E.group.add(crown2); E.treeCount = spots.length;
+  }
+
+  // ---------- R56：天空王国的“非楼群”国土——森林/湿地栖息地、生态牧场养殖场、立体森林温室、生态农场 ----------
+  function buildCountryside() {
+    var fx = E.forest.x, fz = E.forest.z;
+    var forestFloor = new THREE.Mesh(new THREE.CircleGeometry(1, 48), M.greenDark);
+    forestFloor.rotation.x = -Math.PI / 2; forestFloor.scale.set(E.forest.rx * 1.02, E.forest.rz * 1.02, 1);
+    forestFloor.position.set(fx, OY + 0.10, fz); E.group.add(forestFloor);
+    var rim = new THREE.Mesh(new THREE.CircleGeometry(1, 48), M.greenLight);
+    rim.rotation.x = -Math.PI / 2; rim.scale.set(E.forest.rx * 1.13, E.forest.rz * 1.13, 1);
+    rim.position.set(fx, OY + 0.085, fz); E.group.add(rim);
+    sign('云岭森林 · 自然栖息地', 76, 8, fx, OY + 18, fz + E.forest.rz + 34, 0, { size: 62, bg: '#1f5a3b' });
+    E.pois.push({ x: fx, z: fz, name: '云岭森林 · 自然栖息地', kind: 'park', sub: '成片云杉林 · 林间步道 · 野生动物栖息地', area: '西郊' });
+
+    // 云海湿地：浅水面 + 芦苇带 + 木栈道 + 生态观测站
+    var wx = E.wetland.x, wz = E.wetland.z;
+    var mud = new THREE.Mesh(new THREE.CircleGeometry(1, 42), M.greenLight);
+    mud.rotation.x = -Math.PI / 2; mud.scale.set(E.wetland.rx * 1.04, E.wetland.rz * 1.04, 1); mud.position.set(wx, OY + 0.085, wz); E.group.add(mud);
+    var pond = new THREE.Mesh(new THREE.CircleGeometry(1, 42), M.wet);
+    pond.rotation.x = -Math.PI / 2; pond.scale.set(E.wetland.rx * 0.66, E.wetland.rz * 0.62, 1); pond.position.set(wx, OY + 0.12, wz); E.group.add(pond);
+    // 木栈道（横穿湿地）+ 观鸟/生态观测小屋 + 瞭望塔
+    box(E.wetland.rx * 1.5, 0.35, 5.5, wx, OY + 1.05, wz - 40, M.stone, false);
+    for (var bp = -5; bp <= 5; bp++) box(0.5, 1.3, 0.5, wx + bp * 110, OY + 0.65, wz - 40, M.trunk, false);
+    box(18, 9, 12, wx + E.wetland.rx * 0.62, OY + 4.5, wz + 120, M.stone, true);
+    box(20, 1.0, 14, wx + E.wetland.rx * 0.62, OY + 9.2, wz + 120, M.roof, false);
+    sign('生态观测站', 20, 3.6, wx + E.wetland.rx * 0.62, OY + 8.0, wz + 126.2, 0, { size: 56, bg: '#1f5a6b' });
+    box(8, 14, 8, wx - E.wetland.rx * 0.55, OY + 7, wz - 130, M.trunk, false);
+    box(13, 0.8, 13, wx - E.wetland.rx * 0.55, OY + 14.2, wz - 130, M.roof, false);
+    for (var rd = 0; rd < 46; rd++) {
+      var ra = (rd * 2.399) % 6.28, rr = 0.72 + (rd % 7) * 0.035;
+      var rx2 = wx + Math.cos(ra) * E.wetland.rx * rr, rz2 = wz + Math.sin(ra) * E.wetland.rz * rr;
+      if (Math.abs(rx2 - wx) < 320 && Math.abs(rz2 - (wz - 40)) < 12) continue;
+      box(1.1, 4.2 + (rd % 3), 1.1, rx2, OY + 2.2, rz2, M.green, false);
+    }
+    // 低空水鸟（白色小盒，停在浅水/芦苇边）
+    for (var bd = 0; bd < 18; bd++) {
+      var ba = bd * 1.37, br = 0.25 + (bd % 4) * 0.12;
+      box(1.8, 0.8, 0.8, wx + Math.cos(ba) * E.wetland.rx * br, OY + 0.65, wz + Math.sin(ba) * E.wetland.rz * br, M.animal, false);
+    }
+    sign('云海湿地 · 自然栖息地', 72, 8, wx, OY + 17, wz + E.wetland.rz + 30, 0, { size: 62, bg: '#1f5a6b' });
+    E.pois.push({ x: wx, z: wz, name: '云海湿地 · 自然栖息地', kind: 'park', sub: '浅水湖 · 芦苇荡 · 生态观测站 · 观鸟栈道', area: '东郊' });
+
+    // 云顶生态牧场·养殖场（小说：天空王国生态牧场，云顶雪花牛，生态评级 A+）
+    var ax = E.ranch.x, az = E.ranch.z, arx = E.ranch.rx, arz = E.ranch.rz;
+    var pasture = new THREE.Mesh(new THREE.PlaneGeometry(arx * 2, arz * 2), M.pasture);
+    pasture.rotation.x = -Math.PI / 2; pasture.position.set(ax, OY + 0.09, az); E.group.add(pasture);
+    // 白色木围栏（牧场四周，留南门）
+    for (var fxp = -arx; fxp <= arx; fxp += 48) {
+      box(1.0, 1.9, 1.0, ax + fxp, OY + 0.95, az - arz, M.roof, false);
+      box(1.0, 1.9, 1.0, ax + fxp, OY + 0.95, az + arz, M.roof, false);
+      if (Math.abs(fxp) > 40) box(48, 0.35, 0.25, ax + fxp, OY + 1.4, az + arz, M.roof, false);
+    }
+    for (var fzp = -arz; fzp <= arz; fzp += 48) {
+      box(1.0, 1.9, 1.0, ax - arx, OY + 0.95, az + fzp, M.roof, false);
+      box(1.0, 1.9, 1.0, ax + arx, OY + 0.95, az + fzp, M.roof, false);
+      box(0.25, 0.35, 48, ax - arx, OY + 1.4, az + fzp, M.roof, false);
+      box(0.25, 0.35, 48, ax + arx, OY + 1.4, az + fzp, M.roof, false);
+    }
+    // 三座红墙白顶牛舍 + 两座青贮塔 + 风车提水
+    [-arx * 0.52, 0, arx * 0.52].forEach(function (dx, bi) {
+      box(86, 13, 34, ax + dx, OY + 6.5, az - arz * 0.12, M.barn, true);
+      var roofG = new THREE.ConeGeometry(1, 1, 4); roofG.rotateY(Math.PI / 4);
+      box(98, 1.0, 42, ax + dx, OY + 13.4, az - arz * 0.12, M.roof, false);
+      box(20, 5.6, 0.4, ax + dx, OY + 3.0, az - arz * 0.12 + 17.3, M.roof, false);
+      XF.world && W.addBox && W.addBox(ax + dx, az - arz * 0.12, 90, 38, OY, OY + 13.5, 'barn');
+    });
+    [-arx * 0.82, -arx * 0.68].forEach(function (dx) {
+      var sg = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 26, 14), M.roof);
+      sg.position.set(ax + dx, OY + 13, az - arz * 0.05); E.group.add(sg);
+      var sgc = new THREE.Mesh(new THREE.ConeGeometry(10, 5, 14), M.barn);
+      sgc.position.set(ax + dx, OY + 28.4, az - arz * 0.05); E.group.add(sgc);
+    });
+    box(1.2, 18, 1.2, ax + arx * 0.74, OY + 9, az - arz * 0.08, M.trunk, false);
+    // 风车提水：三片斜向叶片（几何体先旋转再平移，避免绕世界原点乱转）
+    var hub = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 2.4, 10), M.roof);
+    hub.rotation.z = Math.PI / 2; hub.position.set(ax + arx * 0.74, OY + 18, az - arz * 0.08); E.group.add(hub);
+    for (var wb = 0; wb < 3; wb++) {
+      var bg2 = new THREE.BoxGeometry(8.2, 1.05, 0.22); bg2.translate(4.4, 0, 0); bg2.rotateZ(wb * Math.PI * 2 / 3);
+      var bm = new THREE.Mesh(bg2, M.roof); bm.position.set(ax + arx * 0.74, OY + 18, az - arz * 0.08); E.group.add(bm);
+    }
+    // 牛群（白底黑斑的“云顶雪花牛”）：InstancedMesh 身体 + 头
+    var COW = 46, cowB = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 1.45, 1.25), M.animal, COW);
+    var cowH = new THREE.InstancedMesh(new THREE.BoxGeometry(1.05, 0.95, 0.9), M.animalDark, COW);
+    for (var ci = 0; ci < COW; ci++) {
+      var ca = (ci * 2.17) % 6.283, cr = 0.22 + ((ci * 37) % 100) / 160;
+      var cxp = ax + Math.cos(ca) * arx * cr * 0.86, czp = az + Math.sin(ca) * arz * cr * 0.8;
+      if (czp < az - arz * 0.05) czp += arz * 0.05;
+      DUMMY.rotation.set(0, ca, 0); DUMMY.scale.set(1, 1, 1);
+      DUMMY.position.set(cxp, OY + 1.15, czp); DUMMY.updateMatrix(); cowB.setMatrixAt(ci, DUMMY.matrix);
+      DUMMY.position.set(cxp + Math.cos(ca) * 1.55, OY + 1.45, czp - Math.sin(ca) * 1.55); DUMMY.updateMatrix(); cowH.setMatrixAt(ci, DUMMY.matrix);
+    }
+    cowB.instanceMatrix.needsUpdate = true; cowH.instanceMatrix.needsUpdate = true;
+    E.group.add(cowB); E.group.add(cowH);
+    sign('云顶生态牧场 · 养殖场', 78, 9, ax, OY + 17, az + arz + 28, 0, { size: 64, bg: '#7a3c2c' });
+    sign('云顶雪花牛 · 生态评级 A+', 46, 5, ax, OY + 18, az - arz * 0.12 + 27, 0, { size: 52, bg: '#3b6b4a' });
+    E.pois.push({ x: ax, z: az, name: '云顶生态牧场 · 养殖场', kind: 'park', sub: '云顶雪花牛 · 牛舍 · 青贮塔 · 牧场生态评级 A+', area: '东郊' });
+
+    // 新城农业科创中心 · 立体森林温室（玻璃穹顶 + 两座温室大棚 + 水培塔）
+    var ix = E.innovation.x, iz = E.innovation.z;
+    var glassDome = new THREE.Mesh(new THREE.SphereGeometry(34, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), M.glass);
+    glassDome.position.set(ix, OY + 1.2, iz); E.group.add(glassDome);
+    var domeBase = new THREE.Mesh(new THREE.CylinderGeometry(35, 35, 2.6, 28), M.stone);
+    domeBase.position.set(ix, OY + 1.3, iz); E.group.add(domeBase);
+    for (var gi = 0; gi < 10; gi++) {
+      var ga = gi / 10 * Math.PI * 2;
+      box(3.1, 15 + (gi % 3) * 4, 3.1, ix + Math.cos(ga) * 18, OY + 3, iz + Math.sin(ga) * 18, M.green, false);
+    }
+    [-1, 1].forEach(function (side) {
+      box(74, 1.2, 26, ix + side * 88, OY + 7.0, iz + 56, M.roof, false);
+      box(74, 0.4, 26, ix + side * 88, OY + 0.6, iz + 56, M.green, false);
+      for (var gp = -3; gp <= 3; gp++) {
+        box(1.2, 7, 1.2, ix + side * 88 + gp * 11, OY + 3.6, iz + 43.2, M.glass, false);
+        box(1.2, 7, 1.2, ix + side * 88 + gp * 11, OY + 3.6, iz + 68.8, M.glass, false);
+      }
+      for (var row = 0; row < 4; row++) box(64, 1.4 + (row % 2), 2.8, ix + side * 88, OY + 1.5, iz + 48 + row * 5.2, M.greenDark, false);
+    });
+    box(10, 26, 10, ix - 52, OY + 13, iz - 52, M.stone, false);
+    for (var hy = 0; hy < 4; hy++) box(13, 5, 13, ix - 52, OY + 3 + hy * 6, iz - 52, M.green, false);
+    sign('新城农业科创中心 · 立体森林温室', 96, 9, ix, OY + 40, iz + 40, 0, { size: 62, bg: '#1f5a3b' });
+    E.pois.push({ x: ix, z: iz, name: '新城农业科创中心 · 立体森林温室', kind: 'park', sub: '发光蘑菇 · 水培塔 · 玻璃温室 · 基因改良作物', area: '北郊' });
+  }
+
+  // ---------- R58：天空王国国土景观层——起伏丘陵/花海/步道/观景台/风车/草垛/低云，让大片平地不再是“平地上摆几个盒子” ----------
+  function buildVista() {
+    var rv = rng(58217);
+    // 1) 起伏丘陵：压扁的半球，分布在生态区外圈和林缘，打破绝对平面
+    var hillMats = [M.green, M.greenDark, M.greenLight, new THREE.MeshStandardMaterial({ color: 0x77a96e, roughness: 0.97 })];
+    var hills = [
+      [E.forest.x - 900, E.forest.z - 480, 560, 96], [E.forest.x + 420, E.forest.z - 620, 480, 76], [E.forest.x - 280, E.forest.z + 540, 520, 88],
+      [E.wetland.x - 520, E.wetland.z + 390, 420, 62], [E.wetland.x + 500, E.wetland.z - 360, 460, 70],
+      [E.ranch.x - 520, E.ranch.z + 400, 380, 56], [E.ranch.x + 560, E.ranch.z - 330, 440, 72],
+      [E.innovation.x - 620, E.innovation.z - 430, 500, 78], [E.innovation.x + 540, E.innovation.z - 500, 420, 64],
+      [E.farm.x - 700, E.farm.z + 760, 560, 84], [E.farm.x + 640, E.farm.z + 620, 480, 68],
+      [OX + 300, OZ - 700, 520, 80], [X1 - 450, OZ - 500, 500, 86], [OX + 500, Z1 - 520, 580, 104]
+    ];
+    hills.forEach(function (h, i) {
+      var hm = new THREE.Mesh(new THREE.SphereGeometry(1, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), hillMats[i % hillMats.length]);
+      hm.scale.set(h[2], h[3], h[2] * 0.82); hm.position.set(h[0], OY + 0.02, h[1]); hm.receiveShadow = true; E.group.add(hm);
+    });
+    // 2) 花海：森林南缘、湿地入口、牧场外侧、农场田埂（InstancedMesh 小色块，成本低）
+    var flowers = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.62, 0.42), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), 900);
+    var cols = [0xffd84a, 0xff8fb8, 0xf6f2ff, 0x9fd4ff, 0xff9f5a, 0xc6a2ff];
+    var zoneC = [[E.forest.x, E.forest.z + E.forest.rz - 90, E.forest.rx * 0.8, 150], [E.wetland.x, E.wetland.z + E.wetland.rz - 70, E.wetland.rx * 0.8, 180], [E.ranch.x, E.ranch.z + E.ranch.rz - 50, E.ranch.rx * 0.85, 160], [E.farm.x, E.farm.z - 860, 700, 120]];
+    var fc = new THREE.Color();
+    for (var fi = 0; fi < 900; fi++) {
+      var zc = zoneC[fi % zoneC.length];
+      var fx2 = zc[0] + (rv() - 0.5) * 2 * zc[2], fz2 = zc[1] + (rv() - 0.5) * 2 * zc[3];
+      var fh2 = 0.5 + rv() * 0.6;
+      DUMMY.position.set(fx2, OY + fh2 / 2, fz2); DUMMY.rotation.set(0, rv() * 6.28, 0); DUMMY.scale.set(1.2 + rv() * 1.4, fh2 / 0.62, 1.2 + rv() * 1.4); DUMMY.updateMatrix();
+      flowers.setMatrixAt(fi, DUMMY.matrix); fc.setHex(cols[fi % cols.length]); flowers.setColorAt(fi, fc);
+    }
+    flowers.instanceMatrix.needsUpdate = true; if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true; E.group.add(flowers);
+    // 3) 林间/湿地/牧场步道与观景平台
+    box(E.forest.rx * 1.5, 0.22, 9, E.forest.x, OY + 0.16, E.forest.z + 220, M.stone, false);
+    box(10, 0.22, E.forest.rz * 0.95, E.forest.x + 160, OY + 0.165, E.forest.z + 380, M.stone, false);
+    box(52, 0.3, 30, E.wetland.x, OY + 0.2, E.wetland.z + 40, M.stone, false);
+    for (var bn = -2; bn <= 2; bn++) box(7, 0.9, 1.2, E.wetland.x - 24 + bn * 11, OY + 0.75, E.wetland.z + 54, M.trunk, false);
+    box(34, 0.18, 8, E.wetland.x, OY + 0.3, E.wetland.z + 175, M.stone, false);
+    // 湿地观景凉亭（木柱 + 蓝灰顶）
+    [-8, 8].forEach(function (dx) { box(1.1, 6, 1.1, E.wetland.x + dx, OY + 3, E.wetland.z + 190, M.trunk, false); });
+    box(22, 0.8, 12, E.wetland.x, OY + 6.4, E.wetland.z + 190, M.roof, false);
+    box(14, 0.5, 1.2, E.wetland.x, OY + 1.1, E.wetland.z + 190, M.trunk, false);
+    // 4) 牧场景观：干草垛、饮水槽、风车群、挤奶厅小招牌
+    var hayM = new THREE.MeshStandardMaterial({ color: 0xd9b35a, roughness: 0.95 });
+    for (var hy2 = 0; hy2 < 18; hy2++) {
+      var hx2 = E.ranch.x + (rv() - 0.5) * E.ranch.rx * 1.5, hz2 = E.ranch.z + 80 + rv() * E.ranch.rz * 0.7;
+      var roll = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 5.2, 12), hayM);
+      roll.rotation.z = Math.PI / 2; roll.position.set(hx2, OY + 4.3, hz2); E.group.add(roll);
+    }
+    for (var wt = 0; wt < 3; wt++) {
+      var wx2 = E.ranch.x - 380 + wt * 380, wz2 = E.ranch.z - E.ranch.rz - 170 - (wt % 2) * 80;
+      box(2.4, 54, 2.4, wx2, OY + 27, wz2, M.roof, false);
+      var hubM = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 3.6, 12), M.gold); hubM.rotation.x = Math.PI / 2; hubM.position.set(wx2, OY + 52, wz2 + 2.4); E.group.add(hubM);
+      for (var bl = 0; bl < 3; bl++) {
+        var bladeG = new THREE.BoxGeometry(3.6, 26, 0.6); bladeG.translate(0, 14, 0); bladeG.rotateZ(bl * Math.PI * 2 / 3);
+        var bm2 = new THREE.Mesh(bladeG, M.roof); bm2.position.set(wx2, OY + 52, wz2 + 3.2); E.group.add(bm2);
+      }
+    }
+    // 5) 岩石、灌木、路灯、长椅：散布在生态区步道边
+    for (var rk2 = 0; rk2 < 70; rk2++) {
+      var rzx = [E.forest.x, E.wetland.x, E.ranch.x, E.innovation.x][rk2 % 4] + (rv() - 0.5) * 1500;
+      var rzz = [E.forest.z, E.wetland.z, E.ranch.z, E.innovation.z][rk2 % 4] + (rv() - 0.5) * 900;
+      var rm = new THREE.Mesh(new THREE.DodecahedronGeometry(5 + rv() * 9, 0), M.stone);
+      rm.position.set(rzx, OY + 2.5, rzz); rm.scale.y = 0.55 + rv() * 0.4; rm.rotation.y = rv() * 6; E.group.add(rm);
+    }
+    [E.forest.x - 420, E.forest.x + 420, E.wetland.x - 360, E.wetland.x + 360, E.ranch.x - 300, E.ranch.x + 300].forEach(function (lx2, li) {
+      var lz2 = [E.forest.z + 300, E.forest.z + 300, E.wetland.z + 170, E.wetland.z + 170, E.ranch.z + E.ranch.rz - 60, E.ranch.z + E.ranch.rz - 60][li];
+      box(1.0, 12, 1.0, lx2, OY + 6, lz2, M.trunk, false);
+      var lamp = new THREE.Mesh(new THREE.SphereGeometry(2.0, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff2c4 })); lamp.position.set(lx2, OY + 12.6, lz2); E.group.add(lamp);
+    });
+    // 6) 低空云团：抬高到 35-90m，白云圆滚滚地绕在山丘/森林/牧场上空（无碰撞，不挡路）
+    var cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.78, depthWrite: false, emissive: 0xffffff, emissiveIntensity: 0.18 });
+    for (var cl2 = 0; cl2 < 26; cl2++) {
+      var ccx = OX + 600 + rv() * (X1 - OX - 1200), ccz = OZ - 1800 + rv() * 5000, ccy = OY + 48 + rv() * 55;
+      if (Math.hypot(ccx - (OX + 5200), ccz - (OZ + 1400)) < 900) continue;
+      var cg = new THREE.Group();
+      for (var pp2 = 0; pp2 < 4; pp2++) {
+        var puffM = new THREE.Mesh(new THREE.SphereGeometry(18 + rv() * 16, 12, 8), cloudMat);
+        puffM.position.set((pp2 - 1.5) * 24 + rv() * 10, rv() * 8, rv() * 16 - 8); puffM.scale.y = 0.62; cg.add(puffM);
+      }
+      cg.position.set(ccx, ccy, ccz); E.group.add(cg);
+    }
+    // 7) 生态区入口牌与指路牌（看起来像正经景区，而不是荒郊野外）
+    sign('云岭森林步道  ↗ 观景台 · 自然栖息地', 48, 5, E.forest.x, OY + 9, E.forest.z - E.forest.rz - 36, 0, { size: 46, bg: '#245f3f' });
+    sign('云海湿地景区  → 栈道 · 观鸟台 · 生态观测站', 52, 5, E.wetland.x, OY + 9, E.wetland.z - E.wetland.rz - 34, 0, { size: 44, bg: '#1f5a6b' });
+    sign('云顶牧场参观区  → 奶牛舍 · 挤奶厅 · 干草场', 50, 5, E.ranch.x, OY + 9, E.ranch.z + E.ranch.rz + 52, 0, { size: 44, bg: '#7a3c2c' });
   }
 
   // ---------- 地标：天光坛 / 学院 / 老年社区 / 农场 / 能源区 ----------
@@ -450,11 +714,14 @@
     buildRoads();
     buildBuildings();
     buildTrees();
+    buildCountryside();
+    buildVista();
     buildLandmarks();
     buildNPCs();
     if (XF.player && XF.player.rebuildGrid) XF.player.rebuildGrid();
   }
 
+  E.build = build;
   function gateOk() {
     if (!XF.game) return false;
     var m = XF.game.mode;

@@ -224,6 +224,7 @@
   T.alight = function (r) {
     var P = XF.player; if (!P || !P.riding) return;
     var stop = r.at;
+    if (r.kind === 'vac') P.vacTicket = false;   // R58：信风号车票单程有效，出站作废需重新买票
     if (XF.world.transit) XF.world.transit._lastAlightT = performance.now();   // R34：防同帧再上车
     P.riding = null; P.vx = P.vz = P.vy = 0;
     if (r.arrive && r.arrive[stop]) {
@@ -320,7 +321,8 @@
           var si = nearestStop(r, P);
           if (si >= 0) {
             if (r.state === 'dwell' && r.at === si) {
-              prompt = (r.kind === 'boat' ? '⛴ ' : (r.kind === 'vac' ? '🚄 ' : '🚡 ')) + '<b>' + r.name + '</b> 已进站 · ' + key('E') + '上车（开往 ' + (si === 0 ? r.nameB : r.nameA) + '）';
+              if (r.kind === 'vac' && !P.vacTicket) prompt = '🚄 <b>' + r.name + '</b> 已进站 · 需先在站台「自助售票机」购票（20 方币）再上车';
+              else prompt = (r.kind === 'boat' ? '⛴ ' : (r.kind === 'vac' ? '🚄 ' : '🚡 ')) + '<b>' + r.name + '</b> 已进站 · ' + key('E') + '上车（开往 ' + (si === 0 ? r.nameB : r.nameA) + (r.kind === 'vac' ? ' · 已持票' : '') + '）';
             } else {
               prompt = (r.kind === 'boat' ? '⛴ ' : (r.kind === 'vac' ? '🚄 ' : '🚡 ')) + '<b>' + r.name + '</b> 运行中 · 约 ' + Math.max(1, Math.ceil(etaTo(r, si))) + ' 秒后进站';
             }
@@ -339,7 +341,8 @@
           }
           pressE = false;
         } else if (!P.riding && r.state === 'dwell' && atStop(r, r.at, P)) {
-          if (T.board(r)) { pressE = false; prompt = ''; }
+          if (r.kind === 'vac' && !P.vacTicket) { toast('还没有车票：请先在站台「自助售票机 · 信风号」买票（20 方币）'); pressE = false; }
+          else if (T.board(r)) { pressE = false; prompt = ''; }
         }
       }
     }

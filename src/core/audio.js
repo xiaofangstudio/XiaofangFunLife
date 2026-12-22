@@ -24,11 +24,18 @@
       A.gSfx = ctx.createGain(); A.gSfx.gain.value = A.vol.sfx; A.gSfx.connect(A.master);
       A.gAmb = ctx.createGain(); A.gAmb.gain.value = A.vol.amb; A.gAmb.connect(A.master);
 
-      // 噪声源缓冲
+      // 噪声源缓冲（r56：持久缓存，波形固定不再每次启动重新随机）
       var len = ctx.sampleRate * 2;
       var buf = ctx.createBuffer(1, len, ctx.sampleRate);
       var d = buf.getChannelData(0);
-      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      var C = XF.cache, NK = 'audio_noise_v1_' + ctx.sampleRate;
+      var savedN = (C && C.isReady && C.isReady()) ? C.getData(NK) : null;
+      if (savedN && savedN.length === len) {
+        d.set(savedN);
+      } else {
+        for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        try { if (C && C.isReady && C.isReady() && C.putData) C.putData(NK, d); } catch (eN) { }
+      }
       A.noiseBuf = buf;
 
       // 海浪

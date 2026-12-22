@@ -41,8 +41,11 @@
         else if (r < 0.88) next = 'rain';
         else if (r < 0.94) next = 'storm';
         else next = 'fog';
-        // R13：冬天方岛会下雪
-        if (C.season() === 'winter' && r >= 0.30 && r < 0.86) next = 'snow';
+        // R13：冬天方岛会下雪；R60 康岛纬度低，永远不下雪
+        var _inK = false, _P = XF.player, _KD = XF.world && XF.world.kangdao;
+        if (_P && _KD) _inK = _P.x > _KD.x - 1900 && _P.x < _KD.x + 1500 && _P.z > _KD.z - 1200 && _P.z < _KD.z + 1200;
+        if (!_inK && C.season() === 'winter' && r >= 0.30 && r < 0.86) next = 'snow';
+        if (_inK && next === 'snow') next = 'cloudy';
         if (next === cur) next = (cur === 'sunny' ? 'cloudy' : 'sunny');
         C.setWeather(next, true);
       }
@@ -59,6 +62,7 @@
     C.storm = U.lerp(f.storm, t.storm, k);
     C.wind = U.lerp(f.wind, t.wind, k);
     C.snow = U.lerp(f.snow || 0, t.snow || 0, k);
+    if (XF.climate && XF.climate.isKang()) C.snow = 0;
     var sk = C.season();
     if (sk !== C._lastSeason) { C._lastSeason = sk; for (var li = 0; li < C.listeners.length; li++) { try { C.listeners[li]('season', sk); } catch (e) { } } }
     // 地面湿度：下雨快速变湿，雨停慢慢变干

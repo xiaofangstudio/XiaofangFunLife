@@ -571,24 +571,28 @@
     var P = XF.player;
     var cam = XF.engine && XF.engine.camera;
     var season = C.season();
+    var _P0 = XF.player, _inKang = !!(XF.climate && _P0 && XF.climate.isKang(_P0.x, _P0.z));
+    // R60 康岛低纬：无冬无雪；方岛冬季才下雪
+    if (_inKang && (C.weatherTo === 'snow' || C.weather === 'snow')) C.setWeather('sunny', true);
+    if (!_inKang && season === 'winter' && C.weatherTo !== 'snow' && C.weather !== 'snow' && !C.forceWeather) C.setWeather('snow', true);
     // 季节变化
     if (S._lastSeason === null) S._lastSeason = season;
     if (season !== S._lastSeason) {
       var prevS = S._lastSeason; S._lastSeason = season;
       var info = C.seasonInfo();
       var twBusy = XF.ui && XF.ui.timewheel && XF.ui.timewheel.spinning;
-      if (season === 'winter') { if (C.weatherTo !== 'snow' && C.weather !== 'snow') C.setWeather('snow', true); }
+      if (season === 'winter' && !_inKang) { if (C.weatherTo !== 'snow' && C.weather !== 'snow') C.setWeather('snow', true); }
       else if (C.weatherTo === 'snow' || C.weather === 'snow') { C.setWeather('cloudy', true); }
       if (!twBusy) {
-        var msg = { spring: '🌸 春天来了，岛上的花开得正好', summer: '☀ 夏天到了，去海边吹吹风吧', autumn: '🍂 秋风起，叶子黄了', winter: '❄ 冬天到了，方岛开始下雪——按 R 可以团雪球、滚雪球、堆雪人！' }[season];
+        var msg = _inKang ? '☀ 康岛纬度低、四季温暖——这里永远不会下雪' : { spring: '🌸 春天来了，岛上的花开得正好', summer: '☀ 夏天到了，去海边吹吹风吧', autumn: '🍂 秋风起，叶子黄了', winter: '❄ 冬天到了，方岛开始下雪——按 R 可以团雪球、滚雪球、堆雪人！' }[season];
         if (XF.ui.hud && msg) XF.ui.hud.toast(msg, true);
       }
-      if (season === 'winter' && prevS !== 'winter') {
-        XF.ui.hud && XF.ui.hud.tip('方岛下雪了：按 <b>R</b> 团雪球，推着它走越滚越大，再按 <b>R</b> 投掷；够大可以堆雪人', 5600);
+      if (season === 'winter' && prevS !== 'winter' && !_inKang) {
+        XF.ui.hud && XF.ui.hud.tip('方岛下雪了：出门记得去玄关衣柜穿羽绒服；按 <b>R</b> 团雪球、滚雪球、堆雪人', 5600);
       }
     }
-    // 冬季因子
-    var wTarget = season === 'winter' ? 1 : 0;
+    // 冬季因子（康岛恒为 0）
+    var wTarget = (season === 'winter' && !_inKang) ? 1 : 0;
     S.winter += (wTarget - S.winter) * Math.min(1, dt * 1.35);
     if (Math.abs(wTarget - S.winter) < 0.004) S.winter = wTarget;
     var wi = Math.round(S.winter * 8);
@@ -613,7 +617,7 @@
       S.decor[key].forEach(function (d, i) { if (d.visible !== vis) d.visible = vis; if (vis) d.rotation.y = Math.sin(t * 1.3 + i * 1.4) * 0.09; });
     });
     // 雪花粒子
-    var snowAmt = C.snow || 0;
+    var snowAmt = _inKang ? 0 : (C.snow || 0);
     if (S.snowPts) {
       var svis = snowAmt > 0.02 && !(XF.world.interiors && XF.world.interiors.current);
       S.snowPts.visible = svis;

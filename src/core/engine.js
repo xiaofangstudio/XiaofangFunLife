@@ -60,6 +60,12 @@
         E.settings.viewDist = Math.min(E.settings.viewDist || 720, 460);
         renderer.shadowMap.enabled = false;
         try { document.documentElement.classList.add('low-spec', 'is-mobile'); } catch (e5) { }
+      } else if (E.profile.weak) {
+        // R59：核显轻薄本（Intel UHD/HD、AMD 核显等）默认「高画质」而非超高——1.25x 超采样 + 1400m 视距
+        // 对核显是灾难，开局要靠自适应阶梯卡 20 多秒逐级降档才稳定。高画质（1.0x + 720m + PCFSoft + 2048 阴影）
+        // 视觉上依然完整，核显跑得动；帧率富余时自适应阶梯会自动升回最顶。
+        E.quality = 'high'; E.settings.quality = 'high';
+        try { document.documentElement.classList.add('is-weakgpu'); } catch (e7) { }
       } else if (!bigScreen) {
         // R36：电脑端（独显/核显）默认直接开「超高画质」——性能不够时由自适应阶梯逐级让路，保证弱机也能开
         E.quality = 'ultra'; E.settings.quality = 'ultra';
@@ -335,8 +341,9 @@
     // 超高 = 1.25x 超采样（锐利清晰）；高 1.0；中 0.85；低 0.62（偏糊，省性能）
     var qK = E.quality === 'ultra' ? 1.25 : (E.quality === 'high' ? 1.0 : (E.quality === 'medium' ? 0.85 : 0.62));
     // R37：无 GPU / 手机端也能开任意档位（含超高），内部像素预算按设备缩放，并交给自适应阶梯保帧率
+    // R59：核显轻薄本（weak）按 0.85 缩放像素预算——UHD 630 这类核显填充率撑不起全分辨率超高/高画质
     var prR = E.profile || {};
-    var devK = prR.software ? 0.62 : (prR.mobile ? 0.82 : 1.0);
+    var devK = prR.software ? 0.62 : (prR.mobile ? 0.82 : (prR.weak ? 0.85 : 1.0));
     var dpr = Math.min(window.devicePixelRatio || 1, wCap) * qK * (E.settings.resScale || 1.0) * devK;
     E._dpr = dpr;
     E.renderer.setPixelRatio(dpr);
@@ -571,7 +578,22 @@
     };
     // 兼容旧读取点
     E._autoQuality = function (dt) {
-      if (E.settings.autoPerf === false) return; // 高级画质页关掉「自动降档」→ 强制锁定当前档位
+      if (E.settings.autoPerf === false) {
+        // R62 手动挡：画质完全锁定、绝不自动改动（用户要求"调好之后不会蹦回去"）。
+        // 只在帧率极低时提示一次自救方法，绝不动任何设置。
+        var p2 = E._perf;
+        if (!p2) return;
+        p2.acc += dt; p2.n++;
+        if (p2.acc >= 2.5 && p2.n >= 8) {
+          var avgM = p2.acc / p2.n;
+          p2.acc = 0; p2.n = 0;
+          if (avgM > 0.075 && !E._manHintShown && XF.ui && XF.ui.hud && XF.ui.hud.toast) {
+            E._manHintShown = true;
+            XF.ui.hud.toast('帧率较低（画质已按你的设定锁定）：可在 设置 → 画质与性能 调低「渲染清晰度」换流畅，或切回自动保帧', true);
+          }
+        }
+        return;
+      }
       var p = E._perf;
       if (p.cool > 0) { p.cool--; return; }
       p.acc += dt; p.n++;

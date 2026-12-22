@@ -85,12 +85,13 @@
     var pr = E.profile || {};
     s.post = !(pr.software || pr.mobile); s.bloom = 0.7; s.resScale = pr.software ? 0.5 : (pr.mobile ? 0.8 : 1); s.shadows = !(pr.software || pr.mobile); s.sens = 1; s.fov = 62;
     s.aa = 'fxaa'; s.ssaa = 1.0; s.sharp = 0.55; s.god = pr.software ? 0 : 1.0; s.flare = pr.software ? 0 : 1.0; s.ssao = pr.software ? 0 : 0.45; s.film = 0.35; s.ca = pr.software ? 0 : 0.25; s.vig = 0.32; s.grain = pr.software ? 0.15 : 0.3; s.sat = 1.08; s.autoPerf = true; s.occ = true;
-    s.viewDist = pr.software ? 300 : (pr.mobile ? 460 : 1400);
+    s.viewDist = pr.software ? 300 : (pr.mobile ? 460 : (pr.weak ? 720 : 1400));
     s.horizon = true; s.horizonDist = 3200;
     s.textures = true; s.hiWater = true; s.rainbow = true; s.hex = true; s.shadows = !(pr.software || pr.mobile);
     s.uiHud = UI_DEFAULT.hud; s.uiMotion = UI_DEFAULT.motion; s.uiKeyHints = UI_DEFAULT.keyHints;
     s.uiDialogue = UI_DEFAULT.dialogue; s.uiStyle = UI_DEFAULT.style;
-    E.setQuality(pr.software ? 'low' : (pr.mobile ? 'medium' : 'ultra'));
+    // R59：核显轻薄本恢复默认 = 高画质（不是超高）——与引擎 weak 默认档一致
+    E.setQuality(pr.software ? 'low' : (pr.mobile ? 'medium' : (pr.weak ? 'high' : 'ultra')));
     if (XF.player) XF.player.fovBase = 62;
     E.renderer.shadowMap.enabled = s.shadows;
     if (XF.sky && XF.sky.sun) XF.sky.sun.castShadow = s.shadows;
@@ -140,23 +141,41 @@
   function grp(parent, t) { parent.appendChild(el('div', 'grp', t)); }
 
   // —— 画质与性能：全部是开关 / 已调校档位，不提供自由数值 ——
+  // R62：画质分「自动挡 / 手动挡」——自动挡帧率不足时自动降档保帧（可能把画质"蹦回去"）；
+  // 手动挡完全锁定、绝不自动改动，流畅度自救用「渲染清晰度」。用户改过的设置要同步进
+  // 自适应基准（_perfBase），否则切挡恢复时会把我改过的项"蹦"回旧值。
   S.pane_video = function (p) {
     var E = XF.engine, st = E.settings, pr = E.profile || {};
+    function syncBase() {
+      var b = E._perfBase;
+      if (!b) return;
+      b.post = st.post; b.rs = st.resScale; b.ssaa = st.ssaa; b.vd = st.viewDist;
+      try { b.sh = E.renderer.shadowMap.enabled; } catch (eB) { }
+    }
+    function setMode(auto) {
+      st.autoPerf = auto;
+      if (E._perf) { E._perf.acc = 0; E._perf.n = 0; E._perf.good = 0; E._perf.cool = 0; E._perf.level = 0; }
+      if (E._perfApply) E._perfApply(0);   // 切挡先把画质还原到基准（手动挡 = 用户设定的样子）
+      syncBase();
+      save(auto ? '自动挡：帧率不足时会自动降档保 30 帧' : '手动挡：画质已完全锁定，不会再自动改动');
+    }
+    grp(p, '画质模式');
+    srow(p, '挡位', '自动挡（推荐）= 帧率不足时自动逐级降后期 / 分辨率 / 画质保 30 帧，回暖后自动升回——画质可能被"蹦回去"，这是保帧不是 bug；手动挡 = 所有画质项完全锁定、绝不自动改动，帧率不够时用下面的「渲染清晰度」自救', seg([{ t: '自动保帧', v: true }, { t: '手动锁定', v: false }], st.autoPerf !== false, function (v) { setMode(v); }));
     grp(p, '画质与性能');
     var gRow = el('div', 'srow');
     var _gpuTxt = pr.software ? ('未检测到独显 · 软件 / 核显渲染（' + (pr.gpu || '未知') + '）· 默认自适应保帧，仍可手动开高') : (pr.mobile ? '移动端 · 默认均衡档，自动显示虚拟摇杆与触屏按钮' : ('显卡：' + (pr.gpu || '未知') + ' · 画质由你决定，掉帧时自动逐级保帧'));
     gRow.appendChild(el('div', 'lbl', '当前设备<small>' + _gpuTxt + '</small>')); p.appendChild(gRow);
-    srow(p, '画质预设', '超高 = 全量法线 / PBR + 阴影 + 光柱 + 强后期；均衡 = 中档特效保 30 帧；流畅 = 无独显轻薄本 / 低端核显', seg([{ t: '流畅', v: 'low' }, { t: '均衡', v: 'medium' }, { t: '高', v: 'high' }, { t: '超高', v: 'ultra' }], E.quality, function (v) { E.setQuality(v); save('画质已切换'); }));
-    srow(p, '渲染清晰度', '内部渲染分辨率档位，均为调校值', seg([{ t: '省电', v: 0.65 }, { t: '均衡', v: 0.82 }, { t: '清晰', v: 1.0 }], (st.resScale || 1) >= 0.93 ? 1.0 : ((st.resScale || 1) >= 0.74 ? 0.82 : 0.65), function (v) { st.resScale = v; E.resize(); save('清晰度已切换'); }));
+    srow(p, '画质预设', '超高 = 全量法线 / PBR + 阴影 + 光柱 + 强后期；均衡 = 中档特效保 30 帧；流畅 = 无独显轻薄本 / 低端核显。手动挡下选什么就是什么，绝不回弹', seg([{ t: '流畅', v: 'low' }, { t: '均衡', v: 'medium' }, { t: '高', v: 'high' }, { t: '超高', v: 'ultra' }], E.quality, function (v) { E.setQuality(v); save('画质已切换'); }));
+    srow(p, '渲染清晰度', '内部渲染分辨率档位，均为调校值。手动挡下调低它是换流畅的首选手段（不动画质只降分辨率）；自动挡下保帧机制可能临时再压低', seg([{ t: '省电', v: 0.65 }, { t: '均衡', v: 0.82 }, { t: '清晰', v: 1.0 }], (st.resScale || 1) >= 0.93 ? 1.0 : ((st.resScale || 1) >= 0.74 ? 0.82 : 0.65), function (v) { st.resScale = v; syncBase(); E.resize(); save('清晰度已切换'); }));
     grp(p, '材质与场景');
     srow(p, 'PBR 写实贴图', '道路 / 人行道 / 路沿草带 / 泥土 / 墙面 / 屋面切换为写实材质；关闭退回纯色省显存', toggle(st.textures !== false, function (on) { st.textures = on; if (XF.pbr && XF.pbr.setEnabled) XF.pbr.setEnabled(on); else if (XF.world && XF.world.pbr && XF.world.pbr.setEnabled) XF.world.pbr.setEnabled(on); save('PBR 贴图已' + (on ? '开启' : '关闭')); }));
     srow(p, '高级水面', 'FFT 海浪 + 白沫 + 浅滩焦散 + 反射；关闭后改为低成本静海面', toggle(st.hiWater !== false, function (on) { st.hiWater = on; save('高级水面已' + (on ? '开启' : '关闭')); }));
-    srow(p, '实时阴影', '建筑、树、人物的方向性影子', toggle(st.shadows !== false, function (on) { st.shadows = on; E.renderer.shadowMap.enabled = on; if (XF.sky && XF.sky.sun) XF.sky.sun.castShadow = on; save('阴影已' + (on ? '开启' : '关闭')); }));
+    srow(p, '实时阴影', '建筑、树、人物的方向性影子', toggle(st.shadows !== false, function (on) { st.shadows = on; E.renderer.shadowMap.enabled = on; if (XF.sky && XF.sky.sun) XF.sky.sun.castShadow = on; syncBase(); save('阴影已' + (on ? '开启' : '关闭')); }));
     grp(p, '遥远地平线（逛过才缓存）');
     srow(p, '遥远地平线', '350m 内完整材质；350m–1km 完整轮廓纯色；1km 外简单块体；地标任何距离都不简化', toggle(st.horizon !== false, function (on) { st.horizon = on; save('地平线已' + (on ? '开启' : '关闭')); }));
     srow(p, '地平线视距', '已缓存街区最远渲染距离', seg([{ t: '2.2km', v: 2200 }, { t: '3.2km', v: 3200 }, { t: '4.2km', v: 4200 }], st.horizonDist || 3200, function (v) { st.horizonDist = v; save('地平线视距已切换'); }));
     grp(p, '光影 · 后期');
-    srow(p, '后期处理总开关', '关闭后直接输出场景（无泛光 / 丁达尔 / 光晕 / 调色），最省性能', toggle(!!st.post, function (on) { st.post = on; E.resize(); save('后期处理已' + (on ? '开启' : '关闭')); }));
+    srow(p, '后期处理总开关', '关闭后直接输出场景（无泛光 / 丁达尔 / 光晕 / 调色），最省性能', toggle(!!st.post, function (on) { st.post = on; syncBase(); E.resize(); save('后期处理已' + (on ? '开启' : '关闭')); }));
     srow(p, '丁达尔光束', '弱 = 微光；中 = 默认；强 = 清晰体积光柱', seg([{ t: '关', v: 0 }, { t: '弱', v: 0.45 }, { t: '中', v: 1.0 }, { t: '强', v: 2.0 }], st.god >= 1.6 ? 2.0 : (st.god >= 0.8 ? 1.0 : (st.god > 0.05 ? 0.45 : 0)), function (v) { st.god = v; save('光束已切换'); }));
     srow(p, '彩虹色散光扇', '正对太阳时的镜头衍射彩扇', toggle(st.rainbow !== false, function (on) { st.rainbow = on; save('彩虹光扇已' + (on ? '开启' : '关闭')); }));
     srow(p, '六边形光晕', '正对太阳时的六边形鬼影与散景', toggle(st.hex !== false, function (on) { st.hex = on; save('光晕已' + (on ? '开启' : '关闭')); }));
@@ -170,12 +189,12 @@
     srow(p, '色彩通透感', '轻微提亮饱和度，仅两档', toggle((st.sat || 1.08) > 1.01, function (on) { st.sat = on ? 1.08 : 1.0; save('色彩已切换'); }));
     grp(p, '抗锯齿与镜头');
     srow(p, '抗锯齿 FXAA', '压平建筑、树叶、人物轮廓的阶梯锯齿', toggle(st.aa !== 'off', function (on) { st.aa = on ? 'fxaa' : 'off'; save('FXAA 已' + (on ? '开启' : '关闭')); }));
-    srow(p, '超采样抗锯齿 SSAA', '以 1.5× 分辨率渲染再缩小，边缘最干净、最吃显卡', toggle((st.ssaa || 1) > 1.05, function (on) { st.ssaa = on ? 1.5 : 1.0; E.resize(); save('SSAA 已' + (on ? '开启' : '关闭')); }));
+    srow(p, '超采样抗锯齿 SSAA', '以 1.5× 分辨率渲染再缩小，边缘最干净、最吃显卡', toggle((st.ssaa || 1) > 1.05, function (on) { st.ssaa = on ? 1.5 : 1.0; syncBase(); E.resize(); save('SSAA 已' + (on ? '开启' : '关闭')); }));
     srow(p, '画面锐化', '把材质细节提一档', toggle((st.sharp === undefined ? 0.55 : st.sharp) !== 0, function (on) { st.sharp = on ? 0.55 : 0; save('锐化已' + (on ? '开启' : '关闭')); }));
     srow(p, '视野 FOV', '近 / 标准 / 广角三档', seg([{ t: '近 55°', v: 55 }, { t: '标准 62°', v: 62 }, { t: '广 70°', v: 70 }], Math.abs((st.fov || 62) - 55) < 3 ? 55 : (Math.abs((st.fov || 62) - 70) < 3 ? 70 : 62), function (v) { st.fov = v; if (XF.player) XF.player.fovBase = v; save('视角已切换'); }));
-    srow(p, '视距', '常规建筑可见距离；更远由地平线缓存接管', seg([{ t: '350m', v: 350 }, { t: '700m', v: 720 }, { t: '1400m', v: 1400 }, { t: '2000m', v: 2000 }], (st.viewDist || 720) <= 400 ? 350 : ((st.viewDist || 720) <= 900 ? 720 : ((st.viewDist || 720) <= 1550 ? 1400 : 2000)), function (v) { st.viewDist = v; save('视距已切换'); }));
+    srow(p, '视距', '常规建筑可见距离；更远由地平线缓存接管', seg([{ t: '350m', v: 350 }, { t: '700m', v: 720 }, { t: '1400m', v: 1400 }, { t: '2000m', v: 2000 }], (st.viewDist || 720) <= 400 ? 350 : ((st.viewDist || 720) <= 900 ? 720 : ((st.viewDist || 720) <= 1550 ? 1400 : 2000)), function (v) { st.viewDist = v; syncBase(); save('视距已切换'); }));
     grp(p, '性能保护');
-    srow(p, '自动降档保 30 帧', '帧率不足时自动逐级降后期 / 分辨率 / 画质，回暖后自动升回；关掉则锁定当前档位', toggle(st.autoPerf !== false, function (on) { st.autoPerf = on; save('自动降档已' + (on ? '开启' : '关闭')); }));
+    srow(p, '自动降档保 30 帧', '帧率不足时自动逐级降后期 / 分辨率 / 画质，回暖后自动升回；关掉则锁定当前档位。与页首「画质模式」是同一个设置', toggle(st.autoPerf !== false, function (on) { st.autoPerf = on; if (E._perf) { E._perf.acc = 0; E._perf.n = 0; E._perf.good = 0; E._perf.cool = 0; E._perf.level = 0; } if (E._perfApply) E._perfApply(0); save('自动降档已' + (on ? '开启' : '关闭')); }));
     srow(p, '遮挡剔除', '被墙完全挡住的静态模型不渲染', toggle(st.occ !== false, function (on) { st.occ = on; if (XF.core.culling) XF.core.culling.setOcc(on); save('遮挡剔除已' + (on ? '开启' : '关闭')); }));
     if (XF.cache) {
       var cbtn = document.createElement('button'); cbtn.className = 'btn small';

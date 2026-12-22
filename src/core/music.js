@@ -782,7 +782,9 @@
     if (!M._cur) return;
     var now = A.ctx.currentTime, guard = 0;
     if (M._cur.state.nextBar < now - 0.7) M._cur.state.nextBar = now + 0.06;
-    while (M._cur && M._cur.state.nextBar < now + 0.55 && guard++ < 6) M._scheduleBar();
+    // R59c：前瞻从 0.55s 提到 2.0s——主线程被 GC 卡 0.5s 以上时旧前瞻会断供，听感就是"音乐卡两下"；
+    // Web Audio 按绝对时间精确起播，提前多排几小节完全不影响节奏，只是多占几个振荡器。
+    while (M._cur && M._cur.state.nextBar < now + 2.0 && guard++ < 16) M._scheduleBar();
   };
 
   M._scheduleBar = function () {
