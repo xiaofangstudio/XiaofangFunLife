@@ -689,6 +689,36 @@
   // ============================================================
   // 初始化 & 每帧
   // ============================================================
+  // R49：康岛环岛椰林 + 酒店/海湾周边绿化带（在主岛与各附属岛内缘成带种椰子树，合批后开销低）
+  K.buildGreens = function (root) {
+    var seed = 91031;
+    function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+    K.order.forEach(function (id) {
+      var isl = K.isl[id]; if (!isl || id === 'hub' || isl.noMesh || !isl.rx) return;
+      var np = id === 'main' ? 34 : (isl.rx > 40 ? 12 : 7);
+      for (var i = 0; i < np; i++) {
+        var a = i / np * Math.PI * 2 + rnd() * 0.22;
+        var rf = 0.85 + rnd() * 0.085;
+        var e = edgeOf ? edgeOf(isl, a) : 1;
+        var lx = isl.cx + Math.cos(a) * isl.rx * e * rf;
+        var lz = isl.cz + Math.sin(a) * isl.rz * e * rf;
+        if (!K.onLand(lx, lz, 0.97)) continue;
+        var h = K.groundLocal(lx, lz);
+        if (h === null || h < 0.55) continue;
+        // 避让建筑：与已有碰撞体保持 2.2m 距离
+        var cls = (XF.world && XF.world.colliders) || [], hit = false;
+        for (var ci = 0; ci < cls.length; ci++) {
+          var c = cls[ci]; if (c.r) { if (Math.hypot(lx - c.x, lz - c.z) < c.r + 2.0) { hit = true; break; } }
+          else if (lx > c.x - c.hw - 2 && lx < c.x + c.hw + 2 && lz > c.z - c.hd - 2 && lz < c.z + c.hd + 2) { hit = true; break; }
+        }
+        if (hit) continue;
+        var sc = 0.82 + rnd() * 0.5;
+        if (i % 5 === 4) K.tree(root, lx, lz, sc * 0.8, (i + 3) * 17 + id.length * 7);
+        else K.palm(root, lx, lz, sc, (i + 1) * 13 + id.length * 11);
+      }
+    });
+  };
+
   K.init = function (scene) {
     if (K.inited) return;
     K.inited = true;
@@ -702,6 +732,7 @@
     });
     if (K.buildMain) K.buildMain(root);
     if (K.buildIsl) K.buildIsl(root);
+    if (K.buildGreens) K.buildGreens(root);
     K.readyFns.forEach(function (fn) { try { fn(root); } catch (e) { console.error('[KD] readyFn', e); } });
     // 静态合批（动画件/发光招牌/海面/地形已跳过）
     try {

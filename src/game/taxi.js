@@ -15,13 +15,22 @@
   XF.game.taxi = TF;
 
   // ---------------- 路网 ----------------
-  var EW = [], NS = [];
+  var EW = [], NS = [], _skyRoads = false;
   function roadInit() {
-    if (EW.length) return;
-    (XF.data.roads || []).forEach(function (r) {
-      if (r.id === 'fangdao') return; // 大道太宽、穿过中央广场，出租车不走
-      (r.dir === 'ew' ? EW : NS).push(r);
-    });
+    if (!EW.length) {
+      (XF.data.roads || []).forEach(function (r) {
+        if (r.id === 'fangdao') return; // 大道太宽、穿过中央广场，出租车不走
+        (r.dir === 'ew' ? EW : NS).push(r);
+      });
+    }
+    // 天空王国：小说 3 里无人驾驶出租车是常态，云基道路网直接并入叫车寻路
+    if (!_skyRoads) {
+      var EX = XF.world && XF.world.skyExpanse;
+      if (EX && EX.roads && EX.roads.length) {
+        EX.roads.forEach(function (r) { (r.dir === 'ew' ? EW : NS).push(r); });
+        _skyRoads = true;
+      }
+    }
   }
   function onRoad(r, x, z) {
     if (r.dir === 'ew') return x >= r.from - 4 && x <= r.to + 4;
@@ -88,7 +97,14 @@
   function pathLen(p) { var L = 0; for (var i = 1; i < p.length; i++) L += Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z); return L; }
 
   // ---------------- 车辆 ----------------
-  function groundY(x, z) { try { return XF.world.city.groundHeight(x, z); } catch (e) { return 0.14; } }
+  function groundY(x, z) {
+    var S = XF.world && XF.world.skycity;
+    if (S && S.contains && S.contains(x, z)) {
+      var sy = S.floorAt(x, z);
+      if (sy > -79) return sy;
+    }
+    try { return XF.world.city.groundHeight(x, z); } catch (e) { return 0.14; }
+  }
   function buildCar() {
     if (TF._built) return;
     var sc = XF.engine.scene;
@@ -142,21 +158,25 @@
   // ---------------- 计价 ----------------
   TF.quote = function (ax, az, bx, bz) {
     var d = Math.hypot(bx - ax, bz - az);
-    var fare = Math.round(8 + Math.max(0, d - 2000) / 1000 * 1.8);
-    return { dist: d, fare: fare, roadKm: 0 };
+    var S = XF.world && XF.world.skycity, sky = !!(S && S.contains && S.contains(ax, az));
+    var base = sky ? 12 : 8, rate = sky ? 1.6 : 1.8;
+    var fare = Math.round(base + Math.max(0, d - 2000) / 1000 * rate);
+    return { dist: d, fare: fare, roadKm: 0, sky: sky };
   };
 
   // ---------------- 状态机 ----------------
   TF.hail = function (poi) {
     var P = XF.player;
     if (!P || TF.state !== 'idle') return false;
-    if (P.y > 150 || (XF.world.kangdao && XF.world.kangdao.contains && XF.world.kangdao.contains(P.x, P.z))) { toast('云上和康岛打不了车——云上坐 B1 大巴就好'); return false; }
+    if (XF.world.kangdao && XF.world.kangdao.contains && XF.world.kangdao.contains(P.x, P.z)) { toast('康岛内部没有出租车，坐观光接驳车或缆车吧'); return false; }
+    var SKY = XF.world && XF.world.skycity, inSky = !!(SKY && SKY.contains && SKY.contains(P.x, P.z));
+    if (P.y > 150 && !inSky) { toast('云上真空列车车厢里叫不到车，到站再叫吧'); return false; }
     var st = XF.game.state;
-    var q = TF.quote(P.x, P.z, poi.x, poi.z);
-    if (st && st.money < 8) { toast('方币不够，起步价都要 8 块…'); return false; }
+    var q = TF.quote(P.x, P.z, poi.x, poi.z), minFare = q.sky ? 12 : 8;
+    if (st && st.money < minFare) { toast('方币不够，起步价都要 ' + minFare + ' 块…'); return false; }
     buildCar();
     TF.dest = { x: poi.x, z: poi.z, name: poi.name || poi.sub || '目的地' };
-    TF.fare = Math.max(8, q.fare);
+    TF.fare = Math.max(minFare, q.fare);
     TF.pickup = snapRoad(P.x, P.z);
     // 出发点：离玩家 260~420m 的路上，看起来像「从别处开过来」
     var ang = Math.random() * Math.PI * 2, dd = 260 + Math.random() * 160;
@@ -170,6 +190,7 @@
     TF.yaw = Math.atan2(a0.x - start.x, a0.z - start.z);
     TF.car.rotation.y = TF.yaw;
     toast('🚕 已叫到车，师傅正沿 ' + roadName(TF.path) + ' 过来，约 ' + Math.max(4, Math.round(TF.eta())) + ' 秒');
+    if (XF.game && XF.game.rideNotify) XF.game.rideNotify('飞驰出行 · 已叫车', '司机正沿 ' + roadName(TF.path) + ' 赶来，约 ' + Math.max(4, Math.round(TF.eta())) + ' 秒到达上车点', { target: 'taxi' });
     return true;
   };
   function roadName(path) { return '就近道路'; }
@@ -203,6 +224,7 @@
     P.riding = { route: TF._rt, lx: 0.5, lz: -1.0, ly: 1.08, seated: TF._rt.seats[1] };
     P.vx = P.vz = P.vy = 0; P.hidden = false;
     toast('🚕 已上车 · 目的地 <b>' + TF.dest.name + '</b> · 预计车费 ' + TF.fare + ' 方币 · 可在车里走动，靠车门按 E 中途下');
+    if (XF.game && XF.game.rideNotify) XF.game.rideNotify('飞驰出行 · 已上车', '前往 ' + TF.dest.name + '，预计车费 ' + TF.fare + ' 方币', { target: 'taxi' });
     sfx('door');
   }
   function alightTaxi(charged) {
@@ -215,6 +237,7 @@
     var pay = charged || TF.fare;
     if (st) st.money = Math.max(0, st.money - pay);
     toast('🚕 已到达 <b>' + TF.dest.name + '</b> · 本次车费 ' + pay + ' 方币（余额 ' + (st ? st.money : '?') + '）');
+    if (XF.game && XF.game.rideNotify) XF.game.rideNotify('飞驰出行 · 已到达', '已抵达 ' + TF.dest.name + '，本次车费 ' + pay + ' 方币', { target: 'taxi' });
     TF.state = 'idle'; TF.path = null;
     setTimeout(function () { if (TF.state === 'idle') TF.car.visible = false; }, 1200);
     sfx('door');
@@ -244,7 +267,7 @@
       car.rotation.y = TF.yaw;
       car.position.y = groundY(car.position.x, car.position.z) + 0.14;
       if (done) {
-        if (TF.state === 'coming') { TF.state = 'waiting'; TF.waitT = 45; toast('🚕 车已到 · 走到车边按 <b>E</b> 上车（等太久师傅会走）'); }
+        if (TF.state === 'coming') { TF.state = 'waiting'; TF.waitT = 45; toast('🚕 车已到 · 走到车边按 <b>E</b> 上车（等太久师傅会走）'); if (XF.game && XF.game.rideNotify) XF.game.rideNotify('飞驰出行 · 司机已到达', '走到车边按 E 上车（等太久师傅会走）', { target: 'taxi' }); }
         else if (TF.state === 'riding') { TF.arriveT += dt; }
       } else TF.arriveT = 0;
     }
@@ -297,10 +320,29 @@
   // 目的地候选（手机 App 用）：主要 POI
   TF._plan = planPath; TF._snap = snapRoad; // 调试用
   TF.destList = function () {
+    var P = XF.player, S = XF.world && XF.world.skycity, EX = XF.world && XF.world.skyExpanse;
+    var inSky = !!(P && S && S.contains && S.contains(P.x, P.z));
+    if (inSky && EX) {
+      var seen = {}, out = [];
+      (EX.pois || []).concat(EX.stops || []).forEach(function (p, i) {
+        if (!p || !p.name || seen[p.name]) return;
+        seen[p.name] = 1;
+        out.push({ id: 'sky_' + i, name: p.name, sub: p.sub || p.area || '天空王国', x: p.x, z: p.z, kind: p.kind });
+      });
+      if (!out.length) {
+        out = [
+          { id: 'sky_airport', name: '云上机场', sub: '出租车 / 巴士枢纽', x: EX.airport.x, z: EX.airport.z },
+          { id: 'sky_center', name: '天光坛', sub: '城心广场', x: EX.center.x, z: EX.center.z },
+          { id: 'sky_home', name: '云边新家', sub: '爷爷奶奶家', x: EX.newHome.x, z: EX.newHome.z },
+          { id: 'sky_school', name: '天空学院', sub: '大学区', x: EX.school.x, z: EX.school.z }
+        ];
+      }
+      return out.slice(0, 18);
+    }
     var ids = ['home', 'central_station', 'plaza', 'mall', 'school', 'qixia_beach', 'oldtown', 'hospital', 'pier', 'eye'];
-    var out = [];
-    (XF.data.pois || []).forEach(function (p) { if (ids.indexOf(p.id) >= 0) out.push(p); });
-    if (!out.length) (XF.data.pois || []).slice(0, 12).forEach(function (p) { out.push(p); });
-    return out;
+    var o = [];
+    (XF.data.pois || []).forEach(function (p) { if (ids.indexOf(p.id) >= 0) o.push(p); });
+    if (!o.length) (XF.data.pois || []).slice(0, 12).forEach(function (p) { o.push(p); });
+    return o;
   };
 })();

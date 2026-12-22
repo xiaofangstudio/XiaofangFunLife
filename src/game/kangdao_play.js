@@ -1818,7 +1818,7 @@
         p.id = 'kd_passer_' + i; D.npcs[p.id] = p;
         var a = XF.actors.createFromProfile(p.id);
         var y = e[3] !== null ? e[3] : gy(e[0], e[1]);
-        N.spawn(scene(), p.id, K.x + e[0], K.z + e[1], { actor: a, y: y, wanderR: e[2], ry: (i * 1.7) % TAU, label: p.name });
+        N.spawn(scene(), p.id, K.x + e[0], K.z + e[1], { actor: a, y: y, wanderR: e[2], ry: (i * 1.7) % TAU, label: p.name, noLabel: true });
       } catch (err) { console.warn('[KD] passer', i, err); }
     }
   }

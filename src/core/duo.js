@@ -119,6 +119,7 @@
     b.homeZ = fangfangControlled ? 989 : 982;
     b.tx = b.homeX; b.tz = b.homeZ; b.moving = false; b.waitT = 2;
     b.mode = 'wander'; b._waitToast = false;
+    b._sched = null; b._schedWalking = false; b._followT = 0;
     b.label = fangfangControlled ? '小方' : '方方';
     if (b.actor && b.actor.group) b.actor.group.visible = !b.hidden;
   }
@@ -162,16 +163,43 @@
   }
 
   function wander(b, dt) {
+    // R47：离控主角按自己的日程生活（上学/找朋友/回家/逛街），不再 24 小时黏在自家门口或玩家身边
+    var sc = b._sched;
+    if (sc && sc.hide) { b.moving = false; b._schedWalking = false; idleAnim(b, dt); return; }
+    var ax = (sc && sc.anchorX != null) ? sc.anchorX : b.homeX;
+    var az = (sc && sc.anchorZ != null) ? sc.anchorZ : b.homeZ;
+    var wr = (sc && sc.radius) ? sc.radius : 8;
+    var ad = Math.hypot(b.x - ax, b.z - az);
+    if (ad > 24 + wr) {
+      var pp = XF.player, ppd = pp ? Math.hypot(pp.x - b.x, pp.z - b.z) : 999;
+      var targFar = pp ? Math.hypot(pp.x - ax, pp.z - az) : 999;
+      b._schedMoveT = (b._schedMoveT || 0) + dt;
+      var goTele = (ppd > 72) || (ad > 95 && ppd > 24) || (b._schedMoveT > 5.5 && targFar > 55) || (b._schedMoveT > 16);
+      if (goTele) {
+        // 玩家不在跟前（或目标远在别处、已走出几步）时切到日程锚点；避免 500m 全岛慢走，也避免在玩家眼前生硬瞬移
+        var sx = ax, sz = az;
+        if (P.resolveXZ) { var rz = P.resolveXZ(ax, az, b.y); sx = rz.x; sz = rz.z; }
+        b.x = sx; b.z = sz; b.moving = false; b.waitT = 1.2; b._schedMoveT = 0; b._schedWalking = false;
+        var gy0 = P.supportHeight(b.x, b.z, b.y);
+        if (Math.abs(gy0 - b.y) > 2.2) gy0 = P.baseGround(b.x, b.z);
+        b.y = gy0;
+        if (b.actor) b.actor.group.position.set(b.x, b.y, b.z);
+      } else {
+        b.moving = true; b.tx = ax; b.tz = az; b._schedWalking = true;
+      }
+    } else b._schedMoveT = 0;
     b.waitT -= dt;
     if (b.moving) {
-      var r = aiMoveTo(b, b.tx, b.tz, 1.5, dt);
+      var spd = b._schedWalking ? 2.8 : 1.5;
+      var r = aiMoveTo(b, b.tx, b.tz, spd, dt);
       if (r.arrived || r.blocked) {
-        b.moving = false; b.waitT = 2.5 + Math.random() * 4.5; b.stateText = pick(WAIT_TEXTS);
+        b.moving = false; b._schedWalking = false; b.waitT = 2.5 + Math.random() * 4.5; b.stateText = pick(WAIT_TEXTS);
       }
     } else if (b.waitT <= 0) {
-      var a = Math.random() * Math.PI * 2, rad = 6 + Math.random() * 8;
-      var wp = clampWaypoint(b.homeX + Math.cos(a) * rad, b.homeZ + Math.sin(a) * rad);
-      b.tx = wp.x; b.tz = wp.z; b.moving = true; b.stateText = pick(WANDER_TEXTS);
+      var a = Math.random() * Math.PI * 2, rad = 2.5 + Math.random() * wr;
+      var wx = ax + Math.cos(a) * rad, wz = az + Math.sin(a) * rad;
+      var wp = sc ? { x: wx, z: wz } : clampWaypoint(wx, wz);
+      b.tx = wp.x; b.tz = wp.z; b.moving = true; b._schedWalking = false; b.stateText = pick(WANDER_TEXTS);
     } else {
       idleAnim(b, dt);
     }
@@ -210,17 +238,22 @@
     else if (b.mode === 'arrive') arriveActive(b, dt);
     else if (b.mode === 'wait') idleAnim(b, dt);
     else wander(b, dt);
-    // 漫游模式兜底：离锚点过远（卡墙/滑出）就拉回门口附近，避免走到地图外
+    // 漫游模式兜底：离日程/家锚点过远（卡墙/滑出）就拉回锚点附近，避免走到地图外；
+    // 玩家就在旁边看着时先不拉，让 wander 自己走过去，防止当面瞬移。
     if (b.mode === 'wander') {
-      var hd = Math.hypot(b.x - b.homeX, b.z - b.homeZ);
-      if (hd > 24) {
-        b.x = b.homeX; b.z = b.homeZ; b.moving = false; b.waitT = 2;
-        var gy = P.supportHeight(b.x, b.z, b.y); if (gy > b.y + 0.5) gy = b.y; b.y = gy;
+      var sc = b._sched, ax = (sc && sc.anchorX != null) ? sc.anchorX : b.homeX, az = (sc && sc.anchorZ != null) ? sc.anchorZ : b.homeZ;
+      var lim = 24 + ((sc && sc.radius) || 0);
+      var hd = Math.hypot(b.x - ax, b.z - az);
+      var pp = XF.player, ppd = pp ? Math.hypot(pp.x - b.x, pp.z - b.z) : 999;
+      if (hd > lim && ppd > 72) {
+        b.x = ax; b.z = az; b.moving = false; b.waitT = 2;
+        var gy = P.supportHeight(b.x, b.z, b.y); if (Math.abs(gy - b.y) > 2.2) gy = P.baseGround(b.x, b.z); b.y = gy;
         b.actor.group.position.set(b.x, b.y, b.z);
       }
     }
-    // 另一主角在世界里始终可见（除非被隐藏）
-    b.actor.group.visible = !b.hidden;
+    // 另一主角在世界里始终可见（除非被隐藏/按日程在校内上课）
+    var schedHide = b._sched && b._sched.hide && b.mode === 'wander';
+    b.actor.group.visible = !b.hidden && !schedHide;
   }
 
   // ---------- 同伴跟随（NPC：方佳 / 方琪） ----------
@@ -290,12 +323,12 @@
     duo.phone.lastReply = t; return t;
   };
   duo.replyMeet = function (b) {
-    b.mode = 'arrive';
+    b.mode = 'arrive'; b._followT = 0; b._manualCompanion = false;
     var t = '好，我这就过来，在你附近碰头。';
     duo.phone.lastReply = t; return t;
   };
   duo.replyCome = function (b) {
-    b.mode = 'follow'; b._waitToast = false;
+    b.mode = 'follow'; b._waitToast = false; b._followT = 0; b._manualCompanion = false;
     var t = '等着，我马上到你身边！';
     duo.phone.lastReply = t; return t;
   };
@@ -304,18 +337,44 @@
     duo.phone.lastReply = t; return t;
   };
 
+  duo._phoneReply = function (k) {
+    var b = duo.other();
+    if (k === 'where') return duo.replyWhere(b);
+    if (k === 'meet') return duo.replyMeet(b);
+    if (k === 'come') return duo.replyCome(b);
+    return duo.replyChat(b);
+  };
+  // R42：电话全部走手机 UI（Nexus OS 26 Mobile 的「电话」App / 全屏来电页），旧 duo 弹窗永久废弃
   duo.openPhone = function () {
-    if (duo.ui && duo.ui.openPhone) duo.ui.openPhone();
+    var Ph = XF.ui && XF.ui.phone; if (!Ph) return;
+    Ph.openPhone();
+    Ph.openApp('phone');
   };
   duo.closePhone = function () {
     duo.phone.active = false;
     if (duo.ui && duo.ui.closePhone) duo.ui.closePhone();
+    var Ph = XF.ui && XF.ui.phone;
+    if (Ph && Ph._inCall && Ph._inCall()) Ph.endCall('hangup');
   };
 
   duo.incomingCall = function () {
     if (duo.trans.active) return;
-    if (XF.audio && XF.audio.ready) XF.audio.sfx('chime');
-    duo.openPhone();
+    var Ph = XF.ui && XF.ui.phone;
+    if (!Ph || !Ph.incomingCall) { return; }
+    if (duo.phone.active) return; // 已在通话/来电中，不重复弹
+    duo.phone.active = true;
+    Ph._lastReply = '';
+    var ok = Ph.incomingCall({ id: 'fangfang', name: '方方', num: '138-0000-0018' }, {
+      onAnswer: function () { duo.phone.active = true; },
+      onReply: function (k) { return duo._phoneReply(k); },
+      onEnd: function () { duo.phone.active = false; duo.phone.inT = 230 + Math.random() * 160; },
+      onDecline: function () {
+        duo.phone.active = false; duo.phone.inT = 160 + Math.random() * 140;
+        // 方方被拒接后发条短信过来，叙事上不冷场
+        if (XF.ui && XF.ui.phone) XF.ui.phone.pushMessage('fangfang', '怎么不接电话？有空回我一下。', { title: '未接来电提醒', toast: false });
+      }
+    });
+    if (!ok) duo.phone.active = false;
   };
 
   // ---------- 转场镜头 ----------
@@ -377,14 +436,26 @@
     if (gst && gst.phone && gst.phone.installed && gst.phone.installed.indexOf('phone') < 0) {
       gst.phone.installed.push('phone');
     }
+    if (!duo._callTest && /[?&]calltest=1/.test(location.search)) { duo._callTest = true; duo.phone.inT = 3; }
     if (duo._dbgPhone) { duo._dbgPhone = false; duo.openPhone(); }
     if (duo._dbgComp) { duo._dbgComp = false; if (duo.ui && duo.ui.openCompanion) duo.ui.openCompanion(); }
     if (duo._dbgTrans && !duo.trans.active) { duo._dbgTrans = false; duo.requestSwitch(); }
     updateInactive(dt);
+    // R47：被电话叫来/顺路同行一段时间后，方方会自己回去过自己的生活，不会永远黏在玩家身后
+    if (duo.activeId === 'fang' && Q) {
+      if (Q.mode === 'follow' || Q.mode === 'arrive') {
+        Q._followT = (Q._followT || 0) + dt;
+        if (Q._followT > 150 && !Q._manualCompanion) {
+          Q.mode = 'wander'; Q._followT = 0; Q.moving = false; Q.waitT = 0.6;
+          Q.stateText = '回自己那边忙去了';
+        }
+      } else Q._followT = 0;
+    }
     updateFollowers(dt);
     if (duo.trans.active) tickTransition(dt);
-    // 来电计时
-    if (!duo.phone.active && !duo.trans.active) {
+    // 来电计时：R42 只认手机里的通话状态，来电/通话期间绝不再计时、不叠弹
+    var phCall = gst && gst.phone && gst.phone.call;
+    if (!duo.phone.active && !duo.trans.active && !phCall) {
       duo.phone.inT -= dt;
       if (duo.phone.inT <= 0) {
         duo.phone.inT = 260 + Math.random() * 180;
@@ -501,9 +572,9 @@
     var label = duo.activeId === 'fang' ? '方方' : '小方';
     // 玩家跑去康岛/天空王国时，「离控主角」仍在栖霞街区；显示 8513m 只会让人以为 AI 跑飞了
     var far = d > 220;
-    var distText = far ? '在家附近' : (Math.round(d) + 'm');
+    var distText = far ? '在自己的日程上' : (Math.round(d) + 'm');
     var text = b.stateText || mt;
-    if (far && (b.mode === 'wander' || b.mode === 'wait')) text = '在栖霞街区';
+    if (far && (b.mode === 'wander' || b.mode === 'wait')) text = b._sched && b._sched.hide ? '在学校上课' : (b.stateText || '在外面忙自己的事');
     return { id: duo.activeId === 'fang' ? 'fangfang' : 'fang', label: label, text: text, dist: distText, distM: d, mode: b.mode };
   };
 })();

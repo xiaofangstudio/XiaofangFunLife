@@ -122,27 +122,56 @@
     return null;
   };
 
+  // ---- R42 统一手机通知（剧情消息 / 外卖进度 / 乘车提醒 / 来电未接） ----
+  G.notify = function (title, body, opts) {
+    try {
+      var Ph = XF.ui && XF.ui.phone;
+      if (Ph && Ph.notify) return Ph.notify(Object.assign({ app: 'delivery', icon: '🔔', title: title, body: body }, opts || {}));
+    } catch (e) { }
+    if (UI.hud) UI.hud.toast('<b>' + title + '</b> · ' + body);
+  };
+  G.rideNotify = function (title, body, opts) {
+    return G.notify(title, body, Object.assign({ app: 'taxi', icon: '🚌' }, opts || {}));
+  };
+  G.smsStory = function (fromId, text, title) {
+    var Ph = XF.ui && XF.ui.phone;
+    if (Ph && Ph.pushMessage) Ph.pushMessage(fromId, text, { title: title || '新短信' });
+  };
+
   // ---- 外卖 ----
   G.orderDelivery = function (shopId, items) {
     var shop = null;
     for (var i = 0; i < XF.data.delivery.length; i++) if (XF.data.delivery[i].shop === shopId) shop = XF.data.delivery[i];
     if (!shop) return false;
-    this.state.delivery = { shopId: shop.shop, shopName: shop.name, items: items.slice(), eta: shop.eta, left: shop.eta, p: 0, done: false, story: false, fee: shop.fee };
+    this.state.delivery = { shopId: shop.shop, shopName: shop.name, items: items.slice(), eta: shop.eta, left: shop.eta, p: 0, done: false, story: false, fee: shop.fee, _n2: false, _n3: false };
+    G.notify('外卖已下单', shop.name + ' 预计 ' + shop.eta + ' 分钟后送达', { icon: '🛵' });
     return true;
   };
   // 第 3 章：剧情外卖（方佳点的四份咖喱炸鸡饭），等待时间压缩到 22 游戏分钟，不扣钱
   G.startStoryDelivery = function () {
-    this.state.delivery = { shopId: 'biduofan', shopName: '比多饭', items: ['curryrice'], eta: 20, left: 20, p: 0, done: false, story: true, fee: 0 };
+    this.state.delivery = { shopId: 'biduofan', shopName: '比多饭', items: ['curryrice'], eta: 20, left: 20, p: 0, done: false, story: true, fee: 0, _n2: false, _n3: false };
     if (UI.hud) UI.hud.tip('方佳点了比多饭咖喱炸鸡饭，约 20 分钟后送到家门口。在门口附近等一等吧。', 5200);
+    G.notify('外卖已下单', '比多饭 · 咖喱炸鸡饭 ×4，约 20 分钟后送达家门口', { icon: '🛵' });
   };
   function updateDelivery(dt) {
     var d = G.state.delivery; if (!d || d.done) return;
     d.left -= dt * (C.speed * C.timeScale || 0.5);
     d.p = Math.min(1, 1 - Math.max(0, d.left) / (d.eta || 20));
+    // 外卖进度走手机通知：取餐 → 配送中 → 已送达
+    if (!d._n2 && d.p >= 0.28) {
+      d._n2 = true;
+      G.notify('骑手已取餐', d.shopName + ' · 正火速赶往你所在的位置', { icon: '🛵' });
+    }
+    if (!d._n3 && d.p >= 0.72) {
+      d._n3 = true;
+      G.notify('外卖配送中', d.shopName + ' · 骑手距离你不到 1 公里，马上就到', { icon: '🛵' });
+    }
     if (d.left <= 0) {
       d.done = true; d.p = 1;
       d.items.forEach(function (id) { G.addItem(id, 1); });
-      if (UI.hud) { UI.hud.toast('外卖送到了：<b>' + d.shopName + '</b> · ' + d.items.map(function (id) { return XF.data.items[id] ? XF.data.items[id].name : id; }).join('、'), true); UI.hud.tip('已自动放进背包（按 B 查看）。', 4200); }
+      var _names = d.items.map(function (id) { return XF.data.items[id] ? XF.data.items[id].name : id; }).join('、');
+      if (UI.hud) { UI.hud.tip('已自动放进背包（按 B 查看）。', 4200); }
+      G.notify('外卖已送达', d.shopName + ' · ' + _names + ' 已放进背包', { icon: '✅', toast: UI.hud ? true : false });
       if (A.ready) A.sfx('door');
       if (XF.ui.phone && XF.ui.phone.open && XF.ui.phone.curApp === 'delivery' && XF.ui.phone._deliveryRerender) { try { XF.ui.phone._deliveryRerender(); } catch (e) { } }
       if (!d.story) { setTimeout(function () { if (G.state.delivery === d) G.state.delivery = null; }, 60000); }
@@ -233,7 +262,11 @@
     S.writeSettings({
       quality: E.quality, fov: es.fov, bloom: es.bloom, post: es.post, resScale: es.resScale, viewDist: es.viewDist,
       aa: es.aa, ssaa: es.ssaa, sharp: es.sharp, god: es.god, flare: es.flare, ssao: es.ssao, film: es.film, ca: es.ca, vig: es.vig, grain: es.grain, sat: es.sat, autoPerf: es.autoPerf,
-      sens: es.sens, audio: A.vol, timeScale: C.timeScale, lock: !!(XF.input && XF.input.lockEnabled), lockV2: true, qv: 38, occ: es.occ !== false
+      sens: es.sens, audio: A.vol, timeScale: C.timeScale, lock: !!(XF.input && XF.input.lockEnabled), lockV2: true, qv: 38, occ: es.occ !== false,
+      horizon: es.horizon !== false, horizonDist: es.horizonDist || 3200,
+      textures: es.textures !== false, hiWater: es.hiWater !== false, rainbow: es.rainbow !== false, hex: es.hex !== false, shadows: es.shadows !== false,
+      uiHud: es.uiHud || 'standard', uiMotion: es.uiMotion !== false, uiKeyHints: es.uiKeyHints !== false,
+      uiDialogue: es.uiDialogue || 'normal', uiStyle: es.uiStyle || 'glass'
     });
   };
   G.applySettings = function () {
@@ -256,7 +289,8 @@
     if (s.bloom !== undefined) E.settings.bloom = s.bloom;
     if (s.post !== undefined) E.settings.post = s.post;
     // 高级画质参数（旧存档没有这些字段时保留引擎默认值）
-    ['aa', 'ssaa', 'sharp', 'god', 'flare', 'ssao', 'film', 'ca', 'vig', 'grain', 'sat', 'autoPerf', 'occ'].forEach(function (k) { if (s[k] !== undefined) E.settings[k] = s[k]; });
+    ['aa', 'ssaa', 'sharp', 'god', 'flare', 'ssao', 'film', 'ca', 'vig', 'grain', 'sat', 'autoPerf', 'occ', 'horizon', 'horizonDist', 'textures', 'hiWater', 'rainbow', 'hex', 'shadows'].forEach(function (k) { if (s[k] !== undefined) E.settings[k] = s[k]; });
+    if (E.settings.shadows === false && E.renderer) { E.renderer.shadowMap.enabled = false; if (XF.sky && XF.sky.sun) XF.sky.sun.castShadow = false; }
     if (XF.core && XF.core.culling) XF.core.culling.setOcc(E.settings.occ !== false);
     if (s.resScale) { E.settings.resScale = s.resScale; E.resize(); }
     else if (E.post && E.post.ready) E.resize();
@@ -269,6 +303,7 @@
       var lockOn = s.lockV2 ? !!s.lock : true;
       XF.input.lockEnabled = lockOn; if (!lockOn) XF.input.releaseLock();
     }
+    if (XF.ui && XF.ui.settings && XF.ui.settings.applyUI) XF.ui.settings.applyUI(s);
   };
 
   // ---- 标题 / 新游戏 / 继续 ----
@@ -899,15 +934,19 @@
     var CHS = (XF.data.story && XF.data.story.chapters) || [];
     st0.storyDone = []; for (var i = 1; i <= CHS.length; i++) st0.storyDone.push(i);  // 全章节解锁，剧情树随便回顾
     st0.flags = st0.flags || {};
-    st0.flags.freeRoam = true; st0.flags.cat = true;
+    st0.flags.freeRoam = true; st0.flags.cat = true; st0.flags.catTiger = true;
     st0.chapterIdx = Math.max(0, CHS.length - 1); st0.objIdx = 0;
     st0.phone = { installed: [], unread: {}, theme: 0 };
     if (P.actor && P.actor.group) P.actor.group.visible = true;
     P.hidden = false; P.inputLocked = false; P.cameraLocked = false;
     if (A.ready) { if (A.init) A.init(); if (A.resume) A.resume(); if (A.setMood) A.setMood('explore'); }
     if (UI.hud) { UI.hud.setVisible(true); }
-    // 廿七直接现身（无需先通关第 12 章）
-    try { var Na = XF.actors && XF.actors.npc; if (Na && Na.get && Na.get('cat_q')) { Na.setVisible('cat_q', true); if (Na.place) Na.place('cat_q', -548, 1014, 2.4, 1.16); } } catch (e) { }
+    // 测试版本是全解锁后期存档：两只猫按后期状态现身；正常新游戏由剧情章节控制显隐
+    try {
+      var Na = XF.actors && XF.actors.npc;
+      if (Na && Na.get && Na.get('cat_q')) { Na.setVisible('cat_q', true); if (Na.place) Na.place('cat_q', -548, 1014, 2.4, 1.16); }
+      if (Na && Na.get && Na.get('cat_tiger')) { Na.setVisible('cat_tiger', true); if (Na.place) Na.place('cat_tiger', -488, 979, 2.6, 0.14); }
+    } catch (e) { }
     // 自由探索（全解锁）
     try { var STt = ST(); if (STt && STt.resume) STt.resume(st0.chapterIdx, 0, true); } catch (e) { console.error('[test] story', e); }
     // 地点：URL 指定 > 上一次离开的地点 > 小方家一楼客厅
@@ -1156,9 +1195,12 @@
     N.spawn(scene, 'fangqi', -563.2, 1005.4, { y: 4.54, wanderR: 1.2, ry: 0.6 });    // 妹妹：二楼 小方 & 方琪 上下铺房（下铺）
     N.spawn(scene, 'mom', -551.8, 995.3, { y: 0.06, wanderR: 1.4, ry: Math.PI });    // 妈妈：一楼厨房
     N.spawn(scene, 'dad', -562.4, 1001.6, { y: 0.06, wanderR: 1.4, ry: 0.6 });       // 爸爸：一楼客厅
-    N.spawn(scene, 'lingyue', -430, 428, { y: groundY(-430, 428), wanderR: 2.0, ry: 2.4 });
     N.spawn(scene, 'fangjia', -568.5, 1006.5, { y: 0.06, wanderR: 1.2, ry: 1.2 });   // 姐姐：楼梯下那扇门里的房间
-    N.spawn(scene, 'fangfang', -492, 982, { y: 0.06, wanderR: 1.2, ry: Math.PI });   // 方方：18 号前院
+    // R47：方方家 18 号也有人生活——陈叔叔、周阿姨、姐姐玲阅全部常驻在 18 号一楼，按日程出门/回家
+    N.spawn(scene, 'fangfang_dad', -494.2, 1005.6, { y: 0.06, wanderR: 0.8, ry: Math.PI * 0.5 }); // 陈叔叔：客厅
+    N.spawn(scene, 'fangfang_mom', -488.8, 1001.2, { y: 0.06, wanderR: 0.8, ry: Math.PI });        // 周阿姨：客厅/餐区
+    N.spawn(scene, 'lingyue', -491.6, 1003.2, { y: 0.06, wanderR: 0.9, ry: 0.3 });                // 玲阅：客厅
+    N.spawn(scene, 'fangfang', -492, 982, { y: 0.06, wanderR: 1.2, ry: Math.PI });   // 方方：18 号前院（实际画面由 duo 的方方身体接管）
     // 店内 / 教室
     N.spawn(scene, 'clerk', cv.x + 1.7, cv.z + 1.15, { y: 0.05, ry: -0.7, label: '店员小岚' });
     N.spawn(scene, 'biduoboss', bd.x - 0.6, bd.z - 2.05, { y: 0.05, ry: -0.12, label: '比多饭老板' });
@@ -1171,7 +1213,11 @@
       [-44, 424], [56, 398], [-110, 424], [-770, 494], [-826, 516], [-752, 556], [16, 1166], [66, 1186], [-46, 1168], [398, 1156],
       [462, 1222], [614, -588], [566, -566], [638, -546], [-300, 338], [-540, 948], [-436, 434], [-902, 340], [96, 250], [-150, 300],
       [40, 460], [-60, 520], [120, 560], [-360, 250], [430, 620], [-640, 620], [700, 600], [880, 200], [-880, -200], [-380, -300],
-      [-620, 947], [-704, 947], [-812, 947], [-520, 947], [-640, 1026], [-900, 948]];
+      [-620, 947], [-704, 947], [-812, 947], [-520, 947], [-640, 1026], [-900, 948],
+      // R51：方岛医院门前落客区与学院站一侧、警察总局、消防支队门口人流
+      [600, -532], [702, -534], [612, -546], [690, -548], [575, -542], [726, -530], [620, -506], [662, -504], [634, -536], [668, -533],
+      [-368, 126], [-296, 120], [-330, 145], [-362, 108], [-300, 148],
+      [-162, 554], [-108, 554], [-210, 560], [-88, 558], [-148, 556]];
     for (var i = 0; i < spots.length; i++) {
       var p = D.randomPasser(i);
       D.npcs[p.id] = p;
@@ -1179,6 +1225,12 @@
       var sp = spots[i];
       N.spawn(scene, p.id, sp[0], sp[1], { actor: a, y: groundY(sp[0], sp[1]), ry: (i * 1.7) % 6.28, wanderR: 7, noLabel: true });
     }
+    // R51：方岛医院门诊大厅里的候诊/住院病人（新三甲医院门厅内，隔着玻璃能看到人影）
+    [[628, -560, 0.2], [638, -558, -0.4], [664, -560, -2.2], [674, -557, 2.6], [650, -562, 0.9]].forEach(function (q, qi) {
+      var hp = D.randomPasser(900 + qi);
+      D.npcs[hp.id] = hp;
+      N.spawn(scene, hp.id, q[0], q[1], { actor: XF.actors.createFromProfile(hp.id), y: 0.05, ry: q[2], wanderR: 0.6, noLabel: true });
+    });
   }
 
   // ===================== R10：方琪自由活动（下楼玩 → 时不时自己上楼坐到自己上铺床上）=====================
@@ -1221,7 +1273,7 @@
       var ST0 = UI.story || {};
       if (r.hidden) { if (FQ.active) { r.manual = false; FQ.active = false; FQ.state = ''; } return; }
       var allow = ST0.freeRoam || !!ST0.active || !!ST0.replay;
-      if (!allow || G._familyWait) { FQ.disable(r); return; }
+      if (!allow || G._familyWait || G._fqHold) { FQ.disable(r); return; }
       var curO = ST0.currentObjective && ST0.currentObjective();
       if (curO && curO.type === 'talk' && curO.npc === 'fangqi') { FQ.disable(r); return; }
       if (!FQ.active) {
@@ -1480,8 +1532,10 @@
     P.cameraLocked = false;
     stationCrowdTick(dt);
     if (XF.world.beach && XF.world.beach.tick) XF.world.beach.tick(dt);
-    // R34：真空管道线跨 4km——x 越过 2000 即视为进入云上区（岛/云互斥显隐），全自动切换
-    if (G.setSkyZone && G._skyZone !== (P.x > 2000)) G.setSkyZone(P.x > 2000);
+    // R52：只有云上中转站（x≈3000）才做岛/云互斥；160km² 天空王国在 x>4000，
+    // 旧判定 P.x>2000 会把整座新城一起隐藏，导致云基道路上什么都没有。
+    var inCloudStation = P.x > 2200 && P.x < 3800;
+    if (G.setSkyZone && G._skyZone !== inCloudStation) G.setSkyZone(inCloudStation);
 
     // 2b) 真空管道列车（信风号 II）：乘坐中报站与下车
     var VAC = XF.transport && XF.transport.routes ? XF.transport.routes.vac : null;
@@ -1559,6 +1613,7 @@
     if (_autoT > 75) { _autoT = 0; G.autoSave(); }
     updateDelivery(dt);
     FQ.tick(dt); // R10：方琪自主活动（只在正常可操作状态跑）
+    if (XF.world.familyLife && XF.world.familyLife.tick) XF.world.familyLife.tick(dt); // R47：一家人的自主日程
     // 7) 饥饿缓慢下降
     G.state.satiety = Math.max(0, (G.state.satiety === undefined ? 78 : G.state.satiety) - dt * 0.018);
   }
@@ -1602,6 +1657,36 @@
           var bs = o.geometry.boundingSphere;
           if (bs && bs.radius < 2.2) o.castShadow = false;   // 小件（把手、灯泡、家具细件）不投影
         }
+      });
+    }],
+    // R43 纯 CPU 可玩：软件光栅下把所有 Standard/Physical PBR 材质换成 Lambert（只留颜色贴图），
+    // 片元开销大降且不损失贴图观感；有 GPU 的机器完全不走这里。
+    ['正在切换纯 CPU 轻量材质…', function () {
+      if (!E.profile || !E.profile.software) return;
+      var cache = new WeakMap();
+      function toLambert(m) {
+        if (!m || !m.isMeshStandardMaterial) return m;
+        if (cache.has(m)) return cache.get(m);
+        var nm = new THREE.MeshLambertMaterial({
+          color: m.color ? m.color.clone() : 0xffffff,
+          map: m.map || null,
+          emissive: m.emissive ? m.emissive.clone() : 0x000000,
+          emissiveIntensity: m.emissiveIntensity !== undefined ? m.emissiveIntensity : 1,
+          emissiveMap: m.emissiveMap || null,
+          transparent: !!m.transparent, opacity: m.opacity !== undefined ? m.opacity : 1,
+          side: m.side, depthWrite: m.depthWrite, alphaTest: m.alphaTest || 0,
+          vertexColors: !!m.vertexColors, flatShading: !!m.flatShading
+        });
+        nm.name = m.name || ''; nm.userData = m.userData || {};
+        cache.set(m, nm); return nm;
+      }
+      [scene, E.activeScene].forEach(function (sc) {
+        if (!sc) return;
+        sc.traverse(function (o) {
+          if (!o.isMesh || !o.material) return;
+          if (Array.isArray(o.material)) o.material = o.material.map(toLambert);
+          else o.material = toLambert(o.material);
+        });
       });
     }],
     // R29：着色器预热——把几千个材质的 GLSL 编译挪进进度条，第一次进游戏不再原地冻结十几秒

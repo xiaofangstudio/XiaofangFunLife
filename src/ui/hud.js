@@ -16,8 +16,7 @@
     var hud = el('div'); hud.id = 'hud'; hud.className = 'hidden';
     hud.innerHTML = [
       '<div class="hud-tl">',
-      '  <div class="hud-chip pe hud-click" id="chipTime" title="点击调整时间 · 时间加速"><span id="hudWeather">☀</span><div><div class="hud-time" id="hudTime">08:00</div><div class="hud-date" id="hudDate">7月18日 周六</div></div><span class="chip-go">▸</span></div>',
-      '  <div class="hud-chip pe hud-click" id="chipMoney" title="点击调整时间 · 查看方币"><span style="color:var(--gold)">方币</span><span class="hud-money" id="hudMoney">200</span><span class="chip-go">▸</span></div>',
+      // R42 明面 UI 瘦身：时间/天气/方币全部收进手机（状态栏时钟 + 桌面天气小组件 + 钱包 App），HUD 只留沉浸必需的区域铭牌
       '  <div class="hud-chip hud-loc"><b id="hudArea">栖霞社区</b><span id="hudSub">栖霞社区 17 号</span></div>',
       '</div>',
       '<div class="hud-tr">',
@@ -41,8 +40,9 @@
     ].join('');
     root.appendChild(hud);
     this.el.hud = hud;
-    this.el.time = hud.querySelector('#hudTime'); this.el.date = hud.querySelector('#hudDate'); this.el.weather = hud.querySelector('#hudWeather');
-    this.el.money = hud.querySelector('#hudMoney'); this.el.area = hud.querySelector('#hudArea'); this.el.sub = hud.querySelector('#hudSub');
+    // R42：时间/天气/方币已收进手机，HUD 只保留区域铭牌
+    this.el.area = hud.querySelector('#hudArea'); this.el.sub = hud.querySelector('#hudSub');
+    this.el.time = null; this.el.date = null; this.el.weather = null; this.el.money = null;
     this.el.minimap = hud.querySelector('#minimap'); this.mm = this.el.minimap.getContext('2d');
     this.el.questBox = hud.querySelector('#questBox'); this.el.qKick = hud.querySelector('#questKicker'); this.el.qTitle = hud.querySelector('#questTitle');
     this.el.qDesc = hud.querySelector('#questDesc'); this.el.qObj = hud.querySelector('#questObj'); this.el.qDist = hud.querySelector('#questDist');
@@ -56,11 +56,7 @@
     hud.querySelector('#hbMap').addEventListener('click', function () { if (XF.ui.map) XF.ui.map.toggle(); });
     hud.querySelector('#hbBag').addEventListener('click', function () { if (XF.ui.bag) XF.ui.bag.toggle(); else if (XF.ui.phone) XF.ui.phone.openApp('bag'); });
     hud.querySelector('#hbSet').addEventListener('click', function () { if (XF.ui.settings) XF.ui.settings.open(); });
-    // R13：点时间 / 方币 → 打开时间加速双轮盘
-    var openTW = function (e) { e.stopPropagation(); if (XF.ui.timewheel) XF.ui.timewheel.open(); };
-    var ct = hud.querySelector('#chipTime'), cm = hud.querySelector('#chipMoney');
-    if (ct) ct.addEventListener('click', openTW);
-    if (cm) cm.addEventListener('click', openTW);
+    // 旧的 HUD 时间/方币点击入口已随明面 UI 瘦身移除；时间轮盘从手机「时钟」App 进入
   };
 
   H.setVisible = function (v) { this.visible = v; if (this.el.hud) this.el.hud.classList.toggle('hidden', !v); };
@@ -159,14 +155,7 @@
     this._t2 += dt;
     if (this._t2 > 0.2) {
       this._t2 = 0;
-      if (this.el.time) {
-        this.el.time.textContent = C.timeStr();
-        var sinfo = C.seasonInfo ? C.seasonInfo() : null;
-        this.el.date.textContent = C.dateStr() + (sinfo ? ' · ' + sinfo.icon + sinfo.name : '');
-        this.el.weather.textContent = WEATHER_ICON[C.weather] || '☀';
-        var G = XF.game;
-        if (G) this.el.money.textContent = G.state.money;
-      }
+      if (this.el.area) { /* 区域铭牌由下方区域检测更新 */ }
       // 区域检测
       var P = XF.player;
       if (P && !P.hidden && !P.interior) {

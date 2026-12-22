@@ -218,6 +218,7 @@
     if (P.actor) { P.actor.group.visible = true; }
     sfx('door');
     toast((r.kind === 'boat' ? '⛴ 已上「' : (r.kind === 'vac' ? '🚄 已上「' : '🚡 已上「')) + r.name + '」· 用 WASD 在' + (r.kind === 'boat' ? '甲板' : '车厢') + '里走动，靠近座位按 E 坐');
+    if (XF.game && XF.game.rideNotify) XF.game.rideNotify('已上车 · ' + r.name, '开往 ' + (r.at === 0 ? r.nameB : r.nameA) + '，到站停稳后走到车门按 E 下车', { app: 'taxi', icon: '🚝' });
     return true;
   };
   T.alight = function (r) {
@@ -227,7 +228,7 @@
     P.riding = null; P.vx = P.vz = P.vy = 0;
     if (r.arrive && r.arrive[stop]) {
       try { r.arrive[stop](); } catch (e) { console.error('[transport] arrive', e); }
-      if (r.msgStop && r.msgStop[stop]) toast(r.msgStop[stop]);
+      if (r.msgStop && r.msgStop[stop]) { toast(r.msgStop[stop]); if (XF.game && XF.game.rideNotify) XF.game.rideNotify(r.name + ' · 到站提醒', r.msgStop[stop], { app: 'taxi', icon: '🚝' }); }
       P.camSnap = true; sfx('door'); return;
     }
     if (stop === 1) {

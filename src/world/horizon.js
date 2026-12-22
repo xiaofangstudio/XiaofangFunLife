@@ -13,10 +13,12 @@
   'use strict';
   var XF = (window.XF = window.XF || {});
   XF.world = XF.world || {};
+  // R45 分档：0–350m 主场景正常画质（含材质/内饰）；350–1000m 逐栋完整轮廓但纯色无贴图；1000–1800m 80m 子块纯色立方体；1800m+ 整格 1 个大立方体。
+  // 地标（方岛之眼/商场/车站/学校/医院等）任何距离都用专用轮廓模型，永不降成方块。
   var HZ = {
     CELL: 160, visited: {}, cells: {}, scene: null, cam: null, ready: false, _built: false,
-    near: 92, far: 3456, _lastKey: '', _t: 0, _saveT: 0, _lights: null, _fog: null, _count: 0,
-    TIER_D: [0, 300, 600, 1000, 1e9]
+    near: 350, far: 3200, _lastKey: '', _t: 0, _saveT: 0, _lights: null, _fog: null, _count: 0,
+    TIER_D: [0, 1000, 1800, 1e9]
   };
   XF.horizon = HZ;
   var LS = 'xf_horizon_visited_v1';
@@ -285,31 +287,29 @@
     var rec = { tiers: [null, null, null, null, null], lms: [], cx: cx + HZ.CELL / 2, cz: cz + HZ.CELL / 2, n: list.length, built: true };
     if (list.length) {
       var c0 = HZ.CELL * 0.5;
-      // L1（100–300m）：楼体 + 屋顶薄盒 + 底座裙楼 + 屋顶设备 + 立面腰线 + 全路网
+      // T1（350–1000m）：逐栋完整轮廓，纯色无贴图——楼体 + 底座裙楼 + 退台/腰线 + 屋顶 + 屋顶设备 + 路网
       var b1 = newBuf();
       for (var i = 0; i < list.length; i++) {
         var b = list[i]; if (nearLandmark(b.x, b.z)) continue;
         var pal = PAL[b.style] || PAL.blank, w = Math.max(2, b.w), h = Math.max(3, b.h), d = Math.max(2, b.d);
         pushBox(b1, b.x, 0, b.z, w, h, d, pal[0], pal[1], pal[2]);
-        pushBox(b1, b.x, 0, b.z, w * 1.06, Math.min(3.2, h * 0.2), d * 1.06, pal[0] * 0.74, pal[1] * 0.74, pal[2] * 0.78);
-        pushBox(b1, b.x, h * 0.52, b.z, w * 1.012, Math.max(0.6, h * 0.035), d * 1.012, pal[0] * 0.78, pal[1] * 0.82, pal[2] * 0.9);
-        pushBox(b1, b.x, h, b.z, w * 0.92, Math.max(0.6, h * 0.06 + 0.8), d * 0.92, ROOF[0], ROOF[1], ROOF[2]);
-        if (h > 10) pushBox(b1, b.x + w * 0.18, h + Math.max(0.6, h * 0.06 + 0.8), b.z - d * 0.12, w * 0.28, Math.max(1.2, h * 0.05), d * 0.3, pal[0] * 0.7, pal[1] * 0.74, pal[2] * 0.8);
+        pushBox(b1, b.x, 0, b.z, w * 1.045, Math.min(3.2, h * 0.2), d * 1.045, pal[0] * 0.78, pal[1] * 0.78, pal[2] * 0.82);
+        if (h > 11) pushBox(b1, b.x, h * 0.5, b.z, w * 1.008, Math.max(0.5, h * 0.025), d * 1.008, pal[0] * 0.82, pal[1] * 0.86, pal[2] * 0.92);
+        pushBox(b1, b.x, h, b.z, w * 0.94, Math.max(0.55, h * 0.045 + 0.6), d * 0.94, ROOF[0], ROOF[1], ROOF[2]);
+        if (h > 8) pushBox(b1, b.x + w * 0.16, h + Math.max(0.55, h * 0.045 + 0.6), b.z - d * 0.1, w * 0.26, Math.max(1.0, h * 0.04), d * 0.28, pal[0] * 0.72, pal[1] * 0.76, pal[2] * 0.82);
+        // 高层退台（只做轮廓剪影，不加材质/假窗）
+        if (h > 42) pushBox(b1, b.x, h * 0.72, b.z, w * 0.72, h * 0.28, d * 0.72, pal[0] * 0.96, pal[1] * 0.97, pal[2] * 0.99);
       }
       addRoads(b1, cx, cz, 2);
       rec.tiers[1] = finishBuf(b1, 'hz_cell_l1', 2);
-      // L2（300–600m）：40m 子块聚合 + 仅主干道
-      var b2 = newBuf(), ag2 = aggregate(list, cx, cz, 40);
+      // T2（1000–1800m）：80m 子块聚合，每格最多 4 个纯色立方体，不画路
+      var b2 = newBuf(), ag2 = aggregate(list, cx, cz, 80);
       for (var a2 = 0; a2 < ag2.length; a2++) { var q2 = ag2[a2]; pushBox(b2, q2.x, 0, q2.z, q2.w, q2.h, q2.d, q2.r, q2.g, q2.bl); }
-      addRoads(b2, cx, cz, 4);
       rec.tiers[2] = finishBuf(b2, 'hz_cell_l2', 2);
-      // L3（600–1000m）：80m 子块聚合，每格最多 4 块，不画路
-      var b3 = newBuf(), ag3 = aggregate(list, cx, cz, 80);
-      for (var a3 = 0; a3 < ag3.length; a3++) { var q3 = ag3[a3]; pushBox(b3, q3.x, 0, q3.z, q3.w, q3.h, q3.d, q3.r, q3.g, q3.bl); }
-      rec.tiers[3] = finishBuf(b3, 'hz_cell_l3', 2);
-      // L4（1000m+）：整格 1 个纯色大立方体
-      var b4 = newBuf(), cb = cellCube(list, cx, cz);
-      if (cb) { pushBox(b4, cb.x, 0, cb.z, cb.w, cb.h, cb.d, cb.r, cb.g, cb.bl); rec.tiers[4] = finishBuf(b4, 'hz_cell_l4', 2); }
+      // T3（1800m+）：整格 1 个纯色大立方体
+      var b3 = newBuf(), cb = cellCube(list, cx, cz);
+      if (cb) { pushBox(b3, cb.x, 0, cb.z, cb.w, cb.h, cb.d, cb.r, cb.g, cb.bl); rec.tiers[3] = finishBuf(b3, 'hz_cell_l3', 2); }
+      rec.tiers[4] = null;
       HZ._count++;
     }
     for (var li = 0; li < lms.length; li++) {
@@ -333,15 +333,18 @@
     HZ.scene.add(HZ._hemi); HZ.scene.add(HZ._sun);
     HZ.scene.traverse(function (o) { o.layers && o.layers.set(2); });
     HZ._mat && HZ._mat.layers && HZ._mat.layers.set(2);
-    var E = XF.engine;
-    if (E && E.register) E.register(function (dt) { HZ.update(dt); });
   }
+  // 必须在脚本加载时就把更新函数挂进主循环：之前写在 initScene 里，
+  // 而 initScene 又要等 update 被调用才会执行 → 死循环，导致遥远地平线从未自动运行。
+  (function () {
+    var E0 = XF.engine;
+    if (E0 && E0.register) E0.register(function (dt) { HZ.update(dt); });
+  })();
 
   function tierFor(d) {
-    if (d < 300) return 1;
-    if (d < 600) return 2;
-    if (d < 1000) return 3;
-    return 4;
+    if (d < 1000) return 1;
+    if (d < 1800) return 2;
+    return 3;
   }
   function distToCell(px, cx, pz, cz) {
     var nx = Math.max(cx - HZ.CELL / 2, Math.min(px, cx + HZ.CELL / 2));
@@ -366,22 +369,37 @@
       if (!HZ.cells[k2] && (grid[k2] || lmGrid[k2])) ensureCell(k2);
     }
     if (dirty && (HZ._saveT += tick) > 3) { HZ._saveT = 0; saveVisited(); }
-    // 2) 视距：100m 内主场景细模；之外按 300/600/1000m 分档显示 LOD 远景
-    var vd = (E.settings && E.settings.viewDist) || 720;
-    var near = 92;
-    var far = Math.min(4600, Math.max(2600, vd * 4.8));
-    HZ.near = near; HZ.far = far;
-    var outdoor = E.activeScene === E.scene && P.y < 160;
-    // 2b) 已访问但还没建缓存的远格：每 tick 最多补建 2 个（避免一次性卡顿）
+    // 2) 视距：350m 内主场景正常画质；350–1000m 同轮廓纯色；1000–1800m 立方体块；1800m+ 整格立方体；地标永不简化
+    var stE = E.settings || {};
+    var onHz = stE.horizon !== false;
+    var vd = stE.viewDist || 720;
+    var near = onHz ? 350 : 0;
+    var far = onHz ? Math.max(1600, stE.horizonDist || Math.min(4600, Math.max(2600, vd * 4.8))) : 0;
+    HZ.near = near; HZ.far = far; HZ.on = onHz;
+    var outdoor = E.activeScene === E.scene && P.y < 160 && onHz;
+    if (!onHz) {
+      // 关闭遥远地平线：隐藏所有远景代理，主场景细模由 culling 按视距全量显示
+      for (var kOff in HZ.cells) {
+        var cO = HZ.cells[kOff];
+        for (var tO = 1; tO <= 4; tO++) if (cO.tiers[tO] && cO.tiers[tO].visible) cO.tiers[tO].visible = false;
+        for (var lO = 0; lO < cO.lms.length; lO++) if (cO.lms[lO].visible) cO.lms[lO].visible = false;
+      }
+      var eyeOff = XF.world && XF.world.transit && XF.world.transit.eye;
+      if (eyeOff && !eyeOff.visible) eyeOff.visible = true;
+      HZ._tierCounts = { 1: 0, 2: 0, 3: 0, lm: 0 };
+      return;
+    }
+    // 2b) 视距内的远格自动补建（不再只建「逛过的格」——否则新开局 350m 外一片空白）；
+    //     每 tick 最多 24 格，几秒内把视距内的远景天際线铺满；地标格单独也建。
     if (outdoor) {
       var made = 0;
-      for (var kv in HZ.visited) {
-        if (made >= 2) break;
-        if (HZ.cells[kv]) continue;
-        if (!grid[kv] && !lmGrid[kv]) continue;
+      function tryCell(kv) {
+        if (made >= 8 || HZ.cells[kv]) return;
         var cp = cellOfKey(kv), mx = cp.ix * HZ.CELL + HZ.CELL / 2, mz = cp.iz * HZ.CELL + HZ.CELL / 2;
-        if (Math.hypot(P.x - mx, P.z - mz) < far + 240) { ensureCell(kv); made++; }
+        if (Math.hypot(P.x - mx, P.z - mz) < far + 320) { ensureCell(kv); made++; }
       }
+      for (var kg in grid) tryCell(kg);
+      for (var kl in lmGrid) tryCell(kl);
     }
     // 3) 每格按距离只显示当前档位
     var cnt = { 1: 0, 2: 0, 3: 0, 4: 0, lm: 0 };
@@ -399,7 +417,7 @@
       for (var li = 0; li < c.lms.length; li++) {
         var lm = c.lms[li], lx = lm.userData.lx, lz = lm.userData.lz;
         var ld = Math.hypot(P.x - lx, P.z - lz);
-        var lv = outdoor && ld > near * 0.92 && ld < far + 120;
+        var lv = outdoor && ld > near * 1.02 && ld < far + 120;
         if (lm.visible !== lv) lm.visible = lv;
         if (lv) cnt.lm++;
       }
@@ -430,7 +448,7 @@
   };
 
   HZ.render = function (r) {
-    if (!HZ.scene || !HZ.cam) return false;
+    if (!HZ.scene || !HZ.cam || HZ.on === false) return false;
     var E = XF.engine, P = XF.player;
     if (!E || E.activeScene !== E.scene || !P || P.y >= 160) return false;
     var any = false;

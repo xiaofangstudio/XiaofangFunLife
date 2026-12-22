@@ -25,11 +25,18 @@
     files: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6.5h6l2 2.5h10v11H3z"/></svg>',
     game: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="7" width="19" height="10" rx="4.5"/><path d="M7 10v4M5 12h4"/><circle cx="15.5" cy="11" r="1" fill="currentColor"/><circle cx="18" cy="13" r="1" fill="currentColor"/></svg>',
     fml: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M8 3l4 3 4-3"/><path d="M10.5 10l4 2.5-4 2.5z" fill="currentColor"/></svg>',
-    taxi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l1.6-4.2A2 2 0 0 1 8.5 6.5h7a2 2 0 0 1 1.9 1.3L19 12"/><rect x="3" y="12" width="18" height="6" rx="2"/><path d="M3 15h2M19 15h2"/><circle cx="7.5" cy="18" r="1.6"/><circle cx="16.5" cy="18" r="1.6"/><path d="M10 9.5h4"/></svg>'
+    taxi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l1.6-4.2A2 2 0 0 1 8.5 6.5h7a2 2 0 0 1 1.9 1.3L19 12"/><rect x="3" y="12" width="18" height="6" rx="2"/><path d="M3 15h2M19 15h2"/><circle cx="7.5" cy="18" r="1.6"/><circle cx="16.5" cy="18" r="1.6"/><path d="M10 9.5h4"/></svg>',
+    phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
+    sms: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H4l2.2-3.1A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 14h4.5"/></svg>',
+    contacts: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>'
   };
   XF.ui.phoneIcons = IC;
 
   var APPS = {
+    phone: { name: '电话', ic: IC.phone, bg: 'linear-gradient(135deg,#57e08a,#1b9e5a)', pre: true },
+    sms: { name: '短信', ic: IC.sms, bg: 'linear-gradient(135deg,#6bd0ff,#2b86e0)', pre: true },
+    contacts: { name: '联系人', ic: IC.contacts, bg: 'linear-gradient(135deg,#9a9ff0,#5b62c8)', pre: true },
     chat: { name: '方聊', ic: IC.chat, bg: 'linear-gradient(135deg,#2fe0c8,#1b9bd8)', pre: true, dock: true },
     map: { name: '地图', ic: IC.map, bg: 'linear-gradient(135deg,#4fb8ff,#2b6ee0)', pre: true, dock: true },
     camera: { name: '相机', ic: IC.camera, bg: 'linear-gradient(135deg,#9fd4ea,#5aa6cf)', pre: true, dock: true },
@@ -74,17 +81,39 @@
 
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
   function st() { return XF.game && XF.game.state; }
+  var DEFAULT_CONTACTS = [
+    { id: 'fangfang', name: '方方', num: '138-0000-0018', color: '#4b86b0', tag: '隔壁 18 号' },
+    { id: 'mom', name: '妈妈', num: '138-0000-0001', color: '#e6a0b4', tag: '家人' },
+    { id: 'dad', name: '爸爸', num: '138-0000-0002', color: '#7094ac', tag: '家人' },
+    { id: 'fangqi', name: '方琪', num: '138-0000-0017', color: '#e0a27a', tag: '妹妹' },
+    { id: 'fangjia', name: '方佳', num: '138-0000-0019', color: '#7fae86', tag: '姐姐' },
+    { id: 'lingyue', name: '玲阅', num: '138-0000-0020', color: '#a978c8', tag: '同学' },
+    { id: 'teacher', name: '林老师', num: '138-0000-0520', color: '#5b8fb0', tag: '五（2）班班主任' },
+    { id: 'delivery', name: '方岛外卖', num: '95188', color: '#ff9a3c', tag: '配送通知' }
+  ];
   function pstate() {
     var s = st();
-    if (!s) return { installed: Object.keys(APPS).filter(function (k) { return APPS[k].pre; }), unread: {}, theme: 0 };
+    if (!s) return { installed: Object.keys(APPS).filter(function (k) { return APPS[k].pre; }), unread: {}, theme: 0, call: null, sms: null, calls: [], notifs: [], contacts: DEFAULT_CONTACTS.slice() };
     if (!s.phone) s.phone = { installed: [], unread: {}, theme: 0 };
-    return s.phone;
+    var ps = s.phone;
+    if (!ps.contacts || !ps.contacts.length) ps.contacts = DEFAULT_CONTACTS.slice();
+    if (ps.call === undefined) ps.call = null;
+    if (!ps.calls) ps.calls = [];
+    if (!ps.notifs) ps.notifs = [];
+    if (!ps.sms) ps.sms = {
+      fangfang: [{ me: false, t: '到方岛了不告诉我？！一小时后你家门口见，带你去坐环岛线！', time: '08:05', read: true }],
+      mom: [{ me: false, t: '冰箱里有菜，晚上别乱跑。', time: '07:40', read: true }],
+      teacher: [{ me: false, t: '明天研学集合别迟到，手机保持畅通。', time: '昨天', read: true }]
+    };
+    if (!ps.callAuto) ps.callAuto = { inT: 80 };
+    return ps;
   }
 
   Ph.init = function () {
     var s = st(); if (!s) return; // 还没进入游戏：等 openPhone 时再补齐
     var ps = pstate();
-    if (!ps.installed || !ps.installed.length) { ps.installed = Object.keys(APPS).filter(function (k) { return APPS[k].pre; }); }
+    if (!ps.installed) ps.installed = [];
+    Object.keys(APPS).forEach(function (k) { if (APPS[k].pre && ps.installed.indexOf(k) < 0) ps.installed.push(k); });
     if (!ps.unread) ps.unread = {};
   };
 
@@ -110,18 +139,22 @@
       '<div class="ph-stage">',
       '  <div class="ph-arm"><i class="ph-palm"></i></div>',
       '  <div class="phone"><div class="notch"></div><div class="screen" style="background:' + this.wpCss(ps.theme || 0) + '">',
-      '    <div class="statusbar"><span id="phTime">08:00</span><div class="right"><span id="phSignal">▂▄▆█</span><span>5G</span><span id="phBattery">🔋 86%</span></div></div>',
+      '    <div class="statusbar"><span id="phTime">08:00</span><div class="right"><span id="phBell" class="ph-bell" title="通知栏">' + IC.bell + '<i id="phBellDot"></i></span><span id="phSignal">▂▄▆█</span><span>5G</span><span id="phBattery">🔋 86%</span></div></div>',
       '    <div class="home" id="phHome"></div>',
       '    <div class="dock" id="phDock"></div>',
+      '    <div id="phNotifyShade" class="ph-shade" style="display:none"></div>',
+      '    <div id="phCall" class="ph-call" style="display:none"></div>',
+      '    <div id="phHeadsup" class="ph-headsup" style="display:none"></div>',
       '  </div></div>',
       '</div>'
     ].join('');
     document.getElementById('ui').appendChild(wrap);
     this.wrap = wrap;
     wrap.addEventListener('click', function (e) { if (e.target === wrap) self.close(); });
-    // R13：点手机以外的任意空白区域都能收起手机（桌面/手机端通用）
+    // R13：点手机以外的任意空白区域都能收起手机（桌面/手机端通用）；R42 来电/通话中不允许把手机收走
     this._blankFn = function (e) {
       if (!self.open) return;
+      if (self._inCall()) return;
       var t = e.target;
       if (t && t.closest && (t.closest('.phone') || t.closest('.ph-arm'))) return;
       self.close();
@@ -129,8 +162,16 @@
     clearTimeout(this._blankT);
     this._blankT = setTimeout(function () { if (self.open && self._blankFn) document.addEventListener('pointerdown', self._blankFn, true); }, 180);
     this.renderHome();
+    this._updateBell();
+    var bell = wrap.querySelector('#phBell');
+    if (bell) bell.addEventListener('click', function (e) { e.stopPropagation(); self.openNotifyShade(); });
+    // 正处于来电/通话中：重开手机后立刻恢复通话界面
+    if (ps.call) this.renderCall();
     clearInterval(this._clockTimer);
-    this._clockTimer = setInterval(function () { var t = wrap.querySelector('#phTime'); if (t && XF.clock) t.textContent = XF.clock.timeStr(); }, 500);
+    this._clockTimer = setInterval(function () {
+      var t = wrap.querySelector('#phTime'); if (t && XF.clock) t.textContent = XF.clock.timeStr();
+      if (ps.call && ps.call.state === 'active') self._tickCallUI();
+    }, 500);
   };
 
   // 手机打开时：小方第一人称真视角（眼睛高度、轻微呼吸晃动，固定看向前方）
@@ -153,6 +194,7 @@
 
   Ph.close = function () {
     if (!this.open) return;
+    if (this._inCall()) return; // 来电/通话必须在手机里接听或挂断，不能把手机收走
     this.closeApp(true);
     this.open = false;
     clearInterval(this._clockTimer);
@@ -181,6 +223,14 @@
       ic.innerHTML = '<div class="ic" style="background:' + a.bg + '">' + a.ic + '</div><span>' + a.name + '</span>';
       var badge = ps.unread[k] || 0;
       if (k === 'chat') { var total = 0; for (var c in ps.unread) total += (typeof ps.unread[c] === 'number' ? ps.unread[c] : 0); badge = total; }
+      if (k === 'sms') {
+        var su = 0; Object.keys(ps.sms || {}).forEach(function (sid) { (ps.sms[sid] || []).forEach(function (m) { if (!m.read) su++; }); });
+        badge = su;
+      }
+      if (k === 'phone') {
+        var miss = 0; (ps.calls || []).slice(0, 6).forEach(function (r) { if (r.status === 'missed' && !r.seen) miss++; });
+        badge = miss;
+      }
       if (badge > 0) { var b = el('span', 'badge', String(badge)); ic.appendChild(b); }
       ic.addEventListener('click', function (e) { e.stopPropagation(); self.openApp(k); });
       return ic;
@@ -198,7 +248,7 @@
     var wd = el('div', 'ph-widget');
     wd.innerHTML = [
       '<div class="pw-hello"><b>小方，' + greet + '</b><span>' + (C ? C.dateStr() : '') + '</span></div>',
-      '<div class="pw-row"><span class="pw-pill">' + wx + ' 26°</span><span class="pw-pill gold">方币 ' + money + '</span><span class="pw-pill">' + (P && P.y > 150 ? '天空王国' : ((XF.world && XF.world.kangdao && XF.world.kangdao.contains && XF.world.kangdao.contains(P.x, P.z)) ? '康岛' : '方岛')) + '</span></div>',
+      '<div class="pw-row"><span class="pw-pill">' + wx + ' 26°</span><span class="pw-pill">' + (P && P.y > 150 ? '天空王国' : ((XF.world && XF.world.kangdao && XF.world.kangdao.contains && XF.world.kangdao.contains(P.x, P.z)) ? '康岛' : '方岛')) + '</span></div>',
       '<div class="pw-task" id="phTask"><i></i><span>' + task + '</span><em>去 ›</em></div>'
     ].join('');
     home.insertBefore(wd, home.firstChild);
@@ -232,8 +282,364 @@
 
   Ph.closeApp = function (silent) {
     if (this.appEl && this.appEl.parentNode) this.appEl.parentNode.removeChild(this.appEl);
-    this.appEl = null; this.curApp = null; this.chatWith = null;
+    this.appEl = null; this.curApp = null; this.chatWith = null; this.smsWith = null;
     if (this.wrap && !silent) { /* 回到桌面 */ }
+  };
+
+  // =====================================================================
+  // R42 通信中心：来电/拨号/通话记录/短信/联系人/通知栏（全部在手机 UI 里完成）
+  // =====================================================================
+  Ph._inCall = function () { try { var c = pstate().call; return !!(c && (c.state === 'incoming' || c.state === 'active' || c.state === 'dialing')); } catch (e) { return false; } };
+  function contactOf(ps, idOrName) {
+    var c = ps.contacts || [];
+    for (var i = 0; i < c.length; i++) if (c[i].id === idOrName || c[i].name === idOrName) return c[i];
+    if (idOrName && typeof idOrName === 'object') return idOrName;
+    var nm = String(idOrName || '方方');
+    return { id: nm, name: nm, num: '138-0000-0000', color: '#4b86b0' };
+  }
+  Ph._avColor = function (name) { var map = { '方方': '#4b86b0', '妈妈': '#e6a0b4', '爸爸': '#7094ac', '方琪': '#e0a27a', '方佳': '#7fae86', '玲阅': '#a978c8', '林老师': '#5b8fb0' }; return map[name] || '#3a8fb0'; };
+  Ph._updateBell = function () {
+    if (!this.wrap) return;
+    var ps = pstate(), dot = this.wrap.querySelector('#phBellDot'), bell = this.wrap.querySelector('#phBell');
+    if (!dot) return;
+    var unread = 0; (ps.notifs || []).forEach(function (n) { if (!n.read) unread++; });
+    if (unread > 0) { dot.style.display = 'block'; dot.textContent = unread > 9 ? '9+' : String(unread); } else dot.style.display = 'none';
+    if (bell) bell.classList.toggle('ringing', !!(ps.call && ps.call.state === 'incoming'));
+  };
+
+  // 统一的手机通知入口：剧情消息 / 外卖进度 / 乘车提醒 / 来电 都走这里
+  Ph.notify = function (o) {
+    o = o || {};
+    try {
+      var ps = pstate(), C = XF.clock;
+      var item = {
+        id: 'n' + Date.now() + Math.floor(Math.random() * 999), app: o.app || 'system', icon: o.icon || '🔔',
+        title: o.title || '通知', body: o.body || '', time: C ? C.timeStr() : '', read: false,
+        action: o.action || null, target: o.target || null
+      };
+      ps.notifs.unshift(item);
+      if (ps.notifs.length > 80) ps.notifs.length = 80;
+      // 手机开着：状态栏亮角标 + 顶部弹条；手机收着：走极简 toast，不抢屏不挡路
+      if (this.open && this.wrap) {
+        this._updateBell();
+        this.showHeadsup(item);
+        if (this._shadeOpen) this.renderNotifyShade();
+      } else if (XF.ui.hud && XF.ui.hud.toast && o.toast !== false) {
+        XF.ui.hud.toast('🔔 ' + item.title + (item.body ? '：' + String(item.body).slice(0, 26) : ''));
+      }
+      return item;
+    } catch (e) { return null; }
+  };
+  Ph.showHeadsup = function (item) {
+    if (!this.wrap) return;
+    var h = this.wrap.querySelector('#phHeadsup'); if (!h) return;
+    h.innerHTML = '<i class="hi">' + (item.icon || '🔔') + '</i><div><b>' + item.title + '</b><small>' + item.body + '</small></div>';
+    h.style.display = 'flex'; h.classList.remove('in'); void h.offsetWidth; h.classList.add('in');
+    var self = this;
+    h.onclick = function (e) { e.stopPropagation(); h.style.display = 'none'; self._notifTap(item); };
+    clearTimeout(this._hsT);
+    this._hsT = setTimeout(function () { h.style.display = 'none'; }, 3200);
+  };
+  Ph._notifTap = function (item) {
+    if (!item) return;
+    item.read = true; this._updateBell();
+    if (item.action && typeof item.action === 'function') { try { item.action(); return; } catch (e) { } }
+    if (item.action && APPS[item.action]) { this.openApp(item.action, item.target || undefined); return; }
+    if (item.action === 'notify') this.openNotifyShade();
+  };
+  Ph.openNotifyShade = function () {
+    if (!this.wrap) return;
+    this._shadeOpen = true;
+    pstate(); // 确保通知数组存在
+    this.renderNotifyShade();
+    var sh = this.wrap.querySelector('#phNotifyShade'); if (sh) sh.style.display = 'flex';
+  };
+  Ph.closeNotifyShade = function () {
+    this._shadeOpen = false;
+    if (!this.wrap) return;
+    var sh = this.wrap.querySelector('#phNotifyShade'); if (sh) sh.style.display = 'none';
+  };
+  Ph.renderNotifyShade = function () {
+    if (!this.wrap) return;
+    var sh = this.wrap.querySelector('#phNotifyShade'); if (!sh) return;
+    var ps = pstate(), self = this, list = ps.notifs || [];
+    var html = '<div class="sh-head"><b>通知中心</b><div><button class="sh-clear" id="phNtClear">全部已读</button><button class="sh-close" id="phNtClose">✕</button></div></div><div class="sh-list">';
+    if (!list.length) html += '<div class="sh-empty">暂无通知<br><small>剧情消息、外卖进度、乘车提醒都会出现在这里</small></div>';
+    list.forEach(function (n) {
+      html += '<div class="sh-item' + (n.read ? '' : ' unread') + '" data-nid="' + n.id + '"><i>' + (n.icon || '🔔') + '</i><div class="sh-main"><b>' + n.title + '</b><small>' + n.body + '</small></div><time>' + n.time + '</time></div>';
+    });
+    html += '</div>';
+    sh.innerHTML = html;
+    sh.querySelector('#phNtClose').onclick = function (e) { e.stopPropagation(); self.closeNotifyShade(); };
+    sh.querySelector('#phNtClear').onclick = function (e) { e.stopPropagation(); list.forEach(function (n) { n.read = true; }); self.renderNotifyShade(); self._updateBell(); };
+    sh.querySelectorAll('[data-nid]').forEach(function (d) {
+      d.onclick = function (e) { e.stopPropagation(); var id = d.getAttribute('data-nid'); var item = null; list.forEach(function (n) { if (n.id === id) item = n; }); self.closeNotifyShade(); self._notifTap(item); };
+    });
+  };
+
+  // 短信 / 方聊剧情消息：存进「短信」线程并推通知
+  Ph.pushMessage = function (fromId, text, opts) {
+    opts = opts || {};
+    var ps = pstate(), c = contactOf(ps, fromId), C = XF.clock;
+    if (!ps.sms) ps.sms = {};
+    if (!ps.sms[c.id]) ps.sms[c.id] = [];
+    ps.sms[c.id].push({ me: !!opts.me, t: text, time: C ? C.timeStr() : '', read: !!(Ph.open && Ph.curApp === 'sms' && Ph.smsWith === c.id) });
+    if (!(Ph.open && Ph.curApp === 'sms' && Ph.smsWith === c.id)) {
+      ps.unread['sms'] = (ps.unread['sms'] || 0) + 1;
+    }
+    this.notify({ app: 'sms', icon: '💬', title: (opts.title || '短信') + ' · ' + c.name, body: text, target: c.id, toast: opts.toast });
+    if (this.open && this.curApp === 'sms' && this.smsWith === c.id && this.appEl) {
+      try { this.app_sms(this.appEl.querySelector('.abody'), this.appEl, c.id); } catch (e) { }
+    }
+  };
+
+  // ---- 来电 / 通话 ----
+  Ph.incomingCall = function (who, opts) {
+    var ps = pstate();
+    if (ps.call) return false; // 已有通话/来电，绝不叠弹、绝不重弹
+    var c = contactOf(ps, typeof who === 'string' ? who : (who && (who.id || who.name)) || 'fangfang');
+    if (who && typeof who === 'object') { if (who.name) c = { id: c.id, name: who.name, num: who.num || c.num, color: who.color || c.color }; }
+    ps.call = { state: 'incoming', dir: 'in', id: c.id, name: c.name, num: c.num || '', color: c.color || Ph._avColor(c.name), t0: Date.now(), startedAt: 0, muted: false, speaker: false };
+    this._callCb = opts || {};
+    if (XF.duo && XF.duo.phone) XF.duo.phone.active = true;
+    if (XF.audio && XF.audio.ready) XF.audio.sfx('chime');
+    clearInterval(this._ringTimer);
+    this._ringTimer = setInterval(function () { if (pstate().call && pstate().call.state === 'incoming') { if (XF.audio && XF.audio.ready) XF.audio.sfx('chime'); } else clearInterval(Ph._ringTimer); }, 1700);
+    clearTimeout(this._missT);
+    this._missT = setTimeout(function () { var cc = pstate().call; if (cc && cc.state === 'incoming') Ph.endCall('missed'); }, 24000);
+    if (!this.open) this.openPhone();
+    this.renderCall();
+    return true;
+  };
+  Ph.startOutgoing = function (who, opts) {
+    var ps = pstate();
+    if (ps.call || !this.open) { if (!this.open) this.openPhone(); }
+    if (ps.call && ps.call.state !== 'incoming') { /* 允许重拨：先结束旧通话 */ Ph.endCall('hangup'); }
+    if (pstate().call) return false;
+    var c = contactOf(pstate(), typeof who === 'string' ? who : (who && (who.id || who.name)) || 'fangfang');
+    var ps2 = pstate();
+    ps2.call = { state: 'dialing', dir: 'out', id: c.id, name: c.name, num: c.num || '', color: c.color || Ph._avColor(c.name), t0: Date.now(), startedAt: 0, muted: false, speaker: false };
+    this._callCb = opts || { onReply: function (k) { return Ph._duoReply(k); } };
+    if (XF.duo && XF.duo.phone) XF.duo.phone.active = true;
+    this.closeApp(true);
+    if (XF.audio && XF.audio.ready) XF.audio.sfx('ui');
+    this.renderCall();
+    var self = this;
+    clearTimeout(this._dialT);
+    this._dialT = setTimeout(function () {
+      var cc = pstate().call; if (!cc || cc.state !== 'dialing') return;
+      cc.state = 'active'; cc.startedAt = Date.now();
+      if (XF.audio && XF.audio.ready) XF.audio.sfx('confirm');
+      self.renderCall();
+    }, 1400);
+    return true;
+  };
+  Ph._duoReply = function (k) {
+    var D = XF.duo; if (!D || !D.other) return '';
+    var b = D.other();
+    if (k === 'where' && D.replyWhere) return D.replyWhere(b);
+    if (k === 'meet' && D.replyMeet) return D.replyMeet(b);
+    if (k === 'come' && D.replyCome) return D.replyCome(b);
+    if (k === 'chat' && D.replyChat) return D.replyChat(b);
+    return '';
+  };
+  Ph.answerCall = function () {
+    var ps = pstate(), c = ps.call; if (!c || c.state !== 'incoming') return;
+    clearInterval(this._ringTimer); clearTimeout(this._missT);
+    c.state = 'active'; c.startedAt = Date.now(); c.t0 = Date.now();
+    if (XF.audio && XF.audio.ready) XF.audio.sfx('confirm');
+    if (this._callCb && this._callCb.onAnswer) { try { this._callCb.onAnswer(c); } catch (e) { } }
+    this.renderCall();
+  };
+  Ph.endCall = function (reason) {
+    var ps = pstate(), c = ps.call; if (!c) return;
+    clearInterval(this._ringTimer); clearTimeout(this._missT); clearTimeout(this._dialT);
+    var dur = c.state === 'active' ? Math.max(0, Math.round((Date.now() - c.startedAt) / 1000)) : 0;
+    var status = c.state === 'incoming' ? (reason === 'missed' ? 'missed' : 'declined') : (dur > 0 ? 'answered' : (reason === 'cancel' ? 'canceled' : 'answered'));
+    if (!(c.dir === 'out' && c.state === 'dialing' && reason === 'cancel')) {
+      ps.calls.unshift({ id: c.id, name: c.name, num: c.num || '', dir: c.dir || 'in', status: status, time: XF.clock ? XF.clock.timeStr() : '', dur: dur });
+      if (ps.calls.length > 40) ps.calls.length = 40;
+    }
+    ps.call = null;
+    if (XF.duo && XF.duo.phone) { XF.duo.phone.active = false; XF.duo.phone.inT = 190 + Math.random() * 140; }
+    var cb = this._callCb; this._callCb = null;
+    if (cb) {
+      try { if (reason === 'missed' || reason === 'declined') { if (cb.onDecline) cb.onDecline(c); } else if (cb.onEnd) cb.onEnd(c); } catch (e) { }
+    }
+    if (this.wrap) { var elc = this.wrap.querySelector('#phCall'); if (elc) { elc.style.display = 'none'; elc.innerHTML = ''; } }
+    if (this.open) { this.renderHome(); this._updateBell(); }
+  };
+  Ph._callTimeStr = function () {
+    var c = pstate().call; if (!c || !c.startedAt) return '00:00';
+    var s = Math.max(0, Math.floor((Date.now() - c.startedAt) / 1000));
+    return (s < 600 ? '0' + Math.floor(s / 60) : String(Math.floor(s / 60))) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+  };
+  Ph._tickCallUI = function () {
+    if (!this.wrap) return;
+    var t = this.wrap.querySelector('#phCallTime'); if (t) t.textContent = this._callTimeStr();
+    var c = pstate().call; if (c && c.state === 'incoming') { var tt = this.wrap.querySelector('#phCallRing'); if (tt) tt.textContent = '来电响铃中'; }
+  };
+  Ph.renderCall = function () {
+    if (!this.wrap) return;
+    var ps = pstate(), c = ps.call, box = this.wrap.querySelector('#phCall');
+    if (!box) return;
+    if (!c) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    var self = this, av = c.color || this._avColor(c.name), initial = String(c.name || '?').slice(0, 1);
+    var html = '';
+    if (c.state === 'incoming') {
+      html = '<div class="pc-top"><span class="pc-net">方岛电信</span><span class="pc-ring" id="phCallRing">来电响铃中</span></div>' +
+        '<div class="pc-mid"><div class="pc-avatar pulse" style="background:' + av + '"><span>' + initial + '</span></div><div class="pc-name">' + c.name + '来电</div><div class="pc-num">' + (c.num || '') + '</div></div>' +
+        '<div class="pc-actions"><div class="pc-act"><button class="pc-round red" id="phDecline" title="挂断">✕</button><span>挂断</span></div><div class="pc-act"><button class="pc-round green" id="phAnswer" title="接听">✆</button><span>接听</span></div></div>';
+    } else if (c.state === 'dialing') {
+      html = '<div class="pc-top"><span class="pc-net">方岛电信 · 5G</span><span>正在呼叫…</span></div>' +
+        '<div class="pc-mid"><div class="pc-avatar pulse" style="background:' + av + '"><span>' + initial + '</span></div><div class="pc-name">' + c.name + '</div><div class="pc-num">' + (c.num || '') + ' · 拨号中</div></div>' +
+        '<div class="pc-actions"><div class="pc-act"><button class="pc-round red" id="phHangup" title="取消">✕</button><span>取消</span></div></div>';
+    } else {
+      var replyHtml = '';
+      if (c.id === 'fangfang' || c.id === 'mom' || c.id === 'dad' || c.id === 'fangqi' || c.id === 'fangjia' || c.id === 'lingyue') {
+        replyHtml = '<div class="pc-replies" id="pcReplies"><button data-r="where">在哪儿呢？</button><button data-r="meet">约个地方碰面</button><button data-r="come">过来找我</button><button data-r="chat">随便聊聊</button></div><div class="pc-replyline" id="pcReplyLine">' + (this._lastReply || '') + '</div>';
+      }
+      html = '<div class="pc-top"><span class="pc-net">方岛电信 · 5G</span><span class="pc-timer" id="phCallTime">' + this._callTimeStr() + '</span></div>' +
+        '<div class="pc-mid"><div class="pc-avatar" style="background:' + av + '"><span>' + initial + '</span></div><div class="pc-name">' + c.name + '</div><div class="pc-num">通话中 · ' + (c.num || '') + '</div>' + replyHtml + '</div>' +
+        '<div class="pc-controls"><button class="pc-ctl' + (c.muted ? ' on' : '') + '" data-ctl="mute">静音</button><button class="pc-ctl" data-ctl="keypad">键盘</button><button class="pc-ctl' + (c.speaker ? ' on' : '') + '" data-ctl="speaker">免提</button></div>' +
+        '<div class="pc-actions"><div class="pc-act"><button class="pc-round red" id="phHangup" title="挂断">✕</button><span>挂断</span></div></div>';
+    }
+    box.innerHTML = html; box.style.display = 'flex';
+    var q = function (s) { return box.querySelector(s); };
+    var ab = q('#phAnswer'); if (ab) ab.addEventListener('click', function (e) { e.stopPropagation(); self.answerCall(); });
+    var dc = q('#phDecline'); if (dc) dc.addEventListener('click', function (e) { e.stopPropagation(); self.endCall('declined'); });
+    var hg = q('#phHangup'); if (hg) hg.addEventListener('click', function (e) { e.stopPropagation(); self.endCall(c.state === 'dialing' ? 'cancel' : 'hangup'); });
+    box.querySelectorAll('[data-r]').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var k = b.getAttribute('data-r'), txt = '';
+        if (self._callCb && self._callCb.onReply) { try { txt = self._callCb.onReply(k) || ''; } catch (er) { } }
+        if (!txt) txt = Ph._duoReply(k);
+        self._lastReply = txt;
+        var line = box.querySelector('#pcReplyLine'); if (line) line.textContent = txt;
+        if (XF.audio && XF.audio.ready) XF.audio.sfx('ui');
+      });
+    });
+    box.querySelectorAll('[data-ctl]').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var k = b.getAttribute('data-ctl'); if (k === 'mute') c.muted = !c.muted; else if (k === 'speaker') c.speaker = !c.speaker;
+        if (k !== 'keypad') b.classList.toggle('on', k === 'mute' ? !!c.muted : !!c.speaker);
+        if (XF.audio && XF.audio.ready) XF.audio.sfx('ui');
+      });
+    });
+    box.addEventListener('click', function (e) { e.stopPropagation(); });
+  };
+
+  // ---------- 电话 App：联系人快捷拨号 + 拨号盘 + 通话记录 ----------
+  Ph.app_phone = function (body, app, arg) {
+    var self = this, ps = pstate();
+    function render() {
+      var ps2 = pstate();
+      var html = '<div class="pcard" style="background:linear-gradient(135deg,rgba(87,224,138,.22),rgba(27,158,90,.12))"><h4>方岛电信 · 5G</h4><small>本机 138-0000-0017 · 方芯 Z50 · 余额充足</small></div>';
+      html += '<div class="pcard"><h4>快速拨号</h4><div class="ph-quick">';
+      (ps2.contacts || []).slice(0, 6).forEach(function (c) {
+        html += '<div class="ph-qc" data-call="' + c.id + '"><div class="pc-avatar mini" style="background:' + (c.color || self._avColor(c.name)) + '"><span>' + c.name.slice(0, 1) + '</span></div><b>' + c.name + '</b><small>' + (c.tag || '') + '</small></div>';
+      });
+      html += '</div></div>';
+      html += '<div class="pcard"><h4>拨号盘</h4><div class="ph-dial-num" id="phDialNum">138-0000-0018</div><div class="ph-dial-grid">';
+      ['1','2','3','4','5','6','7','8','9','*','0','#'].forEach(function (d) { html += '<button data-d="' + d + '">' + d + '</button>'; });
+      html += '</div><div class="prow" style="margin-top:8px"><button class="pbtn ghost grow" id="phDialDel">⌫</button><button class="pbtn grow" id="phDialCall" style="background:#39c878;color:#04220f;font-weight:700">拨打</button></div></div>';
+      html += '<div class="pcard"><h4>通话记录</h4>';
+      if (!ps2.calls.length) html += '<small>还没有通话记录</small>';
+      ps2.calls.slice(0, 12).forEach(function (r, i) {
+        var icon = r.status === 'missed' || r.status === 'declined' ? '📵' : (r.dir === 'out' ? '📞' : '📲');
+        var stxt = r.status === 'missed' ? '未接来电' : r.status === 'declined' ? '已拒接' : (r.dur ? '通话 ' + r.dur + ' 秒' : '已接通');
+        html += '<div class="prow ph-recent" data-redial="' + i + '"><div class="grow" style="font-size:13px">' + icon + ' <b>' + r.name + '</b> <small style="color:var(--sub)">' + stxt + '</small></div><small style="color:var(--sub)">' + r.time + '</small></div>';
+      });
+      html += '</div>';
+      body.innerHTML = html;
+      body.querySelectorAll('[data-call]').forEach(function (d) {
+        d.addEventListener('click', function (e) { e.stopPropagation(); self.startOutgoing(d.getAttribute('data-call')); });
+      });
+      var dial = body.querySelector('#phDialNum'), cur = dial.textContent;
+      body.querySelectorAll('[data-d]').forEach(function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); if (dial.textContent === '138-0000-0018') cur = ''; else cur = dial.textContent; cur += b.getAttribute('data-d'); dial.textContent = cur.slice(0, 14); if (XF.audio && XF.audio.ready) XF.audio.sfx('ui'); }); });
+      body.querySelector('#phDialDel').addEventListener('click', function (e) { e.stopPropagation(); cur = dial.textContent === '138-0000-0018' ? '' : dial.textContent.slice(0, -1); dial.textContent = cur || '138-0000-0018'; });
+      body.querySelector('#phDialCall').addEventListener('click', function (e) {
+        e.stopPropagation(); var num = dial.textContent; var hit = null;
+        (pstate().contacts || []).forEach(function (c) { if (c.num === num) hit = c; });
+        self.startOutgoing(hit || { id: 'num_' + num, name: num, num: num, color: '#3a8fb0' });
+      });
+      body.querySelectorAll('[data-redial]').forEach(function (d) {
+        d.addEventListener('click', function (e) { e.stopPropagation(); var r = pstate().calls[parseInt(d.getAttribute('data-redial'), 10)]; if (r) self.startOutgoing(r.id || r.name); });
+      });
+    }
+    render();
+    this._phoneRerender = render;
+  };
+
+  // ---------- 短信 App ----------
+  Ph.app_sms = function (body, app, arg) {
+    var self = this, ps = pstate();
+    if (arg) this.smsWith = arg;
+    if (this.smsWith) { this.renderSmsThread(body, app); return; }
+    var html = '<div class="pcard"><h4>短信</h4><small>方岛电信 · 5G 消息</small></div><div class="plist">';
+    var ids = Object.keys(ps.sms || {});
+    if (!ids.length) html += '<div class="pcard"><small>暂无短信</small></div>';
+    ids.forEach(function (id) {
+      var c = contactOf(ps, id), list = ps.sms[id], last = list[list.length - 1], un = 0;
+      list.forEach(function (m) { if (!m.read) un++; });
+      html += '<div class="pitem" data-sms="' + id + '"><div class="avatar" style="background:' + (c.color || self._avColor(c.name)) + ';color:#fff">' + c.name.slice(0, 1) + '</div><div class="pi-main"><b>' + c.name + '</b><small>' + last.t + '</small></div><div class="pi-tail">' + last.time + (un ? '<br><span class="badge">' + un + '</span>' : '') + '</div></div>';
+    });
+    html += '</div>';
+    body.innerHTML = html;
+    ps.unread['sms'] = 0;
+    body.querySelectorAll('[data-sms]').forEach(function (d) { d.addEventListener('click', function (e) { e.stopPropagation(); self.smsWith = d.getAttribute('data-sms'); self.renderSmsThread(body, app); }); });
+    this.renderHome && this._deferHomeRefresh && 0;
+  };
+  Ph.renderSmsThread = function (body, app) {
+    var self = this, ps = pstate(), c = contactOf(ps, this.smsWith), cid = c.id;
+    if (!ps.sms[cid]) ps.sms[cid] = [];
+    var list = ps.sms[cid];
+    list.forEach(function (m) { m.read = true; });
+    var head = app.querySelector('.ahead h3'); if (head) head.textContent = '短信 · ' + c.name;
+    var oldB = app.querySelector('.abody'); var nb = document.createElement('div'); nb.className = 'abody'; nb.style.padding = '10px 10px 6px'; oldB.parentNode.replaceChild(nb, oldB); body = nb;
+    var chatBody = el('div', 'chat-body');
+    list.forEach(function (m) { chatBody.appendChild(el('div', 'msg ' + (m.me ? 'me' : 'them'), m.t + '<span class="meta">' + (m.time || '') + '</span>')); });
+    if (!list.length) chatBody.innerHTML = '<div class="sh-empty">和 ' + c.name + ' 还没有短信</div>';
+    body.appendChild(chatBody); body.scrollTop = body.scrollHeight;
+    var inp = el('div', 'chat-input');
+    inp.innerHTML = '<input type="text" placeholder="发短信给 ' + c.name + '…" id="smsInput"><button id="smsSend">发送</button>';
+    var oldIn = app.querySelector('.chat-input'); if (oldIn) oldIn.parentNode.removeChild(oldIn);
+    app.appendChild(inp);
+    var input = inp.querySelector('input');
+    function send() {
+      var text = (input.value || '').trim(); if (!text) return;
+      var tm = XF.clock ? XF.clock.timeStr() : '';
+      list.push({ me: true, t: text, time: tm, read: true });
+      chatBody.appendChild(el('div', 'msg me', text + '<span class="meta">' + tm + '</span>'));
+      input.value = ''; body.scrollTop = body.scrollHeight;
+      if (XF.audio && XF.audio.ready) XF.audio.sfx('ui');
+      if (XF.game && XF.game.onChatSend) { try { XF.game.onChatSend(cid, text); } catch (e) { } }
+      setTimeout(function () {
+        if (!pstate().sms[cid]) return;
+        var reps = { fangfang: ['收到！门口见！', '等我一下，马上到。', '哈哈行，听你的。'], mom: ['好，路上注意安全。', '早点回来吃饭。'], dad: ['知道了，钱省着点花。', '好，有事打电话。'], fangqi: ['好耶！', '哥哥最好了！'], fangjia: ['好，我看看时间。'], lingyue: ['嗯，收到。'], teacher: ['收到，记得准时。'] };
+        var arr = reps[cid] || ['收到。'];
+        var reply = arr[Math.floor(Math.random() * arr.length)];
+        Ph.pushMessage(cid, reply, { title: '短信回复', toast: false });
+      }, 900 + Math.random() * 700);
+    }
+    inp.querySelector('#smsSend').addEventListener('click', function (e) { e.stopPropagation(); send(); });
+    input.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') send(); });
+    inp.addEventListener('click', function (e) { e.stopPropagation(); });
+    ps.unread['sms'] = 0;
+  };
+
+  // ---------- 联系人 App ----------
+  Ph.app_contacts = function (body) {
+    var self = this, ps = pstate();
+    var html = '<div class="pcard"><h4>联系人</h4><small>共 ' + ps.contacts.length + ' 位 · 方岛电信</small></div><div class="plist">';
+    ps.contacts.forEach(function (c) {
+      html += '<div class="pitem"><div class="avatar" style="background:' + (c.color || self._avColor(c.name)) + ';color:#fff">' + c.name.slice(0, 1) + '</div><div class="pi-main"><b>' + c.name + ' <small style="color:var(--sub);font-weight:400">' + (c.tag || '') + '</small></b><small>' + c.num + '</small></div><div class="pi-tail"><button class="pbtn small" data-ccall="' + c.id + '">拨打</button></div></div>';
+    });
+    html += '</div>';
+    body.innerHTML = html;
+    body.querySelectorAll('[data-ccall]').forEach(function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); self.startOutgoing(b.getAttribute('data-ccall')); }); });
   };
 
   Ph.openApp = function (id, arg) {
@@ -254,7 +660,7 @@
     var head = el('div', 'ahead');
     head.innerHTML = '<div class="aback" id="phBack">‹</div><h3>' + a.name + '</h3>';
     app.appendChild(head);
-    head.querySelector('#phBack').addEventListener('click', function (e) { e.stopPropagation(); if (id === 'chat' && self.chatWith) { self.chatWith = null; self.renderChatList(app); } else self.closeApp(); });
+    head.querySelector('#phBack').addEventListener('click', function (e) { e.stopPropagation(); if (id === 'chat' && self.chatWith) { self.chatWith = null; self.renderChatList(app); } else if (id === 'sms' && self.smsWith) { self.smsWith = null; self.app_sms(app.querySelector('.abody'), app); app.querySelector('.ahead h3').textContent = '短信'; var oldI = app.querySelector('.chat-input'); if (oldI) oldI.parentNode.removeChild(oldI); } else self.closeApp(); });
     var body = el('div', 'abody'); app.appendChild(body);
     var fn = this['app_' + id];
     if (fn) fn.call(this, body, app, arg);
@@ -390,7 +796,11 @@
       var s = TX.status();
       var head = el('div', 'pcard');
       head.style.background = 'linear-gradient(135deg,rgba(255,217,74,.22),rgba(247,150,15,.12))';
-      head.innerHTML = '<h4>飞驰出行 <span class="tag">方币 ' + s.money + '</span></h4><small>起步 8 方币（2 公里）· 之后 1.8 方币/公里 · 师傅沿真实道路行驶</small>';
+      var SK = XF.world && XF.world.skycity, inSky = !!(P && SK && SK.contains && SK.contains(P.x, P.z));
+      var priceLine = inSky
+        ? '起步 12 方币（2 公里）· 之后 1.6 方币/公里 · 天空王国无人驾驶出租车常态'
+        : '起步 8 方币（2 公里）· 之后 1.8 方币/公里 · 师傅沿真实道路行驶';
+      head.innerHTML = '<h4>飞驰出行 <span class="tag">方币 ' + s.money + '</span></h4><small>' + priceLine + '</small>';
       body.appendChild(head);
       if (s.state === 'idle') {
         var list = el('div'); list.style.marginTop = '6px';
@@ -601,8 +1011,10 @@
 
   // ============ 时钟 ============
   Ph.app_clock = function (body) {
-    var C = XF.clock;
-    body.innerHTML = '<div class="pcard" style="text-align:center;padding:22px 12px"><small>' + C.dateStr() + '</small><h4 style="font-size:44px;margin:10px 0;font-variant-numeric:tabular-nums">' + C.timeStr() + '</h4><small>' + C.weatherName() + ' · 方岛时间</small></div><div class="pcard"><h4>今日提示</h4><small>' + (C.weekEvent ? C.weekEvent() : '') + '</small></div>';
+    var C = XF.clock, self = this;
+    body.innerHTML = '<div class="pcard" style="text-align:center;padding:22px 12px"><small>' + C.dateStr() + '</small><h4 style="font-size:44px;margin:10px 0;font-variant-numeric:tabular-nums">' + C.timeStr() + '</h4><small>' + C.weatherName() + ' · 方岛时间</small></div><div class="pcard"><h4>今日提示</h4><small>' + (C.weekEvent ? C.weekEvent() : '') + '</small></div><div class="pcard"><h4>时间与天气</h4><small>HUD 上的时钟/天气/方币已收进手机：时间看状态栏与桌面小组件，方币在「钱包」，天气在「天气」App。</small><div class="prow" style="margin-top:8px"><button class="pbtn grow" id="phTimewheel">调整时间 / 时间加速</button></div></div>';
+    var tw = body.querySelector('#phTimewheel');
+    if (tw) tw.addEventListener('click', function (e) { e.stopPropagation(); if (XF.ui.timewheel) { self.close(); XF.ui.timewheel.open(); } });
   };
 
   // ============ 计算器 ============

@@ -107,12 +107,12 @@
         uLen: { value: new THREE.Vector3(600, 85, 12) },
         uHMax: { value: new THREE.Vector3(TH[0] * 5, TH[1] * 5, TH[2] * 5) },
         uDMax: { value: new THREE.Vector3(TH[0] * 6, TH[1] * 6, TH[2] * 6) },
-        uDetail: { value: low ? 0.55 : 1.0 }
+        uDetail: { value: low ? 0.55 : 1.0 }, uHiWater: { value: 1.0 }
       },
       vertexShader: [
         'uniform float uTime; uniform sampler2D uCoast; uniform vec2 uCoastOrigin; uniform vec2 uCoastSize;',
         'uniform sampler2D uDisp0; uniform sampler2D uDisp1; uniform sampler2D uDisp2;',
-        'uniform vec3 uLen; uniform vec3 uHMax; uniform vec3 uDMax;',
+        'uniform vec3 uLen; uniform vec3 uHMax; uniform vec3 uDMax; uniform float uHiWater;',
         'varying vec3 vWorld; varying vec2 vBase; varying float vSD; varying float vCalm;',
         'vec3 fftD(sampler2D t, vec2 uv, float hm, float dm){ vec4 d = texture2D(t, uv); return vec3((d.r*2.0-1.0)*hm, (d.g*2.0-1.0)*dm, (d.b*2.0-1.0)*dm); }',
         'void main(){',
@@ -130,11 +130,14 @@
         '  vec3 a2 = fftD(uDisp2, p / uLen.z, uHMax.z, uDMax.z) * w2;',
         '  float ampK = 1.0 + 0.15 * smoothstep(-6800.0, -5200.0, p.x);',
         '  float shoreK = 0.06 + 0.94 * calm;',
-        '  float farW = 1.0 - smoothstep(140.0, 520.0, dcam);',
+        '  // R46：波高/水平搅动在岸线（sd ≤ 0）硬钳到 0，码头/海堤/浅滩不会再有海水涌上岸溢出',
+        '  float shoreMask = smoothstep(-1.5, 26.0, sd) * step(0.0, sd);',
+        '  float farW = (1.0 - smoothstep(140.0, 520.0, dcam)) * uHiWater * shoreMask;',
         '  float h = (a0.x + a1.x + a2.x) * shoreK * ampK * farW;',
         '  vec2 chop = (a0.yz + a1.yz * mix(0.25, 1.0, calm) + a2.yz * mix(0.1, 1.0, calm)) * (0.2 + 0.8 * calm) * ampK * farW;',
-        '  wp.y += h * 0.92;',
-        '  wp.xz += chop * 0.55;',
+        '  float waveY = h * 0.92 * shoreMask * uHiWater;',
+        '  wp.y += waveY;',
+        '  wp.xz += chop * 0.55 * shoreMask;',
         '  vBase = p; vSD = sd; vCalm = calm; vWorld = wp.xyz;',
         '  gl_Position = projectionMatrix * viewMatrix * wp;',
         '}'
@@ -271,7 +274,10 @@
     var u = O.mat.uniforms;
     u.uTime.value += dt;
     var uw = XF.world.ultraWater;
-    if (uw) {
+    var hiW = !(XF.engine && XF.engine.settings && XF.engine.settings.hiWater === false);
+    u.uHiWater.value = hiW ? 1.0 : 0.0;
+    u.uDetail.value = hiW ? ((XF.engine && XF.engine.profile && XF.engine.profile.software) ? 0.55 : 1.0) : 0.25;
+    if (hiW && uw) {
       if (!uw.ready && O.renderer) { try { uw.init(O.renderer); } catch (e) { } }
       if (uw.ready) {
         uw.update(dt);

@@ -145,6 +145,7 @@
     var snap = new Map(), list = [];
     scene.traverse(function (o) {
       if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
+      if (o.userData && o.userData.noMerge) return; // R44：可开关门扇等会动的网格禁止进静态合批
       if (!o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
       snap.set(o, o.matrixWorld.clone());
       list.push(o);
@@ -161,6 +162,7 @@
         for (var s0 = 0; s0 < list.length; s0++) {
           var sm = list[s0];
           if (!sm.parent) continue;
+          if (sm.userData && sm.userData.noMerge) continue;
           if (inDyn(sm) || sm.isSkinnedMesh || sm.isInstancedMesh) continue;
           if (sm.name && DYN_HEAD.test(sm.name)) continue;
           // R40：海面是相机跟随的极坐标着色器网格，绝不能被静态切块/移出场景
@@ -182,6 +184,7 @@
         for (var i = 0; i < list.length; i++) {
           var o = list[i];
           if (!o.parent) continue;
+          if (o.userData && o.userData.noMerge) continue;
           var root = topRoot(o, scene);
           if (!root || !ROOTS[root.name]) continue;
           var an = o, ap = o.parent;
@@ -198,6 +201,7 @@
         for (var j = 0; j < list.length; j++) {
           var m2 = list[j];
           if (!m2.parent) continue;
+          if (m2.userData && m2.userData.noMerge) continue;
           var an2 = anchors.get(m2);
           if (!an2) continue;
           if ((anchorN.get(an2) || 0) < (LOW ? 8 : 12)) continue;         // 小组件容器（道具/NPC）不动

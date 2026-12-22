@@ -968,6 +968,16 @@
         crowdUpd.push({ a: wa, f: cfi, type: 'walk', s: rnd() * 70, dir: rnd() < 0.5 ? 1 : -1, sp: 0.72 + rnd() * 0.5, hx: 9.55 + lane * 0.45, hz: 7.55 + lane * 0.4, y0: cfg2 + 0.05 });
       }
     }
+    // R47：按楼层记录排队序号，并给逛商场的客人加“停下来进店挑东西”的节拍
+    var floorCrowd = [];
+    for (var fci2 = 0; fci2 < NF; fci2++) floorCrowd.push([]);
+    crowdUpd.forEach(function (w) {
+      w.ord = floorCrowd[w.f].length; floorCrowd[w.f].push(w);
+      w.mode = w.type === 'walk' ? 'walk' : 'browse';
+      w.pauseT = 6 + (w.ord * 1.7) % 11;
+      w.pauseDur = 0; w.browseDir = (w.ord % 2) ? 1 : -1;
+      w.ph = w.ph || (w.ord * 0.9);
+    });
     function loopPos(s, hx, hz) {
       var P = 4 * (hx + hz); s = ((s % P) + P) % P;
       if (s < 2 * hx) return [-hx + s, -hz, 1, 0];
@@ -980,12 +990,29 @@
     }
 
     // ================= J. 每帧更新：显隐分层 / 龙 / 祈福签 / 人流 =================
-    var mallT = 0;
+    var mallT = 0, mallCrowdT = 999, mallFloorN = [0, 0, 0, 0, 0];
+    function mallSmooth(x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
     def._mallTick = function (dt) {
       mallT += dt;
       var P = XF.player;
       var fi2 = P ? I.mallFloorAt(P.y) : 0;
       def._curFloor = fi2;
+      // R47：商场人流按营业时间与楼层业态变化（早上/深夜少，午晚高峰美食层最挤，超市下午热闹）
+      mallCrowdT += dt;
+      if (mallCrowdT > 1.1) {
+        mallCrowdT = 0;
+        var hC = XF.clock ? XF.clock.minutes / 60 : 15, wdC = XF.clock ? XF.clock.weekdayIdx() : 6;
+        var weC = wdC === 0 || wdC === 6;
+        var openC = mallSmooth((hC - 9.4) / 0.9) * (1 - mallSmooth((hC - 21.4) / 0.9));
+        var lunchC = Math.abs(hC - 12.4) < 1.5 ? 1 - Math.abs(hC - 12.4) / 1.5 : 0;
+        var dinC = Math.abs(hC - 18.6) < 1.8 ? 1 - Math.abs(hC - 18.6) / 1.8 : 0;
+        var afterC = (hC > 13 && hC < 18) ? 1 : 0;
+        var fw = [0.86 + (weC ? 0.1 : 0), 0.78 + 0.16 * afterC + (weC ? 0.12 : 0), 0.74 + 0.18 * afterC + (weC ? 0.1 : 0), 0.78 + 0.5 * lunchC + 0.55 * dinC, 0.8 + 0.22 * afterC + 0.15 * lunchC + 0.15 * dinC];
+        for (var fwI = 0; fwI < NF; fwI++) {
+          var totalC = floorCrowd[fwI] ? floorCrowd[fwI].length : 0;
+          mallFloorN[fwI] = Math.round(totalC * Math.max(0, Math.min(1, fw[fwI] || 0.8)) * openC);
+        }
+      }
       for (var i = 0; i < floorGroups.length; i++) {
         var fg3 = floorGroups[i];
         fg3.shell.visible = Math.abs(i - fi2) <= 1;
@@ -1031,19 +1058,39 @@
         sg2.m.position.set(Math.cos(sg2.a + pr * 4) * rad, yy, Math.sin(sg2.a + pr * 4) * rad * 0.7);
         sg2.m.rotation.y = sg2.a + pr * 4;
       }
-      // 人流：只更新当前楼层
+      // 人流：只更新当前楼层，按时段名额显隐；走动的人会停下来进店挑东西
+      var activeN = mallFloorN[fi2] || 0;
       for (var c = 0; c < crowdUpd.length; c++) {
         var w = crowdUpd[c]; if (w.f !== fi2) continue;
+        var show = w.ord < activeN;
+        if (w.a.group.visible !== show) w.a.group.visible = show;
+        if (!show) continue;
+        var g3 = w.a.group;
         if (w.type === 'walk') {
+          if (w.browseLeft > 0) {
+            w.browseLeft -= dt;
+            var wantRy = w.browseDir * Math.PI * 0.5, dfb = wantRy - g3.rotation.y;
+            while (dfb > Math.PI) dfb -= Math.PI * 2; while (dfb < -Math.PI) dfb += Math.PI * 2;
+            g3.rotation.y += dfb * Math.min(1, dt * 4);
+            if (w.a.update) w.a.update(dt, { speed: 0 });
+            if (w.browseLeft <= 0) w.pauseT = 8 + ((w.ord * 2.3 + mallT) % 9);
+            continue;
+          }
+          w.pauseT -= dt;
+          if (w.pauseT <= 0 && w.a.group.position.x > -9.2 && w.a.group.position.x < 9.2) {
+            w.browseLeft = 3.2 + (w.ord % 4) * 0.7; w.browseDir = (w.ord % 2) ? 1 : -1;
+            if (w.a.update) w.a.update(dt, { speed: 0 });
+            continue;
+          }
           w.s += w.dir * w.sp * dt;
           var lp = loopPos(w.s, w.hx, w.hz);
-          var g3 = w.a.group; g3.position.x = lp[0]; g3.position.z = lp[1]; g3.position.y = w.y0;
+          g3.position.x = lp[0]; g3.position.z = lp[1]; g3.position.y = w.y0;
           var want = Math.atan2(lp[2] * w.dir, lp[3] * w.dir), cur = g3.rotation.y, df = want - cur;
           while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2;
           g3.rotation.y = cur + df * Math.min(1, dt * 6);
           if (w.a.update) w.a.update(dt, { speed: w.sp });
         } else {
-          w.a.group.rotation.y = w.baseRy + Math.sin(mallT * 0.7 + w.ph) * 0.2;
+          g3.rotation.y = w.baseRy + Math.sin(mallT * 0.7 + w.ph) * 0.2;
           if (w.a.update) w.a.update(dt, { speed: 0 });
         }
       }

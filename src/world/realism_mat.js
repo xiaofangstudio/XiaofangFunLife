@@ -210,12 +210,16 @@
     var tex = XF.realismTex && XF.realismTex.tex ? XF.realismTex.tex[type] : null;
     if (!s || !tex || m.userData.rl) return false;
     m.userData.rl = type;
+    // R45 墙体修复：顶点色墙体（realbld matWall / 合并楼体）改用低对比细颗粒抹灰，
+    // 避免原来 1.0 强度 + 0.58 世界尺度的程序噪声在整面墙上形成「一块深一块浅、像没贴完」的脏斑。
+    var vc = !!m.vertexColors;
+    var uScale = vc ? 0.33 : s.scale, uStr = vc ? 0.38 : s.str, uBump = vc ? 0.010 : s.bump, uRough = vc ? 0.07 : s.rough;
     m.onBeforeCompile = function (shader) {
       shader.uniforms.uRLMap = { value: tex };
-      shader.uniforms.uRLScale = { value: s.scale };
-      shader.uniforms.uRLStr = { value: s.str };
-      shader.uniforms.uRLBump = { value: s.bump };
-      shader.uniforms.uRLRough = { value: s.rough };
+      shader.uniforms.uRLScale = { value: uScale };
+      shader.uniforms.uRLStr = { value: uStr };
+      shader.uniforms.uRLBump = { value: uBump };
+      shader.uniforms.uRLRough = { value: uRough };
       shader.uniforms.uRLQ = RL.U.uRLQ;
       shader.vertexShader = 'varying vec3 vRLPos;\nvarying vec3 vRLN;\n' + shader.vertexShader.replace(
         '#include <project_vertex>',
@@ -288,6 +292,9 @@
       if (em && (em.r + em.g + em.b) > 0.25 && (m.emissiveIntensity === undefined || m.emissiveIntensity > 0.45)) { RL.stats.skipped++; return; }
       // 已有贴图的材质（窗户立面、招牌、地面贴图等）：保留原贴图，再叠加一层写实表面细节（默认抹灰，按名字选类型）
       var hadMap = !!m.map;
+      // R45：已经有真实 PBR 贴图的材质（pbr_pack 路面/人行道/草地/木地板/立面）不再叠程序噪声，
+      // 否则两套纹理相乘会出现「颜色不纯、拼贴断开」的观感；只做玻璃/金属反射即可。
+      if (hadMap) { RL.stats.skipped++; return; }
       // 尺寸过小的零件不做纹理（按网格判断，不污染共享材质）
       try {
         var g = o.geometry;

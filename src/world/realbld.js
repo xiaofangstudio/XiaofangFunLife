@@ -86,6 +86,27 @@
   VBuf.prototype.quadW = function (p0, p1, p2, p3, hint, col) {
     this.quadRaw(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2], hint[0], hint[1], hint[2], CV(col));
   };
+  // R50：上下渐变面片（墙脚接触阴影 / 墙顶压顶过渡）—— 同一面片上由 cB 平滑过渡到 cT，让两种材质/明暗自然拼接
+  VBuf.prototype.quadGradW = function (p0, p1, p2, p3, hint, cB, cT) {
+    var pts = [p0, p1, p2, p3], cls = [cB, cB, cT, cT];
+    var ax = p1[0] - p0[0], ay = p1[1] - p0[1], az = p1[2] - p0[2];
+    var bx = p2[0] - p0[0], by = p2[1] - p0[1], bz = p2[2] - p0[2];
+    var nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    if (nx * hint[0] + ny * hint[1] + nz * hint[2] < 0) { pts.reverse(); cls.reverse(); }
+    ax = pts[1][0] - pts[0][0]; ay = pts[1][1] - pts[0][1]; az = pts[1][2] - pts[0][2];
+    bx = pts[2][0] - pts[0][0]; by = pts[2][1] - pts[0][1]; bz = pts[2][2] - pts[0][2];
+    nx = ay * bz - az * by; ny = az * bx - ax * bz; nz = ax * by - ay * bx;
+    var n0 = pts[3][0] - pts[0][0], n1 = pts[3][1] - pts[0][1], n2 = pts[3][2] - pts[0][2];
+    if (Math.sqrt(nx * nx + ny * ny + nz * nz) < 1e-8) { nx = n1 * n2 - n2 * n1; ny = n2 * n0 - n0 * n2; nz = n0 * n1 - n1 * n0; }
+    var l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l;
+    var a = pts[0], b = pts[1], c = pts[2], d = pts[3], ca = cls[0], cb = cls[1], cc = cls[2], cd = cls[3];
+    this._v3(a[0], a[1], a[2], nx, ny, nz, ca[0], ca[1], ca[2]);
+    this._v3(b[0], b[1], b[2], nx, ny, nz, cb[0], cb[1], cb[2]);
+    this._v3(c[0], c[1], c[2], nx, ny, nz, cc[0], cc[1], cc[2]);
+    this._v3(a[0], a[1], a[2], nx, ny, nz, ca[0], ca[1], ca[2]);
+    this._v3(c[0], c[1], c[2], nx, ny, nz, cc[0], cc[1], cc[2]);
+    this._v3(d[0], d[1], d[2], nx, ny, nz, cd[0], cd[1], cd[2]);
+  };
   VBuf.prototype.quadIdx = function (P, i0, i1, i2, i3, hx, hy, hz, c) {
     var a = i0 * 3, b = i1 * 3, d = i2 * 3, e = i3 * 3;
     this.quadRaw(P[a], P[a + 1], P[a + 2], P[b], P[b + 1], P[b + 2], P[d], P[d + 1], P[d + 2], P[e], P[e + 1], P[e + 2], hx, hy, hz, c);
@@ -107,6 +128,11 @@
     var x = this.ex[0] * hx + this.ez[0] * hz, y = hy, z = this.ex[1] * hx + this.ez[1] * hz;
     var l = Math.sqrt(x * x + y * y + z * z) || 1;
     return [x / l, y / l, z / l];
+  };
+  Sink.prototype.quadGrad = function (p0, p1, p2, p3, hint, cB, cT) {
+    var e0 = this.ex[0], e1 = this.ex[1], z0 = this.ez[0], z1 = this.ez[1], bx = this.bx, by = this.by, bz = this.bz;
+    var W = function (p) { return [bx + e0 * p[0] + z0 * p[2], by + p[1], bz + e1 * p[0] + z1 * p[2]]; };
+    this.b.quadGradW(W(p0), W(p1), W(p2), W(p3), [e0 * hint[0] + z0 * hint[2], hint[1], e1 * hint[0] + z1 * hint[2]], CV(cB), CV(cT));
   };
   Sink.prototype.quad = function (p0, p1, p2, p3, hint, col) {
     if (p3 === undefined && col === undefined) { col = p2; hint = p1; var pts = p0; p0 = pts[0]; p1 = pts[1]; p2 = pts[2]; p3 = pts[3]; }
@@ -280,7 +306,21 @@
   }
 
   // ================= 近景立面构建（单栋） =================
+  var _curRecH = 0;
   function wallQuad(FS, u0, u1, y0, y1, col) {
+    // R50：墙脚 0→0.95m 由地面接触阴影色渐变回墙色；墙顶 0.38m 向压顶色渐变，消除墙/地面与墙/屋顶的生硬切线
+    if (y0 < 0.08 && y1 > 0.35) {
+      var gh = Math.min(y1, 0.95);
+      FS.quadGrad([u0, y0, 0], [u1, y0, 0], [u1, gh, 0], [u0, gh, 0], [0, 0, 1], shade(col, 0.62), col);
+      if (y1 > gh + 0.05) FS.quad([[u0, gh, 0], [u1, gh, 0], [u1, y1, 0], [u0, y1, 0]], [0, 0, 1], col);
+      return;
+    }
+    if (_curRecH && y1 > _curRecH - 0.06 && y1 - y0 > 0.5) {
+      var tb = Math.max(y0, y1 - 0.38);
+      if (tb > y0 + 0.04) FS.quad([[u0, y0, 0], [u1, y0, 0], [u1, tb, 0], [u0, tb, 0]], [0, 0, 1], col);
+      FS.quadGrad([u0, tb, 0], [u1, tb, 0], [u1, y1, 0], [u0, y1, 0], [0, 0, 1], col, shade(col, 0.84));
+      return;
+    }
     FS.quad([[u0, y0, 0], [u1, y0, 0], [u1, y1, 0], [u0, y1, 0]], [0, 0, 1], col);
   }
   function reveal(FS, o, zIn, col) {
@@ -326,8 +366,13 @@
       var op = ops[k];
       var uc = (op.u0 + op.u1) / 2, ow = op.u1 - op.u0, oh = op.y1 - op.y0;
       if (op.kind === 'win') {
-        reveal(FS, op, zIn, shade(pal.wall, 0.78));
-        drawWindowHi(rec, side, op, FS, GS, pal, rB, rng, st, office, offIn, nx, nz, tx, tz);
+        if (_hiRich) { reveal(FS, op, zIn, shade(pal.wall, 0.78)); drawWindowHi(rec, side, op, FS, GS, pal, rB, rng, st, office, offIn, nx, nz, tx, tz, true); }
+        else {
+          // R45 中距 70–350m 省面数：窗不做 4 边框/窗台/窗梃/窗帘小盒（单块曾 12 万三角 → 现在约 1 万），
+          // 只保留一片玻璃 + 窗内缩量小房间，外观仍是完整墙面+玻璃+真实室内。
+          GS.quad([[op.u0 + 0.05, op.y0 + 0.05, -0.055], [op.u1 - 0.05, op.y0 + 0.05, -0.055], [op.u1 - 0.05, op.y1 - 0.05, -0.055], [op.u0 + 0.05, op.y1 - 0.05, -0.055]], [0, 0, 1], 0xffffff);
+          drawWindowHi(rec, side, op, FS, GS, pal, rB, rng, st, office, offIn, nx, nz, tx, tz, false);
+        }
         RB.stats.windows++;
       } else if (op.kind === 'door') {
         reveal(FS, op, zIn, shade(pal.wall, 0.74));
@@ -352,8 +397,33 @@
     }
   }
 
-  function drawWindowHi(rec, side, o, FS, GS, pal, rB, rng, st, office, offIn, nx, nz, tx, tz) {
+  function drawWindowHi(rec, side, o, FS, GS, pal, rB, rng, st, office, offIn, nx, nz, tx, tz, rich) {
     var uc = (o.u0 + o.u1) / 2, ww = o.u1 - o.u0, wh = o.y1 - o.y0, ym = (o.y0 + o.y1) / 2;
+    // lite 分支提前到最前：跳过窗框/窗台/窗梃/窗帘所有小盒，直接落窗内缩量房间
+    if (!rich) {
+      // R45 性能再砍：中距 70–350m 每扇窗只画「后墙+地板+1 件家具剪影+挂画」≈18 三角（之前 80+，单块仍 11.8 万）。
+      // 仍然是有床/衣柜/沙发/书架的暖色房间，不是黑窗/黄窗贴片；近处 <72m 仍是完整精装房。
+      var floorYl = o.y0 - 0.15;
+      var bpl = [rec.x + nx * offIn + tx * uc, floorYl, rec.z + nz * offIn + tz * uc];
+      var RS = new Sink(rB, bpl[0], bpl[1], bpl[2], [tx, tz], [-nx, -nz]);
+      var liteW = ww + 0.14, liteH = wh + 0.38, liteD = 0.86, hwL = liteW / 2;
+      var wcList = [0xf1e6d0, 0xe9dfce, 0xdfe7ee, 0xf3ead8, 0xe8d9c6, 0xeddfd5];
+      var fcList = [0xb08455, 0x9b744f, 0xc59a6a, 0xa98565];
+      var wallC = wcList[Math.floor(rng() * wcList.length)], floorC = fcList[Math.floor(rng() * fcList.length)];
+      var hsh = (rec.seed + o.f * 17 + o.c * 5 + side.charCodeAt(0)) % 4;
+      // 后墙 + 地板（4 三角）
+      RS.quad([-hwL, 0, liteD], [hwL, 0, liteD], [hwL, liteH, liteD], [-hwL, liteH, liteD], [0, 0, -1], wallC);
+      RS.quad([-hwL, 0, 0], [hwL, 0, 0], [hwL, 0, liteD], [-hwL, 0, liteD], [0, 1, 0], floorC);
+      // 一件家具剪影（只画 1 个盒）
+      RS.boxLimit = 1;
+      if (hsh === 0) RS.box(liteW * 0.52, Math.min(0.46, liteH * 0.3), 0.5, -liteW * 0.14, Math.min(0.23, liteH * 0.15), liteD * 0.56, [0xd9e4f2, 0xf0d9d2, 0xdfe8d6][rec.seed % 3]);
+      else if (hsh === 1) RS.box(liteW * 0.34, liteH * 0.72, 0.36, -liteW * 0.24, liteH * 0.36, liteD - 0.26, 0xd7c4a8);
+      else if (hsh === 2) RS.box(liteW * 0.6, Math.min(0.4, liteH * 0.28), 0.46, -liteW * 0.04, Math.min(0.2, liteH * 0.14), liteD * 0.52, [0x9fb7cf, 0xc7b299, 0xb9c9b4][rec.seed % 3]);
+      else RS.box(liteW * 0.46, liteH * 0.58, 0.2, 0, liteH * 0.29, liteD - 0.18, 0xb38c62);
+      // 墙上挂画（2 三角）
+      RS.quad([[hwL * 0.4, liteH * 0.52, liteD - 0.02], [hwL * 0.76, liteH * 0.52, liteD - 0.02], [hwL * 0.76, liteH * 0.84, liteD - 0.02], [hwL * 0.4, liteH * 0.84, liteD - 0.02]], [0, 0, -1], [0xe0b36a, 0x8fb3cf, 0xd08e86][rec.seed % 3]);
+      return;
+    }
     var fc = pal.frame;
     var fr = office ? 0.07 : 0.09;
     // 外框 4 边
@@ -374,16 +444,47 @@
       FS.box(cw, wh - 0.08, 0.05, o.u0 + cw / 2 + 0.05, ym, -0.13, cc);
       if (rng() < 0.7) FS.box(cw * 0.9, wh - 0.08, 0.05, o.u1 - cw * 0.45 - 0.05, ym, -0.13, cc);
     }
-    // ---- 窗内真实小房间（凹进楼体）----
+    // ---- 窗内小房间（凹进楼体）----
     var cellW = ww + 0.55, cellH = wh + 1.25, cellD = 1.35 + rng() * 0.55;
     var floorY = o.y0 - 0.95;
     var bp = [rec.x + nx * offIn + tx * uc, floorY, rec.z + nz * offIn + tz * uc];
     var RS = new Sink(rB, bp[0], bp[1], bp[2], [tx, tz], [-nx, -nz]);
     var key = pickRoomKey(rec, side, o.f, o.c, rng);
-    var fn = RB.rooms[key] || RB.rooms.livingSofa;
+    if (!rich) {
+      // R45 中距离（约 70–350m）：不做高面数精装房（单块 30-40 万三角会拖垮帧率），
+      // 但每扇窗仍是一个有后墙/地板/天花/床或衣柜或沙发的真实小房间缩量版，不再出现黑窗/黄窗贴片。
+      var liteW = ww + 0.5, liteH = wh + 0.9, liteD = 1.05;
+      RS.w = liteW; RS.h = liteH; RS.d = liteD;
+      var wcList = [0xf1e6d0, 0xe9dfce, 0xdfe7ee, 0xf3ead8, 0xe8d9c6, 0xeddfd5];
+      var fcList = [0xb08455, 0x9b744f, 0xc59a6a, 0xa98565];
+      var wallC = wcList[Math.floor(rng() * wcList.length)], floorC = fcList[Math.floor(rng() * fcList.length)];
+      RS.boxLimit = 5;
+      RS.cell(wallC, floorC, 0xfbf6ea, { noLamp: true, noSkirt: true });
+      var hsh = (rec.seed + o.f * 17 + o.c * 5 + side.charCodeAt(0)) % 4;
+      var zBack = liteD - 0.16;
+      if (hsh === 0) { // 床 + 床头板
+        RS.box(liteW * 0.56, 0.42, 0.72, -liteW * 0.14, 0.21, liteD * 0.5, [0xd9e4f2, 0xf0d9d2, 0xdfe8d6][rec.seed % 3]);
+        RS.box(liteW * 0.56, 0.62, 0.07, -liteW * 0.14, 0.31, zBack, 0x9a7a58);
+      } else if (hsh === 1) { // 衣柜 + 小桌
+        RS.box(liteW * 0.34, liteH * 0.66, 0.42, -liteW * 0.24, liteH * 0.33, zBack, 0xd7c4a8);
+        RS.box(liteW * 0.3, 0.05, 0.42, liteW * 0.24, liteH * 0.44, liteD * 0.52, 0xb58c5e);
+        RS.box(0.05, liteH * 0.44, 0.05, liteW * 0.24, liteH * 0.22, liteD * 0.52, 0x8d6b45);
+      } else if (hsh === 2) { // 沙发 + 茶几
+        RS.box(liteW * 0.58, 0.38, 0.5, -liteW * 0.06, 0.19, liteD * 0.45, [0x9fb7cf, 0xc7b299, 0xb9c9b4][rec.seed % 3]);
+        RS.box(liteW * 0.58, 0.36, 0.1, -liteW * 0.06, 0.34, liteD * 0.22, [0x8ba6c2, 0xb59f84, 0xa3b79c][rec.seed % 3]);
+        RS.box(liteW * 0.32, 0.32, 0.36, liteW * 0.02, 0.16, liteD * 0.7, 0xb58c5e);
+      } else { // 书架 + 椅子
+        RS.box(liteW * 0.5, liteH * 0.62, 0.24, 0, liteH * 0.31, zBack, 0xb38c62);
+        RS.box(liteW * 0.26, 0.42, 0.34, liteW * 0.12, 0.21, liteD * 0.5, 0x7f9eb8);
+      }
+      // 墙上挂画（纯色小方块）
+      RS.box(liteW * 0.24, 0.34, 0.03, liteW * 0.26, liteH * 0.64, zBack, [0xe0b36a, 0x8fb3cf, 0xd08e86][rec.seed % 3]);
+      return;
+    }
     RS.w = cellW; RS.h = cellH; RS.d = cellD;
     RS.ctx = { rec: rec, side: side, floor: o.f, col: o.c, key: key, w: cellW, h: cellH, d: cellD, winY0: 0.95, winY1: 0.95 + wh };
-    RS.boxLimit = (o.y0 > 22 ? 4 : 12) + Math.floor(rng() * 3);
+    RS.boxLimit = (o.y0 > 22 ? 3 : 6) + Math.floor(rng() * 2);
+    var fn = RB.rooms[key] || RB.rooms.livingSofa;
     if (fn) fn(RS, rng, RS.ctx); else RS.cell(0xf2ead9, 0xc9a878, 0xf7f5ef);
   }
 
@@ -449,14 +550,16 @@
   function buildBuildingHi(rec, wB, rB, gB) {
     if (rec.custom) return;
     var pal = recPal(rec);
+    _curRecH = rec.h;
     for (var si = 0; si < 4; si++) {
       var side = SIDES[si];
       buildSideHi(rec, side, faceFrame(rec, side), pal, wB, rB, gB);
     }
+    _curRecH = 0;
   }
 
   // ================= 远景 LOD（素墙盒 + 玻璃色片，无假窗贴图） =================
-  var _loMats = {}, matWall, matRoom, matGlass, matLoWin = null;
+  var _loMats = {}, matWall, matRoom, matGlass, matLoWin = null, _hiRich = false;
   function loMat(tone) {
     tone = ((tone % 6) + 6) % 6;
     if (!_loMats[tone]) _loMats[tone] = new THREE.MeshStandardMaterial({ map: XF.world.mats.facade('blank', tone, 0), roughness: 0.86, metalness: 0.02 });
@@ -528,13 +631,14 @@
   }
 
   // ================= 分块 LOD 管理 =================
-  var CK = 76, HI_R = 112, DROP_R = 155;
-  // R32：室内（家具/隔墙）只在近处看得见——55m 外窗户就几个像素，却仍整层全量绘制
-  // （单块 room 30-43 万 tri，站前广场 11 块同时画 ≈ 400 万 tri）。外墙/玻璃照旧到 DROP_R。
-  var ROOM_R = 58;
+  // R45 分档：0–350m 正常画质（近处 < ROOM_R 为精装窗内房间，70–350m 用缩量真实小房间）；350m 外交给遥远地平线纯色 LOD
+  var CK = 76, HI_R = 350, DROP_R = 392, ROOM_R = 72;
+  var _rebuildBudget = 0, _rebuildCount = 0;
 
-  function buildHi(ck) {
-    if (ck.hiBuilt) return;
+  function buildHi(ck, rich) {
+    if (ck.hiBuilt && ck.hiRich === !!rich) return;
+    if (ck.hiBuilt) disposeHi(ck);
+    _hiRich = !!rich;
     ensureMats();
     var wB = new VBuf(65536), rB = new VBuf(65536), gB = new VBuf(4096);
     var _t0 = performance.now();
@@ -545,10 +649,10 @@
     if (rB.p.length) { var rm = new THREE.Mesh(rB.geo(), matRoom); rm.name = 'room'; rm.castShadow = false; rm.receiveShadow = false; grp.add(rm); ck.room = rm; }
     if (gB.p.length) { var gm = new THREE.Mesh(gB.geo(), matGlass); gm.name = 'glass'; gm.castShadow = false; gm.renderOrder = 3; grp.add(gm); }
     RB.scene.add(grp);
-    ck.hi = grp; ck.hiBuilt = true;
+    ck.hi = grp; ck.hiBuilt = true; ck.hiRich = !!rich; _hiRich = false;
     if (ck.lo) ck.lo.visible = false;
-    RB.stats.hiBuilt++;
-    RB.prof = { n: ck.recs.length, wTri: wB.triCount(), rTri: rB.triCount(), gTri: gB.triCount(), loop: Math.round(_t1 - _t0), mesh: Math.round(performance.now() - _t1) };
+    RB.stats.hiBuilt++; _rebuildCount++;
+    RB.prof = { n: ck.recs.length, rich: !!rich, wTri: wB.triCount(), rTri: rB.triCount(), gTri: gB.triCount(), loop: Math.round(_t1 - _t0), mesh: Math.round(performance.now() - _t1) };
   }
   function disposeHi(ck) {
     if (!ck.hiBuilt) return;
@@ -556,7 +660,7 @@
       ck.hi.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
       RB.scene.remove(ck.hi);
     }
-    ck.hi = null; ck.room = null; ck.hiBuilt = false;
+    ck.hi = null; ck.room = null; ck.hiBuilt = false; ck.hiRich = false;
     if (ck.lo) ck.lo.visible = true;
   }
 
@@ -568,17 +672,20 @@
     var cand = [];
     // R34b：低模距离剔除——676 块 × 3985 个 mesh 常驻是家里 6fps 的主因。
     // 高模建好后 ck.lo 已隐藏；没建高模的远处低模也不用画（视距外）。留出 1.25 倍余量防转身露空。
-    var LO_R = Math.min(720, (XF.engine && XF.engine.settings && XF.engine.settings.viewDist) || 720) * 0.95;
+    var LO_R = (XF.horizon && XF.horizon.near > 0) ? (XF.horizon.near + 12) : (Math.min(420, (XF.engine && XF.engine.settings && XF.engine.settings.viewDist) || 420) * 0.95);
     for (var i = 0; i < RB.chunkList.length; i++) {
       var ck = RB.chunkList[i];
       var dx = Math.max(0, Math.abs(px - ck.x) - ck.hw), dz = Math.max(0, Math.abs(pz - ck.z) - ck.hd);
       var d = Math.sqrt(dx * dx + dz * dz);
+      var wantRich = d < ROOM_R;
       // 近处/高模已建的低模交给 hi/lo 自己的可见性；只切远处低模
       if (ck.lo && !ck.hiBuilt && ck.lo.visible !== (d < LO_R)) ck.lo.visible = d < LO_R;
       if (d < HI_R) {
-        if (!ck.hiBuilt) cand.push({ ck: ck, d: d });
-        // R32：室内网格按距离显隐（近处才画），外墙/玻璃不受影响
-        if (ck.room && ck.room.visible !== (d < ROOM_R)) ck.room.visible = d < ROOM_R;
+        if (!ck.hiBuilt) cand.push({ ck: ck, d: d, rich: wantRich });
+        else if (ck.hiRich !== wantRich && ((wantRich && d < ROOM_R - 4) || (!wantRich && d > ROOM_R + 16))) {
+          // 进/出精装房半径：重建该块（带滞回，避免边界反复重建）；每帧最多重建 1 块
+          if (_rebuildBudget < 1) { _rebuildBudget++; cand.push({ ck: ck, d: d, rich: wantRich, rebuild: true }); }
+        }
       }
       else if (d > DROP_R && ck.hiBuilt) disposeHi(ck);
     }
@@ -586,13 +693,14 @@
     for (var j = 0; j < cand.length; j++) {
       // 建块失败（例如分块过大 / 内存不足）不能每帧重试 —— 否则会变成「每帧一次巨额分配 + 抛异常」的死亡循环。
       // 失败就标记一下，这一块保持低模，等玩家走远再重置。
-      try { buildHi(cand[j].ck); } catch (eB) {
-        cand[j].ck.hiBuilt = true; cand[j].ck.hiFail = true;
+      try { buildHi(cand[j].ck, cand[j].rich); } catch (eB) {
+        cand[j].ck.hiBuilt = true; cand[j].ck.hiFail = true; cand[j].ck.hiRich = cand[j].rich;
         try { console.warn('[realbld] chunk build failed', cand[j].ck.key, eB && eB.message); } catch (e2) { }
       }
       var now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-      if (now - t0 > 8 && j >= 0) break;
+      if (now - t0 > 7) break;
     }
+    _rebuildBudget = 0;
   };
 
   // ================= 模块注册与匹配 =================

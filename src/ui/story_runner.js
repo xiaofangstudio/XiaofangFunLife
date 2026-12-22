@@ -51,7 +51,19 @@
   };
   ST._castFor = function (o) {
     var ch = Story.chapters[this.chapterIdx]; if (!ch) return [];
-    var base = (ch.cast || ch.autoCast || []).map(function (c) { return typeof c === 'string' ? { id: c } : c; });
+    var base = [];
+    // R47：以前每章把 autoCast（全章说过话的人，常含爸妈/姐姐/妹妹/方方）在每一个目标点全部摆到玩家身边，
+    // 造成“全家一直跟着小方”的观感。现在：只有显式声明 ch.cast 的章节才常驻驻场；
+    // 纯 autoCast 章节只为“当前这句对白里真正开口的人”布场，其余人回自己家/过自己的生活。
+    if (ch.cast && ch.cast.length) base = ch.cast.map(function (c) { return typeof c === 'string' ? { id: c } : c; });
+    else if (o && o.type === 'dialog') {
+      var dk = o.key || o.dialogKey;
+      var lines = dk && Story.dialogues ? Story.dialogues[dk] : null;
+      var seen = {};
+      if (lines) lines.forEach(function (ln) {
+        var w = ln && ln.who; if (w && w !== 'xiaofang' && !seen[w]) { seen[w] = 1; base.push({ id: w }); }
+      });
+    }
     if (o && o.cast && o.cast.length) {
       var out = base.slice(), map = {};
       out.forEach(function (c, i) { map[c.id] = i; });
@@ -70,6 +82,14 @@
     var ch = Story.chapters[this.chapterIdx];
     var roomId = (anchor && anchor.room) || (ch && ch.castRoom) || null;
     var def = roomId && I && I.list ? I.list[roomId] : null, org = def && def.origin;
+    var autoMode = !(ch && ch.cast && ch.cast.length) && !(o && o.cast && o.cast.length);
+    if (autoMode) {
+      var keep = {};
+      list.forEach(function (c) { if (c && c.id) keep[c.id] = 1; });
+      for (var oldId in ST._autoStaged) {
+        if (!keep[oldId]) { Nn.setVisible(oldId, false); delete ST._autoStaged[oldId]; }
+      }
+    }
     var ai = 0;
     for (var i = 0; i < list.length; i++) {
       var c = list[i]; if (!c || !c.id) continue;
@@ -95,6 +115,7 @@
       var ry = c.ry !== undefined ? c.ry : (P0 ? Math.atan2(P0.x - x, P0.z - z) : 0);
       var wasVis = rec0 && rec0.group.visible;
       Nn.setVisible(c.id, true);
+      if (autoMode) { ST._autoStaged = ST._autoStaged || {}; ST._autoStaged[c.id] = 1; }
       // R35：玩家看得到的 NPC 用走位（带步态动画），远处/刚显形的直接到位
       if (!(wasVis && Nn.walkTo && Nn.walkTo(c.id, x, z, ry, y))) Nn.place(c.id, x, z, ry, y);
       var rec = Nn.get(c.id);
@@ -437,7 +458,9 @@
       put('fangfang', -492, 982, 0.06, Math.PI, true);
       put('lingyue', -430, 428, 0.06, 2.4, true);
       put('teacher', 620, -600, 0.06, 0.2, true);
+      // 第一章：方家还没养猫，方方家也还没有小老虎——两只都必须完全隐藏
       if (Nn.get('cat_q')) Nn.setVisible('cat_q', false);
+      if (Nn.get('cat_tiger')) Nn.setVisible('cat_tiger', false);
       return;
     }
     // 家人各归其位
@@ -452,11 +475,17 @@
     put('fangfang', -492, 982, 0.06, Math.PI, true);
     put('lingyue', -430, 428, 0.06, 2.4, true);
     put('teacher', 620, -600, 0.06, 0.2, true);
-    // 廿七：第 26 章起出现在小方家
-    var catOn = idx >= 25 || (G() && G().state && G().state.flags && G().state.flags.cat);
+    // 猫按小说时间线出场：廿七第26章入住方家；小老虎第二部后期才进方方家
+    var fl = (G() && G().state && G().state.flags) || {};
+    var catQOn = idx >= 25 || !!fl.cat;
+    var catTOn = idx >= 60 || !!fl.catTiger;
     if (Nn.get('cat_q')) {
-      if (catOn) { put('cat_q', -548, 1014, 1.16, 2.4, true); if (G()) G().setFlag('cat', true); }
+      if (catQOn) { put('cat_q', -548, 1014, 1.16, 2.4, true); if (G()) G().setFlag('cat', true); }
       else Nn.setVisible('cat_q', false);
+    }
+    if (Nn.get('cat_tiger')) {
+      if (catTOn) { put('cat_tiger', -488, 979, 0.14, 2.6, true); if (G()) G().setFlag('catTiger', true); }
+      else Nn.setVisible('cat_tiger', false);
     }
   };
   function teleportTo(spot) {
@@ -481,11 +510,35 @@
       var SKY = XF.world && XF.world.skycity, KD = XF.world && XF.world.kangdao;
       if (SKY && SKY.contains && SKY.contains(spot.x, spot.z)) y = SKY.floorAt(spot.x, spot.z) + 0.12;
       else if (KD && KD.gy && spot.x < -7600) y = KD.gy(spot.x - KD.x, spot.z - KD.z) + 0.14;
+      else if (spot.x >= 1340 && spot.x <= 2100 && Math.abs(spot.z - 250) <= 13.2) y = 6.18;
+      else if (spot.x >= 1372 && spot.x <= 1472 && spot.z >= 227.4 && spot.z <= 237.2) y = 6.32;
       else y = spot.yMin ? 4.56 : ((XF.world.terrain && XF.world.terrain.heightAt) ? XF.world.terrain.heightAt(spot.x, spot.z) + 0.12 : 0.2);
     }
     if (spot.x < -545 && spot.x > -576 && spot.z > 1003 && spot.z < 1012 && !spot.yMin) y = 0.1;
     P0.teleport(spot.x, y, spot.z, Math.PI, true);
   }
+  // R42：剧情里的手机短信 / 家庭群消息同步推送到手机「短信」App 与通知栏
+  ST._phoneStory = function (ch, idx) {
+    var Ph = XF.ui && XF.ui.phone; if (!Ph || !Ph.pushMessage || !ch) return;
+    var all = [];
+    (ch.intro || []).forEach(function (l) { if (l && l[1]) all.push(String(l[1])); });
+    (ch.objectives || []).forEach(function (o) {
+      if (!o) return;
+      if (o.lines) o.lines.forEach(function (l) { if (l && l[1]) all.push(String(l[1])); });
+      if (o.text) all.push(String(o.text));
+      if (o.lines2) o.lines2.forEach(function (l) { if (l && l[1]) all.push(String(l[1])); });
+    });
+    var joined = all.join('\n');
+    if (idx === 0 || joined.indexOf('发信人：方方') >= 0) {
+      Ph.pushMessage('fangfang', '到方岛了不告诉我？！一小时后你家门口见，带你去坐环岛线！超——酷！', { title: '方方 · 新短信' });
+    }
+    if (joined.indexOf('家庭群里果然有妈妈的消息') >= 0) {
+      Ph.pushMessage('mom', '临时会议延长，雨太大，我们今晚留宿总部宿舍。你们锁好门窗。晚饭自己解决，冰箱里有食材。', { title: '家庭群 · 妈妈' });
+    }
+    if (joined.indexOf('给方琪的终端发消息') >= 0) {
+      Ph.pushMessage('fangqi', '（你发了一条消息过去：注意安全，早点回家。）', { title: '短信 · 方琪', me: true });
+    }
+  };
   ST._startInternal = function (idx, isReplay) {
     removeDynamic();
     this._hideTemp();
@@ -495,6 +548,7 @@
     this._dialogPending = null; this._mini = null; this._endT = 0; this._objStamp = (this._objStamp || 0) + 1;
     var ch = Story.chapters[idx], G0 = G();
     ST.resolveRooms();
+    try { ST._phoneStory(ch, idx); } catch (e) { }
     this.onChapterSetup(idx, isReplay);
     if (!isReplay && G0) {
       G0.state.chapterIdx = idx; G0.state.objIdx = 0; G0.state.storyBook = 1;
@@ -593,11 +647,8 @@
     var curId = (XF.world.interiors && XF.world.interiors.current) ? XF.world.interiors.current.id : null;
     var anchor = o.x !== undefined ? { x: o.x, z: o.z, room: o.room, lx: o.lx, lz: o.lz }
       : { x: P0 ? P0.x : 0, z: P0 ? P0.z : 0, room: curId };
-    // R35：去远处的车站时，带路的伙伴要站在玩家身边陪着走，不能一开场就瞬移到几百米外。
-    // 导航箭头和地图光点仍然指向真正的目标点，玩家不会迷路。
-    if (o.x !== undefined && !o.room && P0 && Math.hypot(P0.x - o.x, P0.z - o.z) > 60) {
-      anchor = { x: P0.x, z: P0.z, room: curId };
-    }
+    // R47：不再把 cast 全部瞬移到远距离目标旁的玩家身边（那会让全家像跟班一样贴着玩家）；
+    // 角色各自留在自己家/自己的日程里，只有目标点本地真正需要的对白角色才布场。
     this._stageFor(anchor, o.type === 'talk' ? o.npc : null, o);
     if (o.type === 'dialog') {
       this._dialogPending = { obj: o, key: o.key, wait: 0.45, stamp: stamp };

@@ -30,7 +30,7 @@
 
   var EYE_MAT = new THREE.MeshBasicMaterial({ color: 0x12161c });
   // 方方是深色小方：深色身体上用亮色胶囊眼，才看得清表情
-  var DARK_BODY_EYE_MAT = new THREE.MeshBasicMaterial({ color: 0xf2f8ff });
+  var DARK_BODY_EYE_MAT = new THREE.MeshBasicMaterial({ color: 0x070a0f }); // R45：方方（深蓝身体 darkBody）用黑眼睛
   // 贴地软阴影：黑色径向渐变，只留 alpha。没有腿脚的角色靠它「压」在地面上，避免看着像悬空。
   var SHADOW_TEX = (function () {
     var c = document.createElement('canvas'); c.width = 64; c.height = 64; var x = c.getContext('2d');
@@ -114,7 +114,7 @@
     face.add(eyeL); face.add(eyeR);
     this.eyes = [eyeL, eyeR];
     // 眼里的高光点：让黑眼睛有神（带一点微蓝反光，不是红色）
-    var glintMat = new THREE.MeshBasicMaterial({ color: opts.darkBody ? 0x1a5f8c : 0xeaf7ff, transparent: true, opacity: 0.86, depthWrite: false });
+    var glintMat = new THREE.MeshBasicMaterial({ color: opts.darkBody ? 0xbfe4ff : 0xeaf7ff, transparent: true, opacity: 0.86, depthWrite: false });
     var glintGeo = roundedBox(eyeW * 0.34, eyeH * 0.22, 0.008, 0.012, 1);
     this._glints = [];
     var self2 = this;

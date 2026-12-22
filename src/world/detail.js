@@ -37,6 +37,10 @@
     var pal = [0xff7fae, 0xffd23f, 0xfff6e8, 0xb48cff, 0xff9a4a, 0x6fd6ff];
     D.FLOWER_PAL = pal;
     for (var i = 0; i < pal.length; i++) MAT['fl' + i] = std(pal[i], 0.62, 0, pal[i], 0.16);
+    // R42 写实 PBR：花坛土 / 石材
+    MAT.soil.userData.pbrRole = 'dirt'; MAT.soil.userData.pbrTint = 0xb09676; MAT.soil.userData.pbrRepeat = [2, 2];
+    MAT.stone.userData.pbrRole = 'rock'; MAT.stone.userData.pbrTint = 0xdad6cc; MAT.stone.userData.pbrRepeat = [2, 2];
+    MAT.stoneLight.userData.pbrRole = 'paving'; MAT.stoneLight.userData.pbrTint = 0xefeade; MAT.stoneLight.userData.pbrRepeat = [2, 2];
   }
 
   // ---------- 小工具：按材质分桶合并 ----------

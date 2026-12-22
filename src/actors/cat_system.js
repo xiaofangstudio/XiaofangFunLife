@@ -526,7 +526,7 @@
     rec.manual = true;
     switch (mode) {
       case 'wander':
-        c.anchorMode = 'home'; rec.hidden = false; g.visible = true; rec.sprite && (rec.sprite.visible = true);
+        c.anchorMode = 'home'; rec.hidden = false; g.visible = true; rec.sprite && !rec.noLabel && (rec.sprite.visible = true);
         c.idleT = opt.idle !== undefined ? opt.idle : 0.6 + Math.random() * 2.2;
         if (c.x !== undefined) { rec.x = c.x; rec.z = c.z; }
         break;
@@ -951,6 +951,8 @@
 
   // ---------- HUD 小宠物条 ----------
   function buildChip() {
+    // R52：玩家不需要「猫在哪里」的常驻指示；猫只通过地图人物页和手机「喵星」查看
+    return;
     var hudEl = document.getElementById('hud'); if (!hudEl || document.getElementById('cs-chip')) return;
     var chip = document.createElement('div'); chip.id = 'cs-chip'; chip.className = 'pe';
     chip.title = '猫咪档案 (H)';
@@ -1457,17 +1459,17 @@
     var tgx = A.ffx + 4.5, tgz = A.ZC - 21;
     if (!XF.actors.npc.get('cat_tiger')) {
       try {
-        XF.actors.npc.spawn(scene, 'cat_tiger', tgx, tgz, { cat: true, label: '小老虎', variant: 'grey', threeLeg: false, ry: 2.6, noLabel: false, y: groundRef(tgx, tgz, 0.5) });
+        XF.actors.npc.spawn(scene, 'cat_tiger', tgx, tgz, { cat: true, label: '小老虎', variant: 'grey', threeLeg: false, ry: 2.6, hidden: true, noLabel: true, y: groundRef(tgx, tgz, 0.5) });
       } catch (e) { console.error('[cat] spawn tiger', e); }
     }
     buildSpots();
     var q = addCat('cat_q', '廿七', 'orange');
     var t = addCat('cat_tiger', '小老虎', 'grey');
-    // 名字牌：两只猫都显示
+    // 猫不显示头顶名字牌；显隐完全交给剧情章节（廿七第26章，小老虎第二部后期）
     [q, t].forEach(function (c) {
       if (!c) return;
-      c.rec.manual = true; c.rec.noLabel = false;
-      if (c.rec.sprite) { c.rec.sprite.position.y = 0.95; c.rec.sprite.visible = true; }
+      c.rec.manual = true; c.rec.noLabel = true;
+      if (c.rec.sprite) { c.rec.sprite.position.y = 0.95; c.rec.sprite.visible = false; }
       if (c.rec.actor && c.rec.actor.shadow) c.rec.actor.shadow.material.opacity = 0.62;
       c.x = c.rec.x; c.y = c.rec.y; c.z = c.rec.z; c.ry = c.rec.ry || 0;
     });

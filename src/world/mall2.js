@@ -356,7 +356,7 @@
     box(0.3, archH, 0.3, archX + archW / 2, y + archH / 2, archZ, matMetal, false);
     box(archW, 0.3, 0.3, archX, y + archH, archZ, matMetal, false);
     box(archW, 0.1, 0.12, archX, y + archH + 0.05, archZ, matNeon, false);
-    sign('方 岛 中 心 广 场', archX, y + archH - 0.7, archZ - 0.18, Math.PI, 8.0, 1.0, '#1d3346', '#eaf6ff');
+    sign('方 岛 中 心 广 场', archX, y + archH - 0.7, archZ - 0.18, 0, 8.0, 1.0, '#1d3346', '#eaf6ff');
 
     // 长椅 + 花坛（东西两侧，避开门前 3m）
     function bench(x, z, ry) {

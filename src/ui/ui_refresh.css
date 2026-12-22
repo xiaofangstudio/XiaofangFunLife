@@ -1,0 +1,450 @@
+/* ============================================================
+   小方趣生活 · UI Refresh「海岸线」v1
+   最后加载，统一收编历轮样式。
+   目标：写实场景用克制玻璃/浅金属，简约场景用清爽卡片；
+        文字不重叠、层级清楚、设置项立即生效、移动端不糊成一团。
+   ============================================================ */
+
+:root {
+  --u-ink: #123340;
+  --u-sub: #4d6a7a;
+  --u-ink-2: #849ba8;
+  --u-sea: #0d8ba8;
+  --u-sea-2: #0a6e88;
+  --u-gold: #a4660d;
+  --u-line: rgba(18, 62, 84, .18);
+  --u-line-strong: rgba(13, 139, 168, .42);
+  --u-panel: #fbfdff;
+  --u-panel-2: #f6fafc;
+  --u-panel-3: #e9f3f8;
+  --u-shadow: 0 18px 52px rgba(23, 72, 96, .18), 0 2px 8px rgba(23, 72, 96, .08);
+  --u-shadow-soft: 0 8px 24px rgba(23, 72, 96, .12);
+  --u-r: 20px;
+  --u-r-sm: 12px;
+  --u-ease: cubic-bezier(.22, .9, .28, 1);
+  --u-hud-scale: 1;
+  --u-dialog-scale: 1;
+}
+
+body.night {
+  --u-ink: #eaf4f8;
+  --u-sub: #a7bfcb;
+  --u-ink-2: #7897a7;
+  --u-sea: #63d8e6;
+  --u-sea-2: #35aec4;
+  --u-gold: #ffd98f;
+  --u-line: rgba(255, 255, 255, .15);
+  --u-line-strong: rgba(99, 216, 230, .36);
+  --u-panel: #132537;
+  --u-panel-2: #0e1c2c;
+  --u-panel-3: #1d3549;
+  --u-shadow: 0 20px 58px rgba(0, 8, 18, .5), 0 2px 8px rgba(0, 8, 18, .3);
+  --u-shadow-soft: 0 10px 28px rgba(0, 8, 18, .34);
+}
+
+/* ---------- 通用质感 ---------- */
+html body .panel,
+html body .modal,
+html body .hud-chip,
+html body .quest-box,
+html body .roundbtn,
+html body #interact,
+html body .toast {
+  background: var(--u-panel) !important;
+  border: 1px solid var(--u-line) !important;
+  box-shadow: var(--u-shadow-soft) !important;
+  color: var(--u-ink) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.18) !important;
+  backdrop-filter: blur(18px) saturate(1.18) !important;
+}
+
+html body .modal {
+  border-radius: 28px !important;
+  box-shadow: var(--u-shadow) !important;
+  background: linear-gradient(165deg, var(--u-panel-2), var(--u-panel)) !important;
+  overflow: hidden;
+}
+
+html body .btn {
+  border: 1px solid var(--u-line) !important;
+  border-radius: 12px !important;
+  background: var(--u-panel) !important;
+  color: var(--u-ink) !important;
+  box-shadow: none !important;
+  font-weight: 650;
+  letter-spacing: .02em;
+}
+html body .btn:hover { border-color: var(--u-line-strong) !important; background: var(--u-panel-2) !important; transform: translateY(-1px); }
+html body .btn.primary {
+  background: linear-gradient(135deg, var(--u-sea), var(--u-sea-2)) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  box-shadow: 0 8px 22px rgba(22, 157, 186, .28) !important;
+}
+html body .btn.small { padding: 7px 13px !important; font-size: 12.5px !important; }
+
+/* ---------- 标题画面：电影海报式左对齐，不再堆在正中 ---------- */
+html body #title {
+  justify-content: flex-start !important;
+  align-items: flex-start !important;
+  padding: clamp(26px, 6vw, 92px) !important;
+}
+html body #title .vignette {
+  background:
+    linear-gradient(90deg, rgba(236, 249, 252, .92) 0%, rgba(236, 249, 252, .52) 43%, rgba(236, 249, 252, 0) 72%),
+    linear-gradient(0deg, rgba(13, 46, 62, .38), rgba(13, 46, 62, 0) 46%) !important;
+}
+body.night #title .vignette {
+  background:
+    linear-gradient(90deg, rgba(7, 18, 30, .94) 0%, rgba(7, 18, 30, .6) 43%, rgba(7, 18, 30, 0) 72%),
+    linear-gradient(0deg, rgba(0, 8, 18, .6), rgba(0, 8, 18, 0) 46%) !important;
+}
+html body #title .brand { text-align: left !important; max-width: min(760px, 82vw); }
+html body #title .brand .sub { font-size: 12px; letter-spacing: .32em; color: var(--u-sea-2); margin-bottom: 10px; }
+html body #title .brand h1 {
+  font-size: clamp(48px, 7vw, 96px) !important;
+  line-height: .98 !important;
+  letter-spacing: .02em !important;
+  color: var(--u-ink) !important;
+  text-shadow: 0 2px 18px rgba(255, 255, 255, .65) !important;
+}
+html body #title .brand h1 em { color: var(--u-sea) !important; font-style: normal; }
+html body #title .brand .by { margin-top: 12px; font-size: 12px; letter-spacing: .26em; color: var(--u-sub); }
+html body #title .slogan { margin: 14px 0 0 !important; text-align: left !important; font-size: 15px; letter-spacing: .18em; color: var(--u-gold) !important; }
+html body #title .menu {
+  width: min(360px, 86vw) !important;
+  margin-top: 30px !important;
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 10px !important;
+}
+html body #title .menu .btn { padding: 13px 14px !important; font-size: 14px !important; letter-spacing: .06em !important; text-align: center !important; }
+html body #title .menu .btn.primary { grid-column: 1 / -1 !important; }
+html body #title .foot { text-align: left !important; margin-top: 22px !important; max-width: 520px; color: var(--u-sub) !important; line-height: 1.8 !important; }
+
+/* ---------- HUD：三区块清晰分区 ---------- */
+html body #hud .hud-tl { left: 24px !important; top: 20px !important; }
+html body #hud .hud-tr { right: 24px !important; top: 20px !important; width: 304px !important; gap: 12px !important; }
+html body #hud .hud-bl { left: 24px !important; bottom: 18px !important; max-width: min(680px, 62vw) !important; display: flex !important; flex-wrap: wrap !important; gap: 6px !important; }
+html body #hud .hud-br { right: 24px !important; bottom: 18px !important; gap: 8px !important; }
+
+html body .hud-chip {
+  border-radius: 16px !important;
+  padding: 10px 15px !important;
+  min-width: 218px;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px;
+}
+html body .hud-chip b { font-size: 14px; font-weight: 750; color: var(--u-ink); }
+html body .hud-chip span { font-size: 11.5px; color: var(--u-sub); line-height: 1.4; }
+
+html body #minimapWrap {
+  width: 172px !important;
+  height: 172px !important;
+  border-radius: 30px !important;
+  border: 1px solid var(--u-line) !important;
+  margin-left: auto;
+  background: var(--u-panel-3) !important;
+  box-shadow: var(--u-shadow) !important;
+}
+html body #minimapWrap .ring { border-radius: 30px !important; box-shadow: inset 0 0 22px rgba(23, 72, 96, .12) !important; }
+html body #minimapWrap .north { color: var(--u-sea) !important; text-shadow: none !important; }
+
+html body .quest-box {
+  width: 100% !important;
+  border-radius: 18px !important;
+  padding: 12px 14px !important;
+  overflow: hidden;
+}
+html body .quest-box .qh { font-size: 10.5px !important; letter-spacing: .16em !important; color: var(--u-sea-2) !important; margin-bottom: 6px !important; }
+html body .quest-box .qt {
+  font-size: 14.5px !important;
+  line-height: 1.45 !important;
+  margin-bottom: 4px !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden;
+}
+html body .quest-box .qd {
+  font-size: 11.5px !important;
+  line-height: 1.55 !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden;
+  overflow-wrap: anywhere !important;
+}
+html body .quest-box .qo { font-size: 11.5px !important; line-height: 1.5 !important; margin-top: 6px !important; color: var(--u-sub) !important; }
+html body .quest-box .qdist { font-size: 11px !important; margin-top: 7px !important; color: var(--u-gold) !important; font-variant-numeric: tabular-nums; }
+
+html body .keyhint { border-radius: 9px !important; padding: 5px 9px !important; font-size: 11.5px !important; color: var(--u-sub) !important; background: var(--u-panel) !important; border-color: var(--u-line) !important; }
+html body .keyhint b { border-radius: 6px !important; color: var(--u-sea-2) !important; background: rgba(22, 157, 186, .12) !important; border-color: var(--u-line-strong) !important; }
+
+html body .hud-br .roundbtn {
+  width: 42px !important;
+  height: 42px !important;
+  border-radius: 14px !important;
+  background: var(--u-panel) !important;
+  border-color: var(--u-line) !important;
+  box-shadow: var(--u-shadow-soft) !important;
+}
+html body .hud-br .roundbtn svg { width: 19px; height: 19px; color: var(--u-sea) !important; }
+
+html body #interact {
+  border-radius: 14px !important;
+  padding: 8px 14px 8px 8px !important;
+  font-size: 13px !important;
+  background: var(--u-panel-2) !important;
+  border-color: var(--u-line-strong) !important;
+  box-shadow: var(--u-shadow) !important;
+}
+html body #interact .key { border-radius: 10px !important; background: var(--u-sea) !important; color: #fff !important; box-shadow: none !important; }
+html body #keyTip { border-radius: 12px !important; background: var(--u-panel-2) !important; color: var(--u-ink) !important; border-color: var(--u-line) !important; box-shadow: var(--u-shadow-soft) !important; white-space: normal !important; max-width: min(620px, 80vw); text-align: center; }
+html body #toasts { top: 76px !important; gap: 7px !important; }
+html body .toast { border-radius: 12px !important; padding: 9px 14px !important; font-size: 12.5px !important; line-height: 1.5 !important; max-width: min(560px, 82vw); }
+
+/* HUD 密度档位 */
+html[data-ui-hud="compact"] .hud-bl { display: none !important; }
+html[data-ui-hud="compact"] .hud-chip { min-width: 160px; padding: 7px 11px !important; }
+html[data-ui-hud="compact"] .quest-box .qd { display: none !important; }
+html[data-ui-hud="minimal"] .hud-tl,
+html[data-ui-hud="minimal"] .hud-bl,
+html[data-ui-hud="minimal"] #minimapWrap { display: none !important; }
+html[data-ui-hud="minimal"] .hud-tr { width: 250px !important; }
+html[data-ui-hud="detailed"] .quest-box .qd { -webkit-line-clamp: 4 !important; }
+html[data-ui-hud="detailed"] .hud-chip { min-width: 250px; }
+
+html body.no-keyhints .hud-bl { display: none !important; }
+html[data-ui-motion="off"] *,
+html[data-ui-motion="off"] *::before,
+html[data-ui-motion="off"] *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+
+/* ---------- 对话框：角色名牌 + 正文 + 选项，不再压在一起 ---------- */
+html body #dialogue { width: min(860px, 86vw) !important; bottom: 5.5% !important; }
+html body #dialogue .box {
+  border-radius: 22px !important;
+  padding: 16px 22px 18px !important;
+  background: var(--u-panel-2) !important;
+  border-color: var(--u-line) !important;
+  box-shadow: var(--u-shadow) !important;
+}
+html body #dialogue .who { margin-bottom: 10px !important; padding-bottom: 9px !important; border-bottom: 1px solid var(--u-line) !important; gap: 9px !important; }
+html body #dialogue .who .dot { width: 9px; height: 9px; border-radius: 3px; background: var(--u-sea) !important; box-shadow: none !important; }
+html body #dialogue .who .name { font-size: 14px !important; color: var(--u-sea-2) !important; letter-spacing: .08em !important; }
+html body #dialogue .who .role { font-size: 11px !important; color: var(--u-sub) !important; }
+html body #dialogue .say {
+  font-size: calc(17px * var(--u-dialog-scale)) !important;
+  line-height: 1.72 !important;
+  min-height: calc(56px * var(--u-dialog-scale)) !important;
+  max-height: 30vh;
+  overflow-y: auto;
+  color: var(--u-ink) !important;
+  letter-spacing: .01em !important;
+}
+html body #dialogue .opts { margin-top: 12px !important; gap: 8px !important; display: grid !important; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)) !important; }
+html body #dialogue .opt { padding: 10px 14px !important; font-size: 13.5px !important; border-radius: 12px !important; background: var(--u-panel-3) !important; color: var(--u-ink) !important; border-color: var(--u-line) !important; }
+html body #dialogue .opt:hover { background: rgba(22, 157, 186, .14) !important; border-color: var(--u-line-strong) !important; }
+html body #dialogue .next { font-size: 11px !important; color: var(--u-sub) !important; margin-top: 10px !important; }
+
+/* ---------- 设置面板：专业、分组、清楚 ---------- */
+html body #settingsModal { width: min(920px, 94vw) !important; max-height: 88vh !important; display: flex !important; flex-direction: column !important; }
+html body #settingsModal .mhead { padding: 20px 26px 16px !important; }
+html body #settingsModal .mhead h2 { font-size: 18px !important; letter-spacing: .06em !important; }
+html body #settingsModal .settings-body { min-height: 0 !important; max-height: none !important; flex: 1 !important; display: grid !important; grid-template-columns: 184px minmax(0, 1fr) !important; }
+html body #settingsModal .settings-tabs { width: auto !important; padding: 18px 12px !important; border-right: 1px solid var(--u-line) !important; background: rgba(22, 157, 186, .04); }
+html body #settingsModal .settings-tabs .tab {
+  padding: 11px 13px !important;
+  border-radius: 12px !important;
+  font-size: 13px !important;
+  letter-spacing: .04em !important;
+  color: var(--u-sub) !important;
+}
+html body #settingsModal .settings-tabs .tab.on {
+  background: var(--u-panel) !important;
+  color: var(--u-sea-2) !important;
+  box-shadow: inset 3px 0 0 var(--u-sea), var(--u-shadow-soft) !important;
+}
+html body #settingsModal .settings-pane { padding: 18px 26px 24px !important; min-height: 0 !important; max-height: none !important; overflow-y: auto !important; }
+html body #settingsModal .grp {
+  margin: 18px 0 9px !important;
+  padding: 7px 11px !important;
+  border-radius: 10px !important;
+  background: var(--u-panel-3) !important;
+  color: var(--u-sea-2) !important;
+  font-size: 11px !important;
+  font-weight: 750 !important;
+  letter-spacing: .14em !important;
+}
+html body #settingsModal .grp:first-child { margin-top: 0 !important; }
+
+html body .srow {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 18px !important;
+  padding: 11px 12px !important;
+  margin-bottom: 4px !important;
+  border-bottom: 1px solid var(--u-line) !important;
+  border-radius: 12px !important;
+  font-size: 13.5px !important;
+}
+html body .srow:hover { background: rgba(22, 157, 186, .055) !important; }
+html body .srow .lbl { min-width: 0 !important; color: var(--u-ink) !important; font-weight: 650 !important; line-height: 1.45 !important; }
+html body .srow .lbl small {
+  display: block !important;
+  margin-top: 3px !important;
+  color: var(--u-sub) !important;
+  font-size: 11.5px !important;
+  font-weight: 400 !important;
+  line-height: 1.55 !important;
+  overflow-wrap: anywhere !important;
+}
+html body .srow > .seg,
+html body .srow > .switch,
+html body .srow > .btn { justify-self: end !important; max-width: 100% !important; }
+
+html body .seg {
+  display: inline-flex !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-end !important;
+  gap: 3px !important;
+  padding: 3px !important;
+  border-radius: 12px !important;
+  background: var(--u-panel-3) !important;
+  border: 1px solid var(--u-line) !important;
+}
+html body .seg button {
+  border: 0 !important;
+  border-radius: 9px !important;
+  padding: 7px 11px !important;
+  font-size: 12px !important;
+  line-height: 1.2 !important;
+  color: var(--u-sub) !important;
+  background: transparent !important;
+  white-space: nowrap !important;
+}
+html body .seg button:hover { color: var(--u-ink) !important; background: rgba(22, 157, 186, .1) !important; }
+html body .seg button.on { background: var(--u-sea) !important; color: #fff !important; font-weight: 750 !important; box-shadow: 0 4px 12px rgba(22, 157, 186, .22) !important; }
+
+html body .switch {
+  width: 48px !important;
+  height: 27px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: rgba(90, 120, 135, .28) !important;
+}
+html body .switch::after { width: 21px; height: 21px; top: 3px; left: 3px; background: #fff !important; }
+html body .switch.on { background: var(--u-sea) !important; }
+html body .switch.on::after { transform: translateX(21px); }
+
+html body #settingsModal .mfoot {
+  padding: 13px 20px !important;
+  border-top: 1px solid var(--u-line) !important;
+  background: var(--u-panel-3) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+html body #setStatus { font-size: 11.5px; color: var(--u-sub); letter-spacing: .02em; }
+html body #setStatus.ok { color: var(--u-sea); }
+
+/* 数字拖拽框彻底不在 UI 中出现 */
+html body .numdrag,
+html body .numdrag input { display: none !important; }
+#settingsModal input[type="range"] { display: none !important; }
+
+/* ---------- 存档 / 背包 / 商店：统一卡片密度 ---------- */
+html body .save-item,
+html body .bag-cell,
+html body .shop-item,
+html body .os-di,
+html body .pitem {
+  border-radius: 14px !important;
+  border-color: var(--u-line) !important;
+}
+html body .save-item { padding: 13px 15px !important; }
+html body .save-item .slot { font-weight: 750 !important; color: var(--u-sea-2) !important; }
+html body .save-item .info { min-width: 0 !important; }
+html body .save-item .info b { display: block; font-size: 13.5px; }
+html body .save-item .info small { display: block; font-size: 11px; color: var(--u-sub); margin-top: 3px; }
+html body .shop-item { gap: 12px !important; padding: 11px 13px !important; }
+html body .shop-item .si-main { min-width: 0 !important; }
+html body .shop-item .si-main small { display: block; font-size: 11.5px; color: var(--u-sub); line-height: 1.5; margin-top: 3px; }
+
+/* ---------- 手机：边缘更轻，字不压状态栏 ---------- */
+html body .phone { color: var(--u-ink) !important; border-radius: 36px !important; }
+html body .statusbar { font-size: 11px !important; padding-top: 10px !important; }
+html body .appicon span { font-size: 11px !important; max-width: 100% !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 900px), (max-height: 700px) {
+  html body #title { padding: 22px !important; }
+  html body #title .brand h1 { font-size: clamp(38px, 8vw, 64px) !important; }
+  html body #title .menu { margin-top: 20px !important; grid-template-columns: 1fr !important; width: min(320px, 88vw) !important; }
+  html body #title .menu .btn { padding: 10px 14px !important; }
+  html body #title .foot { display: none !important; }
+  html body #hud .hud-tl { left: 12px !important; top: 12px !important; }
+  html body #hud .hud-tr { right: 12px !important; top: 12px !important; width: 220px !important; }
+  html body #minimapWrap { width: 120px !important; height: 120px !important; border-radius: 22px !important; }
+  html body .hud-chip { min-width: 150px !important; padding: 7px 10px !important; }
+  html body .hud-chip b { font-size: 12px; }
+  html body .hud-chip span { font-size: 10px; }
+  html body #hud .hud-bl { display: none !important; }
+  html body #hud .hud-br { right: 12px !important; bottom: 12px !important; }
+  html body #dialogue { width: 94vw !important; bottom: 3% !important; }
+  html body #dialogue .box { padding: 12px 14px !important; }
+  html body #dialogue .say { font-size: calc(15px * var(--u-dialog-scale)) !important; line-height: 1.62 !important; }
+  html body #dialogue .opts { grid-template-columns: 1fr !important; }
+  html body #settingsModal { width: 96vw !important; max-height: 92vh !important; }
+  html body #settingsModal .settings-body { grid-template-columns: 1fr !important; grid-template-rows: auto minmax(0, 1fr) !important; }
+  html body #settingsModal .settings-tabs { display: flex !important; flex-direction: row !important; gap: 5px !important; overflow-x: auto !important; padding: 10px !important; border-right: 0 !important; border-bottom: 1px solid var(--u-line) !important; }
+  html body #settingsModal .settings-tabs .tab { white-space: nowrap !important; box-shadow: none !important; padding: 8px 10px !important; }
+  html body #settingsModal .settings-pane { padding: 14px 16px 20px !important; }
+  html body .srow { grid-template-columns: 1fr !important; gap: 8px !important; }
+  html body .srow > .seg,
+  html body .srow > .switch,
+  html body .srow > .btn { justify-self: start !important; }
+  html body .seg { justify-content: flex-start !important; }
+}
+
+@media (max-width: 520px) {
+  html body #title .brand .by { display: none !important; }
+  html body #title .slogan { font-size: 12px !important; }
+  html body .hud-tr { width: 178px !important; }
+  html body .quest-box .qd { display: none !important; }
+  html body #settingsModal .mfoot { flex-direction: column !important; align-items: stretch !important; gap: 8px !important; }
+  html body #setStatus { text-align: center; }
+}
+
+/* ---------- 设置页钩子：状态条 / 说明行 / 按钮组 ---------- */
+html body #settingsModal .mfoot-btns { display: inline-flex !important; gap: 8px !important; flex: 0 0 auto !important; }
+html body #settingsModal .srow.info-row { grid-template-columns: 1fr !important; }
+html body #settingsModal .srow.info-row .lbl { font-weight: 500 !important; }
+html body #settingsModal .srow.info-row .lbl small { max-width: 100% !important; }
+html body #setStatus.ok { animation: u-status-in .28s var(--u-ease); }
+@keyframes u-status-in { from { opacity: .25; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+/* ---------- 界面设置：对话字号 / 清爽简约质感 ---------- */
+html[data-ui-dialog="large"] { --u-dialog-scale: 1.2; }
+
+html[data-ui-style="flat"] body .modal,
+html[data-ui-style="flat"] body .panel,
+html[data-ui-style="flat"] body .hud-chip,
+html[data-ui-style="flat"] body .quest-box,
+html[data-ui-style="flat"] body .roundbtn,
+html[data-ui-style="flat"] body #interact,
+html[data-ui-style="flat"] body #keyTip,
+html[data-ui-style="flat"] body .toast {
+  background: var(--u-panel-2) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: 0 2px 10px rgba(23, 72, 96, .08) !important;
+}
+html[data-ui-style="flat"] body .seg,
+html[data-ui-style="flat"] body .settings-tabs {
+  background: var(--u-panel-3) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

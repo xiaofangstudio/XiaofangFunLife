@@ -733,6 +733,7 @@
     if (P.actor) P.actor.group.visible = false;
     if (XF.audio && XF.audio.ready) XF.audio.sfx('door');
     if (XF.ui && XF.ui.hud && XF.ui.hud.toast) XF.ui.hud.toast('🚝 已上「环岛线」· WASD 在车厢里走动，靠近座位按 E 坐；到站停稳后走到车门按 E 下车（停靠约 30 秒）');
+    if (XF.game && XF.game.rideNotify) XF.game.rideNotify('已上空铁 · 环岛线', '车厢内可自由走动挑座，到站停稳后走到车门按 E 下车', { app: 'taxi', icon: '🚝' });
     return true;
   };
   T.alight = function () {
@@ -1213,8 +1214,8 @@
         })(),
         seats: T.vacSeats,
         arrive: {
-          0: function () { var P2 = XF.player; if (P2) P2.teleport(px0, T.PLAT_Y + 0.06, pz0 + 1.2, ang0 + Math.PI, true); if (XF.ui.hud) XF.ui.hud.toast('已抵达「' + T.vacRoute.nameA + '」· 电梯或楼梯下到 1F 站厅出站'); },
-          1: function () { var P2 = XF.player; if (P2) P2.teleport(SKY.x + 90, SKY.y + 6.66, SKY.z + 35.5, Math.PI / 2, true); if (XF.ui.hud) XF.ui.hud.toast('已抵达「' + T.vacRoute.nameB + '」· 欢迎来到云上中转站'); }
+          0: function () { var P2 = XF.player; if (P2) P2.teleport(px0, T.PLAT_Y + 0.06, pz0 + 1.2, ang0 + Math.PI, true); if (XF.ui.hud) XF.ui.hud.toast('已抵达「' + T.vacRoute.nameA + '」· 电梯或楼梯下到 1F 站厅出站'); if (XF.game && XF.game.rideNotify) XF.game.rideNotify('真空管道列车 · 已抵达', '已抵达「' + T.vacRoute.nameA + '」· 电梯或楼梯下到 1F 站厅出站', { app: 'taxi', icon: '🚄' }); },
+          1: function () { var P2 = XF.player; if (P2) P2.teleport(SKY.x + 90, SKY.y + 6.66, SKY.z + 35.5, Math.PI / 2, true); if (XF.ui.hud) XF.ui.hud.toast('已抵达「' + T.vacRoute.nameB + '」· 欢迎来到云上中转站'); if (XF.game && XF.game.rideNotify) XF.game.rideNotify('真空管道列车 · 已抵达', '已抵达「' + T.vacRoute.nameB + '」· 欢迎来到云上中转站', { app: 'taxi', icon: '🚄' }); }
         }
       };
       RT.routes.vac = T.vacRoute;

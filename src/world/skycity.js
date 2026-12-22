@@ -2502,6 +2502,7 @@
     }
     // 站台
     S.busStops = [];
+    S._etaScreens = [];
     BUS_STOPS.forEach(function (st, si) {
       var sx = st.lx, sz = st.lz;
       // 雨棚
@@ -2517,8 +2518,15 @@
       // 站牌杆 + 牌
       cyl(sx + 2.9, 1.3, sz + 0.4, 0.05, 0.06, 2.6, 8, MAT.steel);
       sign(st.name + ' · B1', 2.4, 0.5, sx + 2.9, 2.45, sz + 0.4, si % 2 ? Math.PI / 2 : -Math.PI / 2, { size: 40, bg: '#123f57', fg: '#ffe9b8' });
-      // 线路图
-      sign('B1 环新城 · 云巅之光 ↔ 新城广场', 3.4, 0.62, sx, 2.3, sz + 0.86, 0, { size: 34, bg: '#0f3f56', fg: '#dff6ff' });
+      // 线路图（下移一点，给上方报时屏让位）
+      sign('B1 环新城 · 云巅之光 ↔ 新城广场', 3.2, 0.5, sx, 1.98, sz + 0.86, 0, { size: 30, bg: '#0f3f56', fg: '#dff6ff' });
+      // R42：站台报时大屏——照搬方岛 B1 滨海环线 makeEtaScreen 的样式（512×128、黑底蓝框、黄色 ETA、右侧下一站）
+      var cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
+      var tex = new THREE.CanvasTexture(cv); tex.minFilter = THREE.LinearFilter;
+      var scr = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+      scr.position.set(wx(sx), wy(2.62), wz(sz + 0.87));
+      scr.userData = { cv: cv, tex: tex, si: si };
+      S.group.add(scr); S._etaScreens.push(scr);
       cbox(sx, sz, 4.6, 1.8, 0, 3.1, 'bus_stop');
       S.busStops.push({ x: wx(sx), z: wz(sz), name: st.name, si: si });
     });
@@ -2551,12 +2559,14 @@
       if (tt < eta) eta = tt;
     }
     if (XF.ui.hud) XF.ui.hud.toast('🚌 B1 环新城线 · 最近一班约 ' + Math.max(1, Math.ceil(eta)) + ' 秒后进站，请站台稍候');
+    if (XF.game && XF.game.rideNotify) XF.game.rideNotify('乘车提醒 · B1 环新城线', stLocal.name + ' 最近一班约 ' + Math.max(1, Math.ceil(eta)) + ' 秒后进站', { target: 'sky_b1' });
   }
   function boardBus(b) {
     var P = XF.player; if (!P || P.riding) return;
     P.riding = { route: b.route, lx: 0, lz: 2.2, ly: 0.9, seated: null };
     P.vx = P.vz = P.vy = 0; P.onGround = true; P.inputLocked = false; P.hidden = false;
     if (XF.ui.hud) XF.ui.hud.toast('🚌 已上「B1 环新城线」· 用 WASD 在车厢里走动，靠近座位按 E 坐');
+    if (XF.game && XF.game.rideNotify) XF.game.rideNotify('已上 B1 环新城线', '车厢内可自由走动，到站停稳后走到车尾门按 E 下车', { target: 'sky_b1' });
     if (XF.audio && XF.audio.ready) XF.audio.sfx('door');
     if (b.wait < 1.6) b.wait = 1.6;
   }
@@ -2566,11 +2576,45 @@
     P.riding = null; P.camSnap = true;
     P.teleport(wx(st.lx + dx), wy(0.14), wz(st.lz + dz), Math.PI, true);
     if (XF.ui.hud) XF.ui.hud.toast('“' + st.name + '”到了，车门打开');
+    if (XF.game && XF.game.rideNotify) XF.game.rideNotify('B1 环新城线 · 到站', '“' + st.name + '”到了，车门已打开', { target: 'sky_b1' });
     if (XF.audio && XF.audio.ready) XF.audio.sfx('door');
   }
 
+  // R42：站台报时屏刷新（与方岛 B1 同款版式）
+  S._drawBusEtas = function () {
+    if (!S._etaScreens || !S.buses || !busRouteLen) return;
+    for (var q = 0; q < S._etaScreens.length; q++) {
+      var scr = S._etaScreens[q], st = BUS_STOPS[scr.userData.si]; if (!st) continue;
+      var eta = 999, dest = '—', bestB = null, bestD = 1e18;
+      for (var i = 0; i < S.buses.length; i++) {
+        var b = S.buses[i], d = (st.s - b.s + busRouteLen) % busRouteLen;
+        if (b.wait > 0 && b.atStop === scr.userData.si) { bestD = -1; bestB = b; break; }
+        if (d < bestD) { bestD = d; bestB = b; }
+      }
+      if (bestB) {
+        if (bestD < 0) { eta = 0; dest = '正在进站'; }
+        else {
+          eta = Math.max(1, Math.ceil(bestD / 7.2 + (bestB.wait > 0 ? bestB.wait : 0)));
+          var nxt = null, nd = 1e18;
+          for (var k = 0; k < BUS_STOPS.length; k++) { var dn = (BUS_STOPS[k].s - bestB.s + busRouteLen) % busRouteLen; if (dn > 3 && dn < nd) { nd = dn; nxt = BUS_STOPS[k]; } }
+          dest = '下一站 ' + (nxt ? nxt.name : '—');
+        }
+      }
+      var cv = scr.userData.cv, ctx = cv.getContext('2d'), tex = scr.userData.tex;
+      ctx.fillStyle = '#06131c'; ctx.fillRect(0, 0, 512, 128);
+      ctx.strokeStyle = '#1e4a60'; ctx.lineWidth = 6; ctx.strokeRect(3, 3, 506, 122);
+      ctx.fillStyle = '#ffd94a'; ctx.font = 'bold 54px sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(eta === 0 ? '进站' : eta + ' 秒', 22, 82);
+      ctx.fillStyle = '#bfe6f7'; ctx.font = '30px sans-serif'; ctx.textAlign = 'right';
+      ctx.fillText(dest, 492, 80);
+      tex.needsUpdate = true;
+    }
+  };
+
   function updateBuses(dt) {
     if (!S.buses) return;
+    S._etaT = (S._etaT || 0) - dt;
+    if (S._etaT <= 0) { S._etaT = 0.5; S._drawBusEtas(); }
     var P = XF.player, I = XF.input;
     var prom = '';
     var KE = '<span class="k">E</span>';

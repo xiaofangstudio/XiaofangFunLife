@@ -94,6 +94,8 @@
     pModal.appendChild(pBody);
     phone.appendChild(pModal);
     root.appendChild(phone); ui.phonePanel = phone;
+    // R42：旧版独立来电弹窗永久下线（来电改在手机 UI 里接听/挂断），DOM 仅保留作隐藏占位，绝不显示
+    phone.classList.add('hidden'); phone.style.display = 'none';
 
     // ---- 同伴跟随面板 ----
     var comp = el('div', 'modal-mask duo-panel-mask hidden');
@@ -161,7 +163,8 @@
       var bdy = duo.other();
       if (bdy.id !== 'fangfang') bdy = duo.body('fangfang');
       bdy.mode = mode === 'follow' ? 'follow' : mode === 'wait' ? 'wait' : 'wander';
-      if (mode === 'follow') bdy._waitToast = false;
+      bdy._manualCompanion = mode === 'follow'; bdy._followT = 0;
+      if (mode === 'follow') { bdy._waitToast = false; bdy.moving = false; bdy.waitT = 0.3; }
     } else {
       duo.setFollowerMode(npcId, mode);
     }
@@ -175,14 +178,14 @@
   function closeCompanion() { if (ui.companionPanel) ui.companionPanel.classList.add('hidden'); }
 
   ui.openPhone = function () {
-    duo.phone.active = true;
-    if (ui.phonePanel) ui.phonePanel.classList.remove('hidden');
-    ui.phoneReply.textContent = '';
-    ui.refresh();
+    // 旧弹窗不再使用：统一改走手机里的「电话」App / 来电页
+    if (ui.phonePanel) { ui.phonePanel.classList.add('hidden'); ui.phonePanel.style.display = 'none'; }
+    var Ph = XF.ui && XF.ui.phone;
+    if (Ph) { Ph.openPhone(); Ph.openApp('phone'); }
   };
   ui.closePhone = function () {
     duo.phone.active = false;
-    if (ui.phonePanel) ui.phonePanel.classList.add('hidden');
+    if (ui.phonePanel) { ui.phonePanel.classList.add('hidden'); ui.phonePanel.style.display = 'none'; }
   };
 
   // ---- 闪屏 ----
@@ -270,7 +273,9 @@
         mb.classList.toggle('on', mb.dataset.mode === mode);
       });
     });
-    // 电话状态行
+    // 旧电话弹窗永远隐藏，防止任何路径把它重新弹出来
+    if (ui.phonePanel) { ui.phonePanel.classList.add('hidden'); ui.phonePanel.style.display = 'none'; }
+    // 电话状态行（旧弹窗里的，隐藏占位也同步文本）
     if (ui.phoneStatus) ui.phoneStatus.textContent = st.label + ' · ' + st.text + ' · ' + st.dist;
   };
 

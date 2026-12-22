@@ -35,6 +35,10 @@
       // 暖色低位灯带（非霓虹）
       strip: std(0xffe6b0, 0.5, 0, 0xffd9a0, 0.7)
     };
+    // R42 写实 PBR：花坛土 / 石材
+    MAT.soil.userData.pbrRole = 'dirt'; MAT.soil.userData.pbrTint = 0xa89070; MAT.soil.userData.pbrRepeat = [2, 2];
+    MAT.stone.userData.pbrRole = 'rock'; MAT.stone.userData.pbrTint = 0xcfcfcf; MAT.stone.userData.pbrRepeat = [2, 2];
+    MAT.stoneLight.userData.pbrRole = 'paving'; MAT.stoneLight.userData.pbrTint = 0xe8e2d6; MAT.stoneLight.userData.pbrRepeat = [2, 2];
     return MAT;
   }
 

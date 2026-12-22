@@ -265,24 +265,53 @@
     Tr.cars = cars;
     Tr.matCar = mat;
 
-    // ---------- 行人：方族方块人（和玩家同一套形象：一个立方身体 + 两只胶囊眼，没有头/手臂/腿）----------
-    var N = 120;
-    // R10：身体与小方同尺寸（0.84×0.86×0.84，圆角感方族），不再比小方矮一截
-    var pgeo = new THREE.BoxGeometry(0.84, 0.86, 0.84); pgeo.translate(0, 0.45, 0);
-    var cnt = pgeo.attributes.position.count, ca = new Float32Array(cnt * 3);
-    for (var ci = 0; ci < cnt; ci++) { ca[ci * 3] = 1; ca[ci * 3 + 1] = 1; ca[ci * 3 + 2] = 1; }
-    pgeo.setAttribute('color', new THREE.BufferAttribute(ca, 3));
-    var pmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.05, emissive: 0x06222c, emissiveIntensity: 0.35 });
+    // R42：全岛行人密度大幅提高（120 → 420，全走 InstancedMesh，仅 3 个 draw call）：
+    // - 商圈/广场/车站/老街/海滨按热点成团（逛/排队/聊天/拍照），栖霞别墅区只留 4 个安静居民；
+    // - 其余沿人行道通勤，主干道权重更高；全部随机路人不带名牌（名牌只属于 NPC 系统的剧情角色）。
+    // R43：路人数从 420 降到 220（纯 CPU/手机 110），热点密度减半并拉开站位，避免"一坨怪物挤在脸上"；
+    // 几何升级为圆角方族：圆角身体 + 头发盖 + 两侧小手（同一份合并几何，顶点色压出深蓝发色，仍是 3 个 draw call）。
+    var softPed = !!(XF.engine && XF.engine.profile && (XF.engine.profile.software || XF.engine.profile.mobile));
+    var N = softPed ? 110 : 220;
+    var quietRoads = { qixia: 1, qixia_lane: 1 };
+    var walkRoads = roads.filter(function (r) { return !quietRoads[r.id]; });
+    var mainRoads = walkRoads.filter(function (r) { return r.main; });
+    function rbox43(w, h, d, r, seg) {
+      r = Math.min(r, w / 2 - 0.001, h / 2 - 0.001);
+      seg = seg || 2;
+      var shape = new THREE.Shape(), hw = w / 2 - r, hh = h / 2 - r;
+      shape.moveTo(-hw, -h / 2); shape.lineTo(hw, -h / 2);
+      shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -hh); shape.lineTo(w / 2, hh);
+      shape.quadraticCurveTo(w / 2, h / 2, hw, h / 2); shape.lineTo(-hw, h / 2);
+      shape.quadraticCurveTo(-w / 2, h / 2, -w / 2, hh); shape.lineTo(-w / 2, -hh);
+      shape.quadraticCurveTo(-w / 2, -h / 2, -hw, -h / 2);
+      var bevel = Math.min(0.055, d * 0.22);
+      var g = new THREE.ExtrudeGeometry(shape, { depth: d - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: seg, curveSegments: seg + 1 });
+      g.translate(0, 0, -(d - bevel * 2) / 2);
+      return g;
+    }
+    function tint43(g2, c) {
+      var n2 = g2.attributes.position.count, a2 = new Float32Array(n2 * 3);
+      for (var i2 = 0; i2 < n2; i2++) { a2[i2 * 3] = c[0]; a2[i2 * 3 + 1] = c[1]; a2[i2 * 3 + 2] = c[2]; }
+      g2.setAttribute('color', new THREE.BufferAttribute(a2, 3)); return g2;
+    }
+    var pgeo = U.mergeGeoms([
+      tint43(rbox43(0.82, 0.84, 0.82, 0.14, 2).translate(0, 0.48, 0), [1.0, 1.0, 1.0]),
+      tint43(rbox43(0.86, 0.19, 0.86, 0.095, 2).translate(0, 0.925, -0.012), [0.20, 0.27, 0.36]),
+      tint43(rbox43(0.60, 0.11, 0.09, 0.045, 2).translate(0, 0.845, 0.395), [0.22, 0.29, 0.38]),
+      tint43(rbox43(0.15, 0.34, 0.15, 0.06, 2).translate(-0.475, 0.48, 0.03), [0.78, 0.86, 0.94]),
+      tint43(rbox43(0.15, 0.34, 0.15, 0.06, 2).translate(0.475, 0.48, 0.03), [0.78, 0.86, 0.94])
+    ]);
+    var pmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.04, emissive: 0x06222c, emissiveIntensity: 0.22 });
     var pedMesh = new THREE.InstancedMesh(pgeo, pmat, N);
     pedMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
     pedMesh.frustumCulled = false;
-    pedMesh.castShadow = true;
+    pedMesh.castShadow = !softPed;
     scene.add(pedMesh);
     Tr.pedMesh = pedMesh;
-    // 眼睛：两枚黑色竖胶囊（合批成一个几何体，和身体共用同一套实例矩阵）
+    // 眼睛：两枚圆角竖胶囊（和方族主角同款），不再是生硬的方孔
     var eyeGeos = [];
-    [-0.163, 0.163].forEach(function (ex) {
-      var eg = new THREE.BoxGeometry(0.085, 0.2, 0.03); eg.translate(ex, 0.605, 0.432);
+    [-0.165, 0.165].forEach(function (ex) {
+      var eg = rbox43(0.092, 0.215, 0.045, 0.046, 2); eg.translate(ex, 0.60, 0.412);
       eyeGeos.push(eg);
     });
     var eyeMesh = new THREE.InstancedMesh(U.mergeGeoms(eyeGeos), new THREE.MeshBasicMaterial({ color: 0x101418 }), N);
@@ -306,27 +335,145 @@
     scene.add(phoneMesh);
     Tr.pedPhones = phoneMesh;
     // 方族四层蓝：亮青蓝 / 中蓝 / 深蓝 / 更深蓝（行人只能在这四层里取色）
-    var pal = [[0.133, 0.827, 0.941], [0.239, 0.624, 0.831], [0.122, 0.435, 0.659], [0.078, 0.333, 0.498]];
+    var pal = [[0.06, 0.55, 0.72], [0.06, 0.42, 0.6], [0.05, 0.3, 0.46], [0.04, 0.23, 0.36]];
+    // R47：路人不再“全岛平均撒 220 个 + 10 个热点全天固定扎堆”，改成按时段/地点运转的生活人流：
+    // - 每个区域有固定名额，按游戏时钟（工作日/周末、早高峰/上课/午休/放学/晚饭/深夜）算出街上该有多少人；
+    // - 商场/数码港/老街/海滨/码头/车站/便利店比多饭的客人会真的走到店门口，进店（淡出）逛一会儿再出来；
+    // - 学校门口只有上学、午休、放学时段才出现学生，上课期间校门口基本清空（学生在校内）；
+    // - 栖霞住宅区白天几乎没人，只有傍晚/周末才有少量居民；深夜全岛稀疏。
+    var ZDEF = [
+      { id: 'plaza', x: 0, z: -69, r: 7, base: 22, visits: [[0, -63], [4, -69], [-4, -71]], center: [0, -69] },
+      { id: 'digital', x: 240, z: -186, r: 9, base: 14, visits: [[240, -178], [228, -178], [252, -178]], center: [240, -185] },
+      { id: 'mall', x: -200, z: 237, r: 10, base: 20, visits: [[-200, 226.8], [-214, 229], [-186, 229]], center: [-200, 236] },
+      { id: 'oldstreet', x: 30, z: 430, r: 22, base: 16, visits: [[8, 412], [52, 414], [30, 448], [-10, 440]], center: [30, 430] },
+      { id: 'seaside', x: 20, z: 1146, r: 22, base: 18, visits: [[20, 1124], [-12, 1150], [50, 1158]], center: [20, 1144] },
+      { id: 'wharf', x: 470, z: 1238, r: 14, base: 14, visits: [[452, 1222], [486, 1228], [470, 1252]], center: [470, 1238] },
+      { id: 'station', x: 0, z: -868, r: 15, base: 20, visits: [[0, -884], [-14, -868], [14, -866]], center: [0, -868] },
+      { id: 'life', x: -899, z: 328, r: 8, base: 6, visits: [[-900, 308.5], [-899, 333.5]], center: [-899, 328] },
+      { id: 'qixia', x: -830, z: 492, r: 10, base: 4, visits: [], center: [-830, 492] }
+    ];
+    var ZSCHOOL = { id: 'school', x: 620, z: -600, r: 12, base: 26, gate: [620, -616], outer: [620, -562], center: [620, -592] };
+    var kd = N / 220, zUsed = 0, zi2, zcap = 0;
+    for (zi2 = 0; zi2 < ZDEF.length; zi2++) { ZDEF[zi2].cap = Math.max(1, Math.round(ZDEF[zi2].base * kd)); zUsed += ZDEF[zi2].cap; }
+    ZSCHOOL.cap = Math.max(1, Math.round(ZSCHOOL.base * kd)); zUsed += ZSCHOOL.cap;
+    var roadCap = Math.max(0, N - zUsed);
+    Tr.pedZones = ZDEF; Tr.pedSchool = ZSCHOOL; Tr.pedZoneState = []; Tr.pedRoadCap = roadCap;
     var pedData = [];
-    for (var pi = 0; pi < N; pi++) {
-      var road = roads[Math.floor(rng.next() * roads.length)];
-      var side = rng.next() < 0.5 ? 1 : -1;
-      var lat = road.hw + 2.3 + rng.next() * 1.8;
-      var d = rng.next() < 0.5 ? 1 : -1;
-      pedData.push({
-        road: road, side: side, lat: lat, dir: d,
-        s: rng.range(road.from, road.to), speed: rng.range(1.05, 1.7),
-        phase: rng.next() * 6.28, h: rng.range(0.98, 1.04),
-        phone: rng.next() < 0.34,             // 刷手机
-        waitT: rng.range(3, 14), waiting: false
-      });
+    var pi = 0, _rnd = function () { return rng.next(); };
+    function pushPedData(o) {
+      if (pi >= N) return;
+      pedData.push(o);
       var c = pal[Math.floor(rng.next() * pal.length)];
       pedMesh.instanceColor.setXYZ(pi, c[0], c[1], c[2]);
+      pi++;
+    }
+    function inZone(zn, rr) {
+      var a = _rnd() * 6.2832, rad = Math.sqrt(_rnd()) * rr;
+      return [zn.x + Math.cos(a) * rad, zn.z + Math.sin(a) * rad];
+    }
+    // 1) 区域人流（逛街/进店/吃饭/上学）
+    for (zi2 = 0; zi2 < ZDEF.length; zi2++) {
+      var zn = ZDEF[zi2];
+      for (var k = 0; k < zn.cap; k++) {
+        var p0 = inZone(zn, zn.r * 0.9);
+        var d0 = zn.visits.length ? zn.visits[Math.floor(_rnd() * zn.visits.length)] : null;
+        pushPedData({
+          kind: 'zone', z: zi2, slot: k, zone: zn,
+          x: p0[0], zz: p0[1], tx: p0[0], tz: p0[1],
+          state: 'idle', stT: 1 + _rnd() * 6, speed: 1.0 + _rnd() * 0.42,
+          dirX: 1, dirZ: 0, ry: _rnd() * 6.28, alpha: 0, vis: 0, want: false,
+          h: 0.95 + _rnd() * 0.1, phone: _rnd() < 0.24, waiting: false,
+          phase: _rnd() * 6.28, tilt: 0, bob: 0,
+          door: d0 ? [d0[0], d0[1]] : null, busy: false
+        });
+      }
+    }
+    // 2) 学校学生（按时段进校/放学/午休，上课时隐藏）
+    for (var ks = 0; ks < ZSCHOOL.cap; ks++) {
+      pushPedData({
+        kind: 'school', slot: ks, zone: ZSCHOOL,
+        lane: (_rnd() - 0.5) * 5.2, s: _rnd(), st: '', stT: 0,
+        speed: 0.9 + _rnd() * 0.35, alpha: 0, vis: 0, want: false,
+        x: ZSCHOOL.gate[0], zz: ZSCHOOL.gate[1], ry: Math.PI, waiting: false, tx: ZSCHOOL.gate[0], tz: ZSCHOOL.gate[1],
+        h: 0.9 + _rnd() * 0.12, phone: _rnd() < 0.16,
+        phase: _rnd() * 6.28, tilt: 0, bob: 0, gx: ZSCHOOL.gate[0] + (_rnd() - 0.5) * 9, gz: ZSCHOOL.gate[1] + 3 + _rnd() * 7
+      });
+    }
+    // 3) 沿人行道通勤人群：主干道为主，栖霞街/小巷不排
+    for (var kr = 0; kr < roadCap; kr++) {
+      var pool = _rnd() < 0.65 ? mainRoads : walkRoads;
+      var road = pool[Math.floor(_rnd() * pool.length)];
+      var side = _rnd() < 0.5 ? 1 : -1;
+      var lat = road.hw + 1.9 + _rnd() * 2.3;
+      var dd = _rnd() < 0.5 ? 1 : -1;
+      var s0 = _rnd() < 0.7 ? Math.max(road.from, Math.min(road.to, rng.range(-700, 700))) : rng.range(road.from, road.to);
+      var lat2 = lat + (_rnd() < 0.28 ? (_rnd() < 0.5 ? 1 : -1) * rng.range(0.8, 1.4) : 0);
+      pushPedData({
+        kind: 'walk', slot: kr, road: road, side: side, lat: lat2, dir: dd,
+        s: s0, speed: rng.range(1.05, 1.62),
+        phase: _rnd() * 6.28, h: 0.96 + _rnd() * 0.09,
+        phone: _rnd() < 0.34, waitT: rng.range(3, 14), waiting: false, stopT: 0,
+        vis: 0, want: false, alpha: 0
+      });
     }
     Tr.pedData = pedData;
     Tr._m4 = new THREE.Matrix4(); Tr._q = new THREE.Quaternion(); Tr._v = new THREE.Vector3(); Tr._sc = new THREE.Vector3();
     Tr._e = new THREE.Euler();
+    Tr._pedT = 999; Tr._pedSig = -1;
   };
+
+  // ---------- R47：按时段/区域计算该有多少人在街上 ----------
+  function _sm(x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
+  function _band(h, a, b, soft) { soft = soft || 1; return _sm((h - (a - soft * 0.5)) / soft) * (1 - _sm((h - (b - soft * 0.5)) / soft)); }
+  function _bell(h, c, w) { var d = Math.abs(h - c); if (d >= w) return 0; return _sm(1 - d / w); }
+  Tr._computeZones = function (h, wd, rain) {
+    var sd = wd >= 1 && wd <= 5, we = !sd, out = [];
+    var wf = 1 - (rain || 0) * 0.45;
+    var lunch = _bell(h, 12.35, 1.35), dinner = _bell(h, 18.55, 1.75), bfast = _bell(h, 8.0, 1.25);
+    var rush = Math.max(_bell(h, 8.0, 1.6), _bell(h, 18.0, 1.7) * (sd ? 1 : 0.65));
+    var after = _band(h, 13.0, 18.0, 1.5);
+    function cl(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+    var ws = {
+      plaza: cl(0.05 + 0.5 * _band(h, 9, 21.5) + 0.18 * lunch + 0.28 * dinner),
+      digital: cl(0.04 + 0.68 * _band(h, 10, 21.5) + 0.18 * lunch + 0.2 * dinner + (we ? 0.1 * after : 0)),
+      mall: cl(0.03 + 0.78 * _band(h, 10, 22) + 0.2 * lunch + 0.24 * dinner),
+      oldstreet: cl(0.04 + 0.58 * _band(h, 8, 21.5) + 0.3 * lunch + 0.36 * dinner + (we ? 0.12 * after : 0)),
+      seaside: cl(0.05 + 0.5 * _band(h, 7, 21) + 0.16 * after + 0.26 * dinner + (we ? 0.18 * after : 0)),
+      wharf: cl(0.06 + 0.22 * _band(h, 9, 21) + 0.72 * lunch + 0.86 * dinner),
+      station: cl(0.1 + 0.62 * rush + 0.36 * _band(h, 6.5, 21) + 0.12 * lunch),
+      life: cl(0.05 + 0.72 * bfast + 0.82 * lunch + 0.86 * dinner),
+      qixia: sd ? Math.max(0, 0.22 * _band(h, 18, 21.5, 1) - 0.02) : cl(0.06 + 0.2 * after + 0.16 * dinner)
+    };
+    var ZD = Tr.pedZones || [], rcap = Tr.pedRoadCap || 0;
+    for (var i = 0; i < ZD.length; i++) {
+      var zn = ZD[i];
+      var w = ws[zn.id] * (zn.id === 'qixia' ? 1 : wf);
+      if (zn.id === 'qixia' && sd && h > 7.5 && h < 17.5) w = 0;
+      var cnt = w < 0.075 ? ((zn.id === 'station' && h >= 0 && h < 5.2) ? 1 : 0) : Math.round(zn.cap * Math.min(1, w));
+      out.push(Math.max(0, Math.min(zn.cap, cnt)));
+    }
+    // 学校：只在工作日出现；上学/午休/放学三种时段
+    var schoolMode = 'off', sw = 0;
+    if (sd) {
+      var arr = _band(h, 7.15, 8.45, 0.55);
+      var dis = _band(h, 15.2, 17.5, 0.55);
+      var lun = _bell(h, 12.1, 0.8);
+      var inClass = h >= 8.45 && h < 15.2;
+      if (arr >= dis && arr >= lun && arr > 0.12) { schoolMode = 'arrival'; sw = 0.28 + 0.72 * arr; }
+      else if (dis >= lun && dis > 0.12) { schoolMode = 'dismissal'; sw = 0.28 + 0.72 * dis; }
+      else if (lun > 0.18) { schoolMode = 'lunch'; sw = 0.62 * lun; }
+      else if (inClass) { schoolMode = 'class'; sw = 0; }
+      else if (h > 6.3 && h < 21.5) { schoolMode = 'idle'; sw = 0; }
+    }
+    var roadW = cl(0.08 + 0.62 * rush + 0.22 * _band(h, 8, 21) + 0.14 * lunch + 0.16 * dinner) * wf;
+    return { zones: out, schoolMode: schoolMode, schoolW: sw, road: roadW, roadCap: rcap };
+  };
+  Tr._zoneInfo = { schoolMode: 'off', active: [] };
+  function _rr() { return Math.random(); }
+  function _zonePoint(zn, rr) { var a = Math.random() * 6.2832, rad = Math.sqrt(Math.random()) * rr; return [zn.x + Math.cos(a) * rad, zn.z + Math.sin(a) * rad]; }
+
+  var _pedTmp = new THREE.Matrix4();
+  function _pedRand(seed) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed; }
 
   var _dummy = new THREE.Object3D();
 
@@ -403,45 +550,195 @@
       }
     }
 
-    // 行人（每帧更新矩阵）
+    // 行人（R47：按时段/区域驱动的生活人流）
     if (Tr.pedMesh) {
       var pdata = Tr.pedData;
       var _pm = Tr._m4 || (Tr._m4 = new THREE.Matrix4());
+      var _tNow = (XF.engine && XF.engine.elapsed) || 0;
+      var C0 = XF.clock;
+      Tr._pedT += dt;
+      if (Tr._pedT > 0.6 || !Tr._zoneInfo.zones) {
+        Tr._pedT = 0;
+        var hNow = C0 ? C0.minutes / 60 : 12, wdNow = C0 ? C0.weekdayIdx() : 6;
+        var zs = Tr._computeZones(hNow, wdNow, C0 ? C0.rain : 0);
+        Tr._zoneInfo = { zones: zs.zones, schoolMode: zs.schoolMode, schoolW: zs.schoolW, road: zs.road, roadCap: zs.roadCap };
+        var roadN = Math.round(zs.roadCap * zs.road);
+        for (var q0 = 0; q0 < pdata.length; q0++) {
+          var pd0 = pdata[q0];
+          if (pd0.kind === 'zone') pd0.want = pd0.slot < zs.zones[pd0.z];
+          else if (pd0.kind === 'school') pd0.want = zs.schoolMode !== 'off' && pd0.slot < Math.round(Tr.pedSchool.cap * zs.schoolW);
+          else pd0.want = pd0.slot < roadN;
+        }
+      }
+      var zi = Tr._zoneInfo;
       for (var p = 0; p < pdata.length; p++) {
-        var pd = pdata[p], rd = pd.road;
-        // 刷手机的人会时不时停下来低头刷一会儿
-        var moving = true;
-        if (pd.phone) {
-          pd.waitT -= dt;
-          if (pd.waitT <= 0) {
-            pd.waiting = !pd.waiting;
-            pd.waitT = pd.waiting ? 2.5 + Math.random() * 3.5 : 6 + Math.random() * 12;
+        var pd = pdata[p];
+        // 显隐平滑（区域按名额淡入淡出，不是整块瞬间出现/消失）
+        var tv = pd.want ? 1 : 0;
+        pd.vis += (tv - pd.vis) * Math.min(1, dt * (tv > 0 ? 1.6 : 2.4));
+        if (pd.vis < 0.015) {
+          _pm.makeScale(0, 0, 0);
+          Tr.pedMesh.setMatrixAt(p, _pm);
+          if (Tr.pedEyes) Tr.pedEyes.setMatrixAt(p, _pm);
+          if (Tr.pedPhones) Tr.pedPhones.setMatrixAt(p, _pm);
+          continue;
+        }
+        var x = 0, z = 0, ry = 0, bob = 0, tilt = 0, gy = 0.14, mov = false, hideA = 0;
+        if (pd.kind === 'zone') {
+          var zn = pd.zone;
+          if (pd.state === 'inside') {
+            pd.stT -= dt;
+            pd.alpha += (0 - pd.alpha) * Math.min(1, dt * 5.0);
+            if (pd.stT <= 0) {
+              // 买完东西/吃完饭从店门口出来
+              var dr = pd.door || [zn.x, zn.z];
+              pd.x = dr[0] + (_rr() - 0.5) * 1.4; pd.zz = dr[1] + (_rr() - 0.5) * 1.4 + 0.6;
+              pd.state = 'idle'; pd.stT = 0.8 + _rr() * 1.8;
+              pd.alpha = 0;
+            }
+            x = pd.x; z = pd.zz; ry = pd.ry; hideA = pd.alpha;
+          } else {
+            pd.alpha += (1 - pd.alpha) * Math.min(1, dt * 4.0);
+            hideA = pd.alpha;
+            if (pd.state === 'idle') {
+              pd.stT -= dt;
+              if (pd.stT <= 0) {
+                // 四成概率进店（购物/吃饭），其余换个位置逛
+                if (zn.visits.length && pd.x !== undefined && _rr() < 0.42) {
+                  var vt = zn.visits[Math.floor(_rr() * zn.visits.length)];
+                  pd.tx = vt[0] + (_rr() - 0.5) * 0.9; pd.tz = vt[1] + (_rr() - 0.5) * 0.9;
+                  pd.door = [pd.tx, pd.tz]; pd.state = 'toDoor';
+                } else {
+                  var np = _zonePoint(zn, zn.r * 0.92);
+                  pd.tx = np[0]; pd.tz = np[1]; pd.state = 'walk';
+                  pd.stT = 14 + _rr() * 10;
+                }
+              }
+              if (pd.phone) tilt = 0.2;
+              pd.bobT = 0;
+            } else {
+              var spd = pd.speed * (pd.state === 'toDoor' ? 1.12 : 1);
+              var ddx = pd.tx - pd.x, ddz = pd.tz - pd.zz, dl = Math.hypot(ddx, ddz);
+              pd.stT -= dt;
+              if (dl < 0.42 || pd.stT <= 0) {
+                if (pd.state === 'toDoor') {
+                  pd.state = 'inside'; pd.stT = 5 + _rr() * 11;   // 进店逛 5–16 秒
+                  pd.x = pd.tx; pd.zz = pd.tz;
+                } else {
+                  pd.state = 'idle'; pd.stT = 1.4 + _rr() * 4.4; pd.ry = _rr() * 6.28;
+                }
+              } else {
+                var stp = Math.min(dl, spd * dt);
+                pd.x += ddx / dl * stp; pd.zz += ddz / dl * stp;
+                var wry = Math.atan2(ddx, ddz), dfy = wry - pd.ry;
+                while (dfy > Math.PI) dfy -= 6.2832; while (dfy < -Math.PI) dfy += 6.2832;
+                pd.ry += dfy * Math.min(1, dt * 7);
+                mov = true; bob = Math.abs(Math.sin(_tNow * 5.4 + pd.phase)) * 0.05;
+                tilt = pd.phone ? 0.16 : 0;
+              }
+            }
+            x = pd.x; z = pd.zz; ry = pd.ry;
           }
-          moving = !pd.waiting;
+          gy = (XF.world.groundHeight ? XF.world.groundHeight(x, z) : 0.14);
+        } else if (pd.kind === 'school') {
+          var sm = zi.schoolMode || 'off';
+          if (pd.st !== sm) {
+            pd.st = sm; pd.stT = 0; pd.bWait = 0; pd.alpha = 0;
+            if (sm === 'arrival') pd.s = Math.random() * 0.86;          // 错开进校进度，避免全校学生排成一堵横墙同时起步
+            else if (sm === 'dismissal') pd.s = 0.12 + Math.random() * 0.86;
+            else if (sm === 'lunch') {
+              var lp = _zonePoint({ x: 620, z: -603, r: 9 }, 9); pd.x = lp[0]; pd.zz = lp[1]; pd.tx = lp[0]; pd.tz = lp[1]; pd.mv = false;
+            }
+          }
+          var sc = Tr.pedSchool, ox = sc.outer[0], oz = sc.outer[1], gx0 = sc.gate[0], gz0 = sc.gate[1];
+          if (sm === 'arrival' || sm === 'dismissal') {
+            var arr = sm === 'arrival';
+            if (pd.bWait > 0) {
+              pd.bWait -= dt; hideA = 0; x = gx0; z = gz0; ry = arr ? Math.PI : 0;
+              if (pd.bWait <= 0) { pd.s = arr ? 0 : 1; }
+              pd.alpha = 0;
+            } else {
+              pd.alpha += (1 - pd.alpha) * Math.min(1, dt * 3.5);
+              pd.s += (arr ? 1 : -1) * pd.speed * dt / 54;
+              if (arr && pd.s >= 1) { pd.s = 1; pd.bWait = 3 + _rr() * 8; }
+              else if (!arr && pd.s <= 0) { pd.s = 0; pd.bWait = 2 + _rr() * 6; }
+              var k = Math.max(0, Math.min(1, pd.s));
+              var le = k * k * (3 - 2 * k);
+              var laneK = pd.lane * (1 - 0.35 * le);
+              x = ox + (gx0 - ox) * le + laneK; z = oz + (gz0 - oz) * le;
+              ry = arr ? Math.PI : 0; mov = true;
+              bob = Math.abs(Math.sin(_tNow * 5.6 + pd.phase)) * 0.05;
+              tilt = pd.phone ? 0.13 : 0;
+              hideA = pd.alpha;
+            }
+            gy = (XF.world.groundHeight ? XF.world.groundHeight(x, z) : 0.14);
+          } else {
+            // 午休：校门口三三两两站着；上课/放学后/周末：全部隐藏（人在校内）
+            if (!pd.want) { _pm.makeScale(0, 0, 0); Tr.pedMesh.setMatrixAt(p, _pm); if (Tr.pedEyes) Tr.pedEyes.setMatrixAt(p, _pm); if (Tr.pedPhones) Tr.pedPhones.setMatrixAt(p, _pm); continue; }
+            pd.alpha += (1 - pd.alpha) * Math.min(1, dt * 3.5); hideA = pd.alpha;
+            if (sm === 'lunch') {
+              var dxl = pd.tx - pd.x, dzl = pd.tz - pd.zz, dll = Math.hypot(dxl, dzl);
+              if (pd.mv) {
+                if (dll < 0.35) { pd.mv = false; pd.stT = 1.5 + _rr() * 4; pd.ry = _rr() * 6.28; }
+                else { pd.x += dxl / dll * 1.05 * dt; pd.zz += dzl / dll * 1.05 * dt; var wl = Math.atan2(dxl, dzl), dfl = wl - pd.ry; while (dfl > Math.PI) dfl -= 6.2832; while (dfl < -Math.PI) dfl += 6.2832; pd.ry += dfl * Math.min(1, dt * 6); mov = true; bob = Math.abs(Math.sin(_tNow * 5 + pd.phase)) * 0.05; }
+              } else {
+                pd.stT -= dt;
+                if (pd.stT <= 0) { var nl = _zonePoint({ x: 620, z: -603, r: 9 }, 8.5); pd.tx = nl[0]; pd.tz = nl[1]; pd.mv = true; }
+              }
+              x = pd.x; z = pd.zz; ry = pd.ry; tilt = pd.phone ? 0.14 : 0;
+            } else {
+              x = pd.gx; z = pd.gz; ry = Math.PI * 0.9; pd.alpha = 1; hideA = 1;
+            }
+            gy = (XF.world.groundHeight ? XF.world.groundHeight(x, z) : 0.14);
+          }
+        } else {
+          // 通勤/逛街路上的行人
+          var rd = pd.road;
+          var moving = true;
+          if (pd.phone) {
+            pd.waitT -= dt;
+            if (pd.waitT <= 0) { pd.waiting = !pd.waiting; pd.waitT = pd.waiting ? 2.5 + _rr() * 3.5 : 6 + _rr() * 12; }
+            moving = !pd.waiting;
+          }
+          if (moving) {
+            pd.s += pd.speed * (pd.phone ? 0.82 : 1) * dt * pd.dir;
+            if (pd.s > rd.to) { pd.s = rd.to; pd.dir = -1; }
+            if (pd.s < rd.from) { pd.s = rd.from; pd.dir = 1; }
+          }
+          var latS = pd.side * pd.lat;
+          if (rd.dir === 'ew') { x = pd.s; z = rd.pos + latS; ry = pd.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
+          else { x = rd.pos + latS; z = pd.s; ry = pd.dir > 0 ? 0 : Math.PI; }
+          bob = moving ? Math.abs(Math.sin(pd.s * 2.6 + pd.phase)) * 0.055 : 0;
+          gy = (XF.world.groundHeight ? XF.world.groundHeight(x, z) : 0.14);
+          tilt = pd.phone ? (pd.waiting ? 0.24 : 0.15) : 0;
+          pd.alpha = 1; hideA = 1;
         }
-        if (moving) {
-          pd.s += pd.speed * (pd.phone ? 0.82 : 1) * dt * pd.dir;
-          if (pd.s > rd.to) { pd.s = rd.to; pd.dir = -1; }
-          if (pd.s < rd.from) { pd.s = rd.from; pd.dir = 1; }
+        // 路人给小方让位：1.4m 内平滑推开，避免从小方身体里穿过去（含进店/学生/通勤全部路人）
+        var PL = XF.player;
+        if (PL && !PL.hidden) {
+          var adx = x - PL.x, adz = z - PL.z, ad2 = adx * adx + adz * adz;
+          if (ad2 < 2.0 && ad2 > 0.0001) {
+            var ad = Math.sqrt(ad2), push = (1.4 - ad);
+            x += adx / ad * push; z += adz / ad * push;
+          }
         }
-        var lat = pd.side * pd.lat;
-        var x, z, ry;
-        if (rd.dir === 'ew') { x = pd.s; z = rd.pos + lat; ry = pd.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
-        else { x = rd.pos + lat; z = pd.s; ry = pd.dir > 0 ? 0 : Math.PI; }
-        var bob = moving ? Math.abs(Math.sin(pd.s * 2.6 + pd.phase)) * 0.06 : 0;
-        var gy = XF.world.groundHeight ? XF.world.groundHeight(x, z) : 0.14;
-        // 刷手机 = 上半身往前倾；驻足时倾得更多
-        var tilt = pd.phone ? (pd.waiting ? 0.26 : 0.17) : 0;
+        var scVis = Math.max(0, Math.min(1, pd.vis * (hideA === undefined ? 1 : hideA)));
+        if (scVis < 0.02) {
+          _pm.makeScale(0, 0, 0);
+          Tr.pedMesh.setMatrixAt(p, _pm);
+          if (Tr.pedEyes) Tr.pedEyes.setMatrixAt(p, _pm);
+          if (Tr.pedPhones) Tr.pedPhones.setMatrixAt(p, _pm);
+          continue;
+        }
         _dummy.position.set(x, gy + bob, z);
         _dummy.rotation.order = 'YXZ';
         _dummy.rotation.set(tilt, ry, 0);
-        _dummy.scale.set(1, pd.h, 1);
+        _dummy.scale.set(scVis, pd.h * scVis, scVis);
         _dummy.updateMatrix();
         Tr.pedMesh.setMatrixAt(p, _dummy.matrix);
         if (Tr.pedEyes) Tr.pedEyes.setMatrixAt(p, _dummy.matrix);
         if (Tr.pedPhones) {
-          // 不刷手机的把手机缩成 0（几何已内嵌在胸前，直接复用身体矩阵）
-          if (pd.phone) Tr.pedPhones.setMatrixAt(p, _dummy.matrix);
+          if (pd.phone && pd.kind !== 'school' || (pd.phone && pd.kind === 'school' && !hideA)) Tr.pedPhones.setMatrixAt(p, _dummy.matrix);
           else { _pm.makeScale(0, 0, 0); Tr.pedPhones.setMatrixAt(p, _pm); }
         }
       }

@@ -186,6 +186,7 @@
       P.riding = { route: bus.route, lx: 0, lz: 2.0, ly: 0.84, seated: null };
       P.vx = P.vz = P.vy = 0; P.onGround = true;
       if (XF.ui.hud) XF.ui.hud.toast('🚌 已上「B1 滨海环线」· 车厢里走动，靠近座位按 E 坐，到站走到车尾门按 E 下车');
+      if (XF.game && XF.game.rideNotify) XF.game.rideNotify('已上 B1 滨海环线', '车厢内可自由走动挑座，到站后走到车尾门按 E 下车', { target: 'bus_b1' });
       if (XF.audio && XF.audio.ready) XF.audio.sfx('door');
       if (bus.wait < 1.5) bus.wait = 1.5;
     } else {
@@ -203,6 +204,7 @@
     P.riding = null; P.camSnap = true;
     P.teleport(st.x + 2.2, groundY(st.x + 2.2, st.z + 2.4) + 0.12, st.z + 2.4, Math.PI, true);
     if (XF.ui.hud) XF.ui.hud.toast('“' + st.name + '”到了');
+    if (XF.game && XF.game.rideNotify) XF.game.rideNotify('B1 滨海环线 · 到站', '“' + st.name + '”到了，走到车尾门按 E 下车', { target: 'bus_b1' });
     if (XF.audio && XF.audio.ready) XF.audio.sfx('door');
   }
 

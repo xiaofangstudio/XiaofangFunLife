@@ -175,7 +175,10 @@
     if (!CU.enabled || !outdoor) { restoreAll(); return; }
     var cam = E.camera && E.camera.position ? E.camera.position : P;
     var ox = cam.x, oy = cam.y, oz = cam.z;
-    var cut = CU.mainCut, i;
+    var HZZ = XF.horizon, ES = E.settings || {};
+    var cut = (HZZ && HZZ.near > 0 && ES.horizon !== false) ? HZZ.near : Math.max(120, (ES.viewDist || 720) * 0.95);
+    CU.mainCut = cut;
+    var i;
     // 1) 主城巨型分块：包围盒最近点 > 100m 就隐藏，由 horizon 接管
     var hidC = 0, nearC = 0;
     for (i = 0; i < CU.chunks.length; i++) {

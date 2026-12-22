@@ -1618,3 +1618,277 @@ html.is-mobile .hud-chip { font-size: 12px; }
 .mob-btn[data-key="KeyP"] { left: 0; top: 0; }
 .mob-btn[data-key="KeyM"] { left: 54px; top: 0; }
 html.is-mobile .hud-chip { pointer-events: auto; }
+
+/* ================= R42 手机通信中心：来电/通话/短信/联系人/通知栏 ================= */
+.phone .statusbar .right { gap: 7px; }
+.ph-bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 7px; cursor: pointer; pointer-events: auto; }
+.ph-bell svg { width: 15px; height: 15px; }
+.ph-bell:hover { background: rgba(255,255,255,.18); }
+.ph-bell.ringing { animation: phBellRing .55s infinite; color: #ffe06a; }
+.ph-bell #phBellDot { position: absolute; right: -5px; top: -5px; min-width: 14px; height: 14px; border-radius: 8px; background: #ff4d5e; color: #fff; font-size: 9px; font-weight: 800; line-height: 14px; text-align: center; padding: 0 3px; font-style: normal; display: none; box-shadow: 0 0 0 1.5px #fff; }
+@keyframes phBellRing { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+
+.ph-shade { position: absolute; inset: 0; z-index: 26; background: rgba(7,17,28,.94); backdrop-filter: blur(18px); border-radius: 36px; flex-direction: column; padding: 42px 12px 16px; color: #eaf7ff; animation: phDrop .22s var(--ease) both; }
+.ph-shade .sh-head { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 10px; }
+.ph-shade .sh-head b { font-size: 15px; letter-spacing: .04em; }
+.ph-shade .sh-head button { border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); color: #cfeaff; border-radius: 9px; padding: 4px 9px; font-size: 11px; cursor: pointer; margin-left: 6px; font-family: var(--font); }
+.ph-shade .sh-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 0 2px 8px; }
+.ph-shade .sh-item { display: flex; align-items: flex-start; gap: 9px; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); cursor: pointer; }
+.ph-shade .sh-item.unread { background: rgba(44,170,224,.16); border-color: rgba(92,205,255,.35); }
+.ph-shade .sh-item i { font-style: normal; width: 28px; height: 28px; border-radius: 9px; background: rgba(255,255,255,.1); display: flex; align-items: center; justify-content: center; font-size: 15px; flex: none; }
+.ph-shade .sh-main { flex: 1; min-width: 0; }
+.ph-shade .sh-main b { display: block; font-size: 12.5px; margin-bottom: 2px; }
+.ph-shade .sh-main small { color: #9fc3d8; font-size: 11.5px; line-height: 1.45; display: block; word-break: break-all; }
+.ph-shade .sh-item time { font-size: 10.5px; color: #8cb3ca; flex: none; }
+.ph-shade .sh-empty { text-align: center; color: #8cb3ca; padding: 46px 10px; font-size: 13px; line-height: 1.8; }
+@keyframes phDrop { from { opacity: 0; transform: translateY(-18px); } to { opacity: 1; transform: none; } }
+
+.ph-headsup { position: absolute; left: 12px; right: 12px; top: 46px; z-index: 24; display: flex; align-items: center; gap: 9px; background: rgba(9,22,34,.9); color: #eaf7ff; border: 1px solid rgba(110,205,255,.28); border-radius: 16px; padding: 9px 12px; cursor: pointer; box-shadow: 0 10px 24px rgba(0,0,0,.32); backdrop-filter: blur(10px); }
+.ph-headsup.in { animation: phDrop .24s var(--ease) both; }
+.ph-headsup i { font-style: normal; width: 28px; height: 28px; border-radius: 9px; background: rgba(80,190,255,.18); display: flex; align-items: center; justify-content: center; flex: none; }
+.ph-headsup b { display: block; font-size: 12.5px; }
+.ph-headsup small { display: block; font-size: 11.5px; color: #a9cde0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px; }
+
+/* 全屏来电 / 通话页：盖在 App 与桌面之上，接听/挂断都在这块屏里 */
+.ph-call { position: absolute; inset: 0; z-index: 28; border-radius: 36px; display: flex; flex-direction: column; padding: 44px 22px 30px; color: #fff; background: radial-gradient(120% 75% at 50% 0%, #1e5f86 0%, #0c2236 55%, #06121e 100%); overflow: hidden; }
+.ph-call::before { content: ''; position: absolute; inset: -30%; background: radial-gradient(closest-side, rgba(84,200,255,.24), transparent 70%); animation: pcGlow 2.8s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes pcGlow { from { transform: scale(.9); opacity: .65; } to { transform: scale(1.12); opacity: 1; } }
+.ph-call .pc-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11.5px; color: #b4d6ea; position: relative; z-index: 1; white-space: nowrap; }
+.ph-call .pc-ring { color: #ffe27a; font-weight: 700; }
+.ph-call .pc-timer { font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700; color: #7df0b2; }
+.ph-call .pc-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; z-index: 1; text-align: center; }
+.ph-call .pc-avatar { width: 108px; height: 108px; border-radius: 34px; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 34px rgba(0,0,0,.4), inset 0 2px 0 rgba(255,255,255,.28); margin-bottom: 16px; }
+.ph-call .pc-avatar span { font-size: 44px; font-weight: 800; color: rgba(255,255,255,.94); text-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.ph-call .pc-avatar.pulse { animation: pcPulse 1.1s ease-in-out infinite; }
+@keyframes pcPulse { 0%,100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(110,215,255,.5), 0 12px 34px rgba(0,0,0,.4); } 50% { transform: scale(1.05); box-shadow: 0 0 0 14px rgba(110,215,255,0), 0 12px 34px rgba(0,0,0,.4); } }
+.ph-call .pc-name { font-size: 27px; font-weight: 800; letter-spacing: .06em; margin-bottom: 6px; }
+.ph-call .pc-num { font-size: 12.5px; color: #a9cde0; letter-spacing: .04em; }
+.ph-call .pc-replies { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 18px; padding: 0 4px; }
+.ph-call .pc-replies button { border: 1px solid rgba(140,220,255,.34); background: rgba(255,255,255,.09); color: #eaf7ff; border-radius: 999px; padding: 6px 11px; font-size: 11.5px; cursor: pointer; font-family: var(--font); }
+.ph-call .pc-replies button:hover { background: rgba(90,200,255,.24); }
+.ph-call .pc-replyline { margin-top: 12px; min-height: 18px; font-size: 12.5px; color: #ffe7a8; line-height: 1.5; padding: 0 8px; }
+.ph-call .pc-controls { display: flex; justify-content: center; gap: 12px; margin-bottom: 16px; position: relative; z-index: 1; }
+.ph-call .pc-ctl { border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.08); color: #d8effc; border-radius: 14px; padding: 8px 14px; font-size: 11.5px; cursor: pointer; font-family: var(--font); }
+.ph-call .pc-ctl.on { background: #eaf7ff; color: #0e2a3d; border-color: #fff; font-weight: 700; }
+.ph-call .pc-actions { display: flex; justify-content: space-around; align-items: flex-start; padding: 0 34px 8px; position: relative; z-index: 1; }
+.ph-call .pc-act { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; color: #c6e2f2; }
+.ph-call .pc-round { width: 70px; height: 70px; border-radius: 50%; border: none; font-size: 28px; cursor: pointer; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 24px rgba(0,0,0,.35); transition: transform .12s; }
+.ph-call .pc-round:active { transform: scale(.92); }
+.ph-call .pc-round.red { background: linear-gradient(145deg,#ff6a72,#d92b3e); }
+.ph-call .pc-round.green { background: linear-gradient(145deg,#63efa0,#18a85e); }
+.phone .pc-avatar.mini { width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex: none; }
+.phone .pc-avatar.mini span { font-size: 15px; font-weight: 800; color: #fff; }
+
+/* 电话 App */
+.ph-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.ph-qc { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 12px; background: rgba(18,74,104,.06); cursor: pointer; }
+.ph-qc:hover { background: rgba(44,170,224,.14); }
+.ph-qc b { font-size: 12px; }
+.ph-qc small { font-size: 10px; color: var(--sub); }
+.ph-dial-num { text-align: center; font-size: 22px; font-weight: 700; letter-spacing: .1em; padding: 8px 0 10px; font-variant-numeric: tabular-nums; }
+.ph-dial-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ph-dial-grid button { padding: 10px 0; border-radius: 12px; border: 1px solid rgba(18,74,104,.12); background: #fff; color: #123447; font-size: 17px; font-weight: 700; cursor: pointer; font-family: var(--font); }
+.ph-dial-grid button:active { background: #dff4ff; }
+.ph-recent { cursor: pointer; padding: 6px 0; border-bottom: 1px dashed rgba(18,74,104,.1); }
+
+@media (max-height: 700px) {
+  .ph-call { padding-top: 34px; padding-bottom: 20px; }
+  .ph-call .pc-avatar { width: 84px; height: 84px; border-radius: 26px; margin-bottom: 10px; }
+  .ph-call .pc-name { font-size: 23px; }
+  .ph-call .pc-round { width: 60px; height: 60px; }
+}
+
+/* ================= R43 UI 视觉精修：液态玻璃描边 / 按钮高光 / 空间层级 ================= */
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+.btn { border-radius: 14px; padding: 11px 20px; letter-spacing: .02em; box-shadow: 0 6px 18px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.12); transition: transform .16s var(--ease, cubic-bezier(.2,.8,.2,1)), box-shadow .16s, filter .16s, border-color .16s; }
+.btn:hover { transform: translateY(-1px) scale(1.015); box-shadow: 0 10px 24px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.2); }
+.btn:active { transform: translateY(0) scale(.97); }
+.btn.primary { background: linear-gradient(135deg, #66e9ff 0%, #2bbcec 46%, #2b8be0 100%); box-shadow: 0 10px 26px rgba(34,190,240,.36), inset 0 1px 0 rgba(255,255,255,.5), inset 0 -2px 0 rgba(0,60,100,.22); }
+.btn.primary:hover { filter: brightness(1.06); box-shadow: 0 14px 32px rgba(34,190,240,.46), inset 0 1px 0 rgba(255,255,255,.55); }
+.panel { border-radius: 20px; border-color: rgba(140,215,255,.2); background: linear-gradient(165deg, rgba(18,34,54,.86), rgba(8,17,30,.82)); box-shadow: 0 22px 60px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.08); }
+.hud-chip { border-radius: 16px; padding: 9px 15px; background: linear-gradient(160deg, rgba(16,33,52,.72), rgba(8,17,29,.62)); border-color: rgba(150,220,255,.2); box-shadow: 0 10px 26px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.1); backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3); }
+.hud-loc { border-radius: 999px !important; padding: 7px 15px !important; background: linear-gradient(160deg, rgba(16,33,52,.66), rgba(8,17,29,.54)); border: 1px solid rgba(150,220,255,.18); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 8px 20px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.08); }
+.hud-br .roundbtn { background: linear-gradient(160deg, rgba(20,40,62,.8), rgba(8,17,30,.7)); border-color: rgba(150,220,255,.22); box-shadow: 0 8px 20px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.1); transition: transform .16s var(--ease, ease), box-shadow .16s, filter .16s; }
+.hud-br .roundbtn:hover { box-shadow: 0 12px 26px rgba(0,0,0,.34), 0 0 0 3px rgba(90,200,255,.14); }
+.modal { border-radius: 28px; background: linear-gradient(165deg, rgba(17,32,50,.94), rgba(7,14,25,.92)); border-color: rgba(140,215,255,.2); box-shadow: 0 48px 110px rgba(0,0,0,.66), inset 0 1px 0 rgba(255,255,255,.1); }
+.modal .mhead { padding: 20px 26px 15px; }
+.modal .close { border-radius: 12px; transition: all .15s; }
+.settings-tabs .tab { border-radius: 13px; }
+.settings-tabs .tab.on { background: linear-gradient(90deg, rgba(34,211,240,.2), rgba(34,211,240,.05)); box-shadow: inset 3px 0 0 var(--blue), 0 0 0 1px rgba(34,211,240,.10); }
+.toast { border-radius: 14px; box-shadow: 0 14px 34px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.08); }
+.phone .appicon .ic { border-radius: 19px !important; box-shadow: 0 6px 14px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.35); }
+.phone .appicon:hover .ic { transform: translateY(-2px) scale(1.04); }
+.phone .dock { border: 1px solid rgba(255,255,255,.24); box-shadow: 0 12px 30px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.26); }
+.phone .statusbar { letter-spacing: .02em; }
+@media (prefers-reduced-motion: reduce) { .btn, .hud-br .roundbtn, .phone .appicon .ic { transition: none; } }
+
+/* ================= R44：手机全量浅色 UI（晴空玻璃 / 全 App + 来电 + 通知栏 + 短信） ================= */
+/* 盖掉 R15 深蓝覆盖，手机彻底走浅色，不再跟随深色底 */
+.phone {
+  background: linear-gradient(150deg, #ffffff 0%, #eef3f8 52%, #e3eaf1 100%) !important;
+  border: 1px solid rgba(255,255,255,.96) !important;
+  box-shadow: 0 34px 86px rgba(18,54,86,.34), inset 0 0 0 2px #f7fafc, inset 0 0 0 3px #d7e1ea, 0 0 0 1px rgba(40,90,130,.16) !important;
+}
+.phone .screen {
+  background:
+    radial-gradient(120% 80% at 12% 8%, rgba(255,255,255,.92), rgba(255,255,255,0) 55%),
+    radial-gradient(90% 65% at 92% 0%, rgba(255,224,188,.62), rgba(255,224,188,0) 62%),
+    linear-gradient(158deg, #dff2ff 0%, #f3faff 38%, #fff6e9 72%, #e2f1ff 100%) !important;
+  color: #14384f;
+}
+.phone .notch { background: #f1f5f8 !important; box-shadow: inset 0 -1px 0 rgba(90,120,145,.16); }
+.phone .statusbar { color: #163a52 !important; font-weight: 600; }
+.phone .statusbar svg { color: #163a52; }
+.phone .ph-bell:hover { background: rgba(20,90,130,.09); }
+.phone .ph-bell.ringing { color: #d88a10; }
+.phone .phHome { color: #14384f; }
+.phone .appicon span { color: #173b52 !important; text-shadow: 0 1px 0 rgba(255,255,255,.95) !important; font-weight: 700; }
+.phone .appicon .ic {
+  box-shadow: 0 7px 16px rgba(24,70,106,.20), inset 0 1px 0 rgba(255,255,255,.42) !important;
+  border: 1px solid rgba(255,255,255,.38);
+}
+.phone .widget, .phone .ph-widget {
+  background: linear-gradient(150deg, rgba(255,255,255,.86), rgba(240,249,255,.70)) !important;
+  border: 1px solid rgba(255,255,255,.98) !important;
+  box-shadow: 0 10px 26px rgba(26,78,116,.13), inset 0 1px 0 #fff !important;
+  color: #123a52;
+}
+.phone .ph-widget .pw-hello b { color: #0f374e; }
+.phone .ph-widget .pw-hello span { color: #5a8097; }
+.phone .ph-widget .pw-pill { background: #fff; color: #1a5673; border-color: rgba(80,150,188,.28); }
+.phone .ph-widget .pw-task { background: rgba(34,176,220,.11); color: #174d68; }
+.phone .ph-album, .phone .ph-tip {
+  background: linear-gradient(150deg, rgba(255,255,255,.82), rgba(238,248,255,.66)) !important;
+  border: 1px solid rgba(255,255,255,.98) !important;
+  box-shadow: 0 9px 22px rgba(26,78,116,.11), inset 0 1px 0 #fff !important;
+  color: #143c54;
+}
+.phone .ph-tip b, .phone .ph-album .pa-head b, .phone .ph-album .pa-empty b { color: #0f6f92; }
+.phone .ph-tip span, .phone .ph-album .pa-head span, .phone .ph-album .pa-empty span { color: #4d748b; }
+.phone .dock {
+  background: linear-gradient(160deg, rgba(255,255,255,.82), rgba(238,247,255,.66)) !important;
+  border: 1px solid rgba(255,255,255,.96) !important;
+  box-shadow: 0 12px 26px rgba(24,72,108,.16), inset 0 1px 0 #fff !important;
+}
+.phone .ph-dots i { background: rgba(40,90,125,.22); }
+.phone .ph-dots i.on { background: #1c92c4; }
+
+/* 通用 App 壳：白底 + 浅蓝标题栏 */
+.phone .app { background: linear-gradient(180deg, #fbfdff 0%, #f2f8fc 100%) !important; color: #14384f !important; }
+.phone .app .ahead {
+  background: rgba(255,255,255,.88) !important;
+  border-bottom: 1px solid rgba(30,95,130,.11) !important;
+  color: #123a52 !important;
+}
+.phone .app .ahead h3 { color: #123a52 !important; font-weight: 800; }
+.phone .app .ahead .aback { background: #fff !important; color: #175878 !important; border: 1px solid rgba(30,95,130,.15) !important; box-shadow: 0 2px 6px rgba(24,72,108,.08); }
+.phone .app .abody { color: #173e56; }
+.phone .app .abody::-webkit-scrollbar-thumb { background: rgba(40,100,140,.22) !important; }
+.phone .app .pitem, .phone .app .pcard, .phone .app .cs-row {
+  background: #fff !important; color: #153b53 !important;
+  border: 1px solid rgba(30,95,130,.10) !important;
+  box-shadow: 0 3px 10px rgba(24,72,108,.06) !important;
+}
+.phone .app .pitem:hover, .phone .app .pcard:hover, .phone .app .cs-row:hover { background: #eef8ff !important; }
+.phone .chat-input { background: #fff !important; border-top: 1px solid rgba(30,95,130,.12) !important; color: #163c54; }
+.phone .chat-input input, .phone .chat-input textarea { background: #f3f8fc !important; color: #153b53 !important; border-color: rgba(30,95,130,.14) !important; }
+.phone .bag-grid, .phone .calc-screen { background: rgba(255,255,255,.78) !important; border: 1px solid rgba(30,95,130,.12) !important; }
+.phone .cam-view { background: #eaf2f8 !important; }
+.phone .album-grid .ph { background: #eef4f9 !important; }
+
+/* 通知栏 / 顶部横幅 */
+.phone .ph-shade {
+  background: linear-gradient(165deg, rgba(247,252,255,.98) 0%, rgba(232,244,254,.97) 100%) !important;
+  color: #14384f !important;
+  box-shadow: inset 0 1px 0 #fff;
+}
+.phone .ph-shade .sh-head b { color: #12374e; }
+.phone .ph-shade .sh-head button { background: #fff !important; color: #1a5f80 !important; border: 1px solid rgba(30,100,140,.18) !important; box-shadow: 0 2px 6px rgba(24,72,108,.08); }
+.phone .ph-shade .sh-item {
+  background: #fff !important; border: 1px solid rgba(30,95,130,.10) !important;
+  color: #153b53 !important; box-shadow: 0 4px 12px rgba(24,72,108,.07);
+}
+.phone .ph-shade .sh-item.unread { background: #eaf7ff !important; border-color: rgba(40,160,215,.42) !important; }
+.phone .ph-shade .sh-item i { background: #e5f3fb !important; color: #17658a; }
+.phone .ph-shade .sh-main b { color: #123b53; }
+.phone .ph-shade .sh-main small { color: #50768c !important; }
+.phone .ph-shade .sh-item time { color: #7397ac !important; }
+.phone .ph-shade .sh-empty { color: #63879d !important; }
+.phone .ph-headsup {
+  background: rgba(255,255,255,.97) !important; color: #123b53 !important;
+  border: 1px solid rgba(255,255,255,.98) !important;
+  box-shadow: 0 12px 30px rgba(20,70,108,.22), inset 0 1px 0 #fff !important;
+}
+.phone .ph-headsup i { background: #e3f3fc !important; color: #16729a; }
+.phone .ph-headsup b { color: #123b53; }
+.phone .ph-headsup small { color: #55798f !important; }
+
+/* 来电 / 通话中：晴空浅色玻璃卡片，不再是黑洞洞一片 */
+.phone .ph-call {
+  background:
+    radial-gradient(95% 60% at 50% 12%, rgba(255,255,255,.95), rgba(255,255,255,0) 70%),
+    linear-gradient(166deg, #dff3ff 0%, #f6fcff 46%, #fff3e4 100%) !important;
+  color: #123449 !important;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.9);
+}
+.phone .ph-call::before {
+  background: radial-gradient(closest-side, rgba(88,196,240,.22), rgba(255,214,160,.10) 55%, transparent 74%) !important;
+}
+.phone .ph-call .pc-top { color: #537b92 !important; font-weight: 600; }
+.phone .ph-call .pc-ring { color: #cf7b0c !important; }
+.phone .ph-call .pc-timer { color: #0d8a58 !important; }
+.phone .ph-call .pc-avatar {
+  background: linear-gradient(145deg, #ffd39a, #ff9f6e) !important;
+  box-shadow: 0 14px 32px rgba(224,120,60,.30), inset 0 2px 0 rgba(255,255,255,.72), 0 0 0 5px rgba(255,255,255,.68) !important;
+}
+.phone .ph-call .pc-avatar span { color: #fff !important; text-shadow: 0 2px 5px rgba(150,64,20,.3) !important; }
+.phone .ph-call .pc-name { color: #102f44 !important; }
+.phone .ph-call .pc-num { color: #5d8196 !important; }
+.phone .ph-call .pc-replies button {
+  background: rgba(255,255,255,.88) !important; color: #164e6c !important;
+  border: 1px solid rgba(40,120,165,.24) !important;
+  box-shadow: 0 3px 8px rgba(24,72,108,.08);
+}
+.phone .ph-call .pc-replies button:hover { background: #dff4ff !important; }
+.phone .ph-call .pc-replyline { color: #8a5a10 !important; font-weight: 600; }
+.phone .ph-call .pc-ctl {
+  background: rgba(255,255,255,.82) !important; color: #1a506c !important;
+  border: 1px solid rgba(40,120,165,.22) !important;
+}
+.phone .ph-call .pc-ctl.on { background: linear-gradient(135deg, #5bd4f2, #2794cf) !important; color: #fff !important; border-color: #fff !important; }
+.phone .ph-call .pc-act { color: #537b92 !important; font-weight: 600; }
+.phone .ph-call .pc-round { box-shadow: 0 10px 24px rgba(30,60,90,.22); }
+.phone .ph-call .pc-round.red { background: linear-gradient(145deg, #ff7278, #e23a4c) !important; box-shadow: 0 10px 24px rgba(216,58,76,.36); }
+.phone .ph-call .pc-round.green { background: linear-gradient(145deg, #5ee89a, #18a85e) !important; box-shadow: 0 10px 24px rgba(24,168,94,.34); }
+.phone .ph-call .pc-avatar.mini { box-shadow: 0 4px 10px rgba(20,70,100,.16), inset 0 1px 0 rgba(255,255,255,.6) !important; }
+
+/* R44：浅色手机桌面排版收口——桌面内容不压到底部 Dock，15 个 App 全部完整露出 */
+.phone .home { inset: 40px 0 84px !important; padding: 6px 12px 2px !important; grid-auto-rows: 70px !important; grid-template-rows: 88px 72px 70px 70px 70px !important; gap: 6px 2px !important; align-content: start !important; overflow: hidden; }
+.phone .ph-widget { height: auto !important; min-height: 86px; padding: 8px 10px !important; border-radius: 16px !important; }
+.phone .ph-widget .pw-hello b { font-size: 13.5px; }
+.phone .ph-widget .pw-row { margin: 3px 0; }
+.phone .ph-widget .pw-task { padding: 4px 8px; }
+.phone .ph-album { min-height: 70px; padding: 7px 10px !important; border-radius: 16px !important; }
+.phone .ph-tip { display: none !important; }
+.phone .home .appicon .ic { width: 44px !important; height: 44px !important; border-radius: 16px !important; }
+.phone .home .appicon span { font-size: 10.5px !important; }
+.phone .dock { height: 58px !important; bottom: 12px !important; }
+
+/* ================= R46：设置弹窗层级 / 地图地区下拉 / 导航黄色航标 ================= */
+.modal-mask{z-index:3000 !important;position:fixed !important;inset:0 !important;pointer-events:auto !important;}
+#mapRegion{appearance:none;-webkit-appearance:none;border:1px solid rgba(80,160,210,.35);background:#f4fbff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%233f7fa8' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 9px center;color:#1d4e6b;font:600 13px/1 system-ui,"Microsoft YaHei",sans-serif;padding:7px 26px 7px 11px;border-radius:999px;cursor:pointer;outline:none;box-shadow:0 2px 8px rgba(40,110,150,.10);margin-left:6px}
+#mapRegion:hover{background-color:#e9f7ff;border-color:rgba(80,160,210,.6)}
+#mapRegion option{background:#fff;color:#1d4e6b}
+#navWaypoint{position:fixed;left:0;top:0;z-index:90;pointer-events:none;opacity:0;transition:opacity .22s ease;will-change:transform;width:0;height:0}
+#navWaypoint.on{opacity:1}
+#navWaypoint .nw-dot{position:absolute;left:-10px;top:-10px;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff7c2 0%,#ffd23f 45%,#ffab1f 100%);border:2.5px solid #fff;box-shadow:0 0 0 4px rgba(255,180,30,.28),0 0 16px rgba(255,180,20,.7),0 4px 10px rgba(0,0,0,.35);box-sizing:border-box}
+#navWaypoint .nw-dot::after{content:"";position:absolute;inset:-12px;border-radius:50%;border:2px solid rgba(255,196,64,.75);animation:nwPulse 1.8s ease-out infinite}
+@keyframes nwPulse{0%{transform:scale(.55);opacity:.95}100%{transform:scale(1.35);opacity:0}}
+#navWaypoint .nw-arrow{position:absolute;left:-34px;top:-34px;width:68px;height:68px;display:none;transform-origin:34px 34px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
+#navWaypoint.edge .nw-arrow{display:block}
+#navWaypoint .nw-arrow::after{content:"";position:absolute;right:-8px;top:50%;margin-top:-8px;border:8px solid transparent;border-left:13px solid #ffc12e}
+#navWaypoint .nw-info{position:absolute;left:18px;top:-13px;display:flex;align-items:center;gap:6px;white-space:nowrap;padding:5px 10px 5px 9px;border-radius:999px;background:linear-gradient(180deg,rgba(255,250,224,.97),rgba(255,226,140,.97));border:1px solid rgba(255,186,48,.85);box-shadow:0 4px 14px rgba(120,80,0,.24);color:#4a3100;font-family:system-ui,"Microsoft YaHei",sans-serif}
+#navWaypoint.left .nw-info{left:auto;right:18px;flex-direction:row-reverse}
+#navWaypoint .nw-info b{font-size:12.5px;font-weight:700;letter-spacing:.2px}
+#navWaypoint .nw-info span{font-size:12px;font-weight:600;color:#7a5400;font-variant-numeric:tabular-nums}
+#navWaypoint.edge .nw-dot{transform:scale(.86)}

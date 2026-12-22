@@ -33,6 +33,95 @@
     }
     return m;
   }
+  // ================= R44：可开关门系统（真实门扇 + 开关碰撞 + E 键提示）=================
+  // 之前入口/后门/房间门都是静态摆件：要么永远敞开、要么永远关着，还没有碰撞。现在统一由这里管理。
+  var DOOR_WOOD = null, DOOR_PANEL = null, DOOR_BRASS = null, DOOR_FRAME = null, DOOR_GLASS = null;
+  function doorMats() {
+    if (DOOR_WOOD) return;
+    DOOR_WOOD = std(0x9c6a44, 0.56); DOOR_PANEL = std(0xb27e56, 0.6);
+    DOOR_BRASS = new THREE.MeshStandardMaterial({ color: 0xe0bc7a, roughness: 0.28, metalness: 0.72 });
+    DOOR_FRAME = std(0x5d4737, 0.55);
+    DOOR_GLASS = new THREE.MeshStandardMaterial({ color: 0xcfeaff, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.30, emissive: 0x6fa8c8, emissiveIntensity: 0.06, depthWrite: false });
+  }
+  function makeWoodLeaf(w, h) {
+    doorMats(); var grp = new THREE.Group(); var th = 0.07;
+    var slab = new THREE.Mesh(new THREE.BoxGeometry(w, h, th), DOOR_WOOD); slab.position.set(w / 2, h / 2, 0); slab.castShadow = true; slab.receiveShadow = true; grp.add(slab);
+    // R44：竖拼木门芯（竖向木条纹理，不在门面/门框上横加板子）
+    for (var pi = 0; pi < 4; pi++) {
+      var pw = (w - 0.12) / 4;
+      [-1, 1].forEach(function (s) {
+        var pn = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.025, h - 0.20, 0.016), pi % 2 ? DOOR_PANEL : DOOR_WOOD);
+        pn.position.set(0.06 + pw * (pi + 0.5), h / 2, s * (th / 2 + 0.010)); grp.add(pn);
+      });
+    }
+    [-1, 1].forEach(function (s) {
+      var knob = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.07, 10), DOOR_BRASS);
+      knob.rotation.x = Math.PI / 2; knob.position.set(w - 0.15, h * 0.45, s * 0.07); grp.add(knob);
+      var plate = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.19, 0.02), DOOR_BRASS); plate.position.set(w - 0.15, h * 0.45, s * 0.045); grp.add(plate);
+    });
+    // R44 关键修复：boot 的 mergeStatic 会把家门当静态网格合批并抽离父节点，导致门轴转了门却原地不动——整扇门标记不参与静态合并
+    grp.traverse(function (o) { o.userData.noMerge = true; });
+    return grp;
+  }
+  function makeGlassLeaf(w, h) {
+    doorMats(); var grp = new THREE.Group(); var th = 0.055;
+    var glass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.22, h - 0.28, 0.028), DOOR_GLASS); glass.position.set(w / 2, h / 2, 0); grp.add(glass);
+    [[0, 0.055, w, 0.11], [0, h - 0.055, w, 0.11], [0.055, h / 2, 0.11, h], [w - 0.055, h / 2, 0.11, h]].forEach(function (q) {
+      var fr = new THREE.Mesh(new THREE.BoxGeometry(q[2], q[3], th), DOOR_FRAME); fr.position.set(q[0], q[1], 0); fr.castShadow = true; grp.add(fr);
+    });
+    var hd = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.36, 0.10), DOOR_BRASS); hd.position.set(w - 0.14, h * 0.46, 0); grp.add(hd);
+    grp.traverse(function (o) { o.userData.noMerge = true; });
+    return grp;
+  }
+  H.doors = [];
+  function doorSetCollider(d, on) {
+    var cols = XF.world.colliders || [], i = cols.indexOf(d.col);
+    if (on) { if (i < 0) cols.push(d.col); } else { if (i >= 0) cols.splice(i, 1); }
+  }
+  H._doorToggle = function (d) {
+    var open = d.target < 0.5;
+    if (!open) {
+      var P = XF.player, c = d.col;
+      if (P && P.x > c.minX - 0.42 && P.x < c.maxX + 0.42 && P.z > c.minZ - 0.42 && P.z < c.maxZ + 0.42 && P.y + 0.8 > c.minY && P.y < c.maxY) {
+        if (XF.ui && XF.ui.hud) XF.ui.hud.toast('门口站着人呢，先让一让再关门');
+        return;
+      }
+    }
+    d.target = open ? 1 : 0; doorSetCollider(d, !open);
+    if (d.it) d.it.label = (open ? '关闭' : '打开') + d.name;
+    if (XF.audio && XF.audio.ready) { try { XF.audio.sfx('door'); } catch (e) { } }
+  };
+  H._addDoor = function (g, o) {
+    var y0 = o.y0 || 0, pivot = new THREE.Group(); pivot.position.set(o.lx, y0, o.lz); pivot.rotation.y = o.rotC; pivot.userData.keepHier = true; g.add(pivot);
+    var leaf = o.glass ? makeGlassLeaf(o.w, o.h) : makeWoodLeaf(o.w, o.h); pivot.add(leaf);
+    var gx = g.position.x, gz = g.position.z;
+    var pfx = g.name === 'home17' ? 'h17' : (g.name === 'home18' ? 'h18' : 'nb');
+    var col = { type: 'box', minX: gx + o.col[0], maxX: gx + o.col[1], minZ: gz + o.col[2], maxZ: gz + o.col[3], minY: y0, maxY: y0 + o.h, tag: pfx + '_door' };
+    XF.world.colliders.push(col);
+    var d = { id: o.id, name: o.name, kind: 'hinge', pivot: pivot, k: 0, target: 0, rotC: o.rotC, rotO: o.rotO, col: col, it: null };
+    H.doors.push(d);
+    var cx = gx + (o.col[0] + o.col[1]) / 2, cz = gz + (o.col[2] + o.col[3]) / 2;
+    var it = { id: 'door_' + o.id, x: cx, z: cz, y: y0 + 1.15, r: o.r || 1.95, label: '打开' + o.name, getDoor: function () { return d; }, action: function () { H._doorToggle(d); } };
+    d.it = it;
+    if (XF.game && XF.game.registerInteractable) XF.game.registerInteractable(it);
+    return d;
+  };
+  H._addSlideDoor = function (g, o) {
+    var root = new THREE.Group(); root.userData.keepHier = 'slide'; g.add(root); var gx = g.position.x, gz = g.position.z;
+    var pfxS = g.name === 'home17' ? 'h17' : (g.name === 'home18' ? 'h18' : 'nb');
+    var d = { id: o.id, name: o.name, kind: 'slide', parts: [], k: 0, target: 0, col: { type: 'box', minX: gx + o.col[0], maxX: gx + o.col[1], minZ: gz + o.col[2], maxZ: gz + o.col[3], minY: o.y0 || 0, maxY: (o.y0 || 0) + o.h, tag: pfxS + '_door' }, it: null };
+    o.panels.forEach(function (p) {
+      var leaf = makeGlassLeaf(p.w, o.h); leaf.position.set(p.x, p.y0 || 0, p.z); leaf.userData.keepHierLeaf = true; root.add(leaf);
+      d.parts.push({ obj: leaf, x0: p.x, x1: p.x + p.dx });
+    });
+    XF.world.colliders.push(d.col); H.doors.push(d);
+    var cx = gx + (o.col[0] + o.col[1]) / 2, cz = gz + (o.col[2] + o.col[3]) / 2;
+    var it = { id: 'door_' + o.id, x: cx, z: cz, y: (o.y0 || 0) + 1.15, r: o.r || 2.1, label: '打开' + o.name, getDoor: function () { return d; }, action: function () { H._doorToggle(d); } };
+    d.it = it;
+    if (XF.game && XF.game.registerInteractable) XF.game.registerInteractable(it);
+    return d;
+  };
+
   function signPlane(g, txt, w, h, x, y, z, ry, opts) {
     var tex = M.textTexture(txt, opts || { w: 512, h: 128, bg: '#2c4f63', fg: '#ffffff', size: 64 });
     var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
@@ -69,10 +158,11 @@
     if (_pebbleCanvas) return _pebbleCanvas;
     var S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S;
     var c = cv.getContext('2d');
-    c.fillStyle = '#7f7a70'; c.fillRect(0, 0, S, S);
+    c.fillStyle = '#5d5952'; c.fillRect(0, 0, S, S);
     var seed = 20261221;
     function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
-    var pal = ['#cfc6b6', '#bdb4a5', '#d9d2c4', '#a9a297', '#c6b8a3', '#e3dccf', '#9d968b', '#bfb09a', '#d2c7b4'];
+    // R48：压暗为暖灰赭石，去掉每颗卵石上的白色高光（避免暗处满地白斑）
+    var pal = ['#8a857b', '#7e796f', '#948e84', '#777268', '#8c8172', '#9a9488', '#726d64', '#857868', '#8f8678'];
     for (var i = 0; i < 190; i++) {
       var px = rnd() * S, py = rnd() * S, rx = 8 + rnd() * 12, ry = 6 + rnd() * 9, rot = rnd() * Math.PI;
       var col = pal[(rnd() * pal.length) | 0];
@@ -81,7 +171,6 @@
         c.save(); c.translate(X, Y); c.rotate(rot);
         c.fillStyle = 'rgba(35,30,24,0.35)'; c.beginPath(); c.ellipse(1.5, 2, rx + 1, ry + 1, 0, 0, Math.PI * 2); c.fill();
         c.fillStyle = col; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = 'rgba(255,255,255,0.28)'; c.beginPath(); c.ellipse(-rx * 0.25, -ry * 0.28, rx * 0.45, ry * 0.32, 0, 0, Math.PI * 2); c.fill();
         c.restore();
       }
     }
@@ -286,7 +375,7 @@
   // ---------- 栅栏几何 ----------
   function fenceGeoms(x0, z0, x1, z1, h) {
     var geoms = []; var dx = x1 - x0, dz = z1 - z0, len = Math.sqrt(dx * dx + dz * dz);
-    var n = Math.max(1, Math.round(len / 0.62)), ang = Math.atan2(dx, dz);   // R34b：0.34→0.62m 间距，6万→3万 tri
+    var n = Math.max(1, Math.round(len / 0.5)), ang = Math.atan2(dx, dz);   // R52：高木栅栏加密板条，从院外只看得见树冠
     for (var i = 0; i <= n; i++) {
       var t = i / n; var g = new THREE.BoxGeometry(0.09, h, 0.05); g.translate(0, h / 2, 0); g.rotateY(ang); g.translate(x0 + dx * t, 0, z0 + dz * t); geoms.push(g);
     }
@@ -448,6 +537,18 @@
       stone: std(0xe0d8c8, 0.9),
       paint: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, emissive: 0x4e4a44, emissiveIntensity: 0.16 })
     };
+    // R42 写实 PBR：CC0 木地板 / 灰泥墙 / 石材（pbr_pack.js 加载完贴图后接管，保留原色与自发光暖调）
+    MAT.floor1.userData.pbrRole = 'woodfloor'; MAT.floor1.userData.pbrTint = 0xe2c08c; MAT.floor1.userData.pbrRepeat = [4, 3]; MAT.floor1.userData.pbrRoughness = 0.58;
+    MAT.floor2.userData.pbrRole = 'woodfloor'; MAT.floor2.userData.pbrTint = 0xd9b17c; MAT.floor2.userData.pbrRepeat = [5, 4]; MAT.floor2.userData.pbrRoughness = 0.6;
+    MAT.wall1.userData.pbrRole = 'plaster'; MAT.wall1.userData.pbrTint = 0xf6d999; MAT.wall1.userData.pbrRepeat = [4, 3];
+    MAT.wall2.userData.pbrRole = 'plaster'; MAT.wall2.userData.pbrTint = 0xf8ead0; MAT.wall2.userData.pbrRepeat = [4, 3];
+    MAT.ceil.userData.pbrRole = 'plaster'; MAT.ceil.userData.pbrTint = 0xfdf7ec; MAT.ceil.userData.pbrRepeat = [4, 4];
+    MAT.stone.userData.pbrRole = 'rock'; MAT.stone.userData.pbrTint = 0xe0d8c8; MAT.stone.userData.pbrRepeat = [2, 2];
+    MAT.paint.userData.pbrRole = 'plaster'; MAT.paint.userData.pbrTint = 0xffffff; MAT.paint.userData.pbrRepeat = [4, 3];
+    [[MAT.wood, 'woodfloor', 0xb57d4a, [2, 2]], [MAT.woodD, 'woodfloor', 0x86552f, [2, 2]], [MAT.woodL, 'woodfloor', 0xdcb07a, [2, 2]],
+     [MAT.cab, 'woodfloor', 0xeec27c, [2, 2]], [MAT.counter, 'plaster', 0xf7f2e8, [2, 1]], [MAT.white, 'plaster', 0xf4eee2, [2, 2]],
+     [MAT.cream, 'plaster', 0xf6ecd8, [2, 2]], [MAT.wallTrim, 'plaster', 0xe9b45e, [3, 1]], [MAT.frame, 'plaster', 0xf3e8d2, [1, 1]]
+    ].forEach(function (a) { a[0].userData.pbrRole = a[1]; a[0].userData.pbrTint = a[2]; a[0].userData.pbrRepeat = a[3]; a[0].userData.pbrRoughness = 0.68; });
   }
 
   // 小家具零件（本地 coords）
@@ -493,6 +594,7 @@
     var t = T.tile.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(Math.max(1, Math.round(w / 1.2)), Math.max(1, Math.round(d / 1.2)));
     var m = new THREE.MeshStandardMaterial({ map: t, color: 0xf4efe6, roughness: 0.3, metalness: 0.04, emissive: 0x4a443a, emissiveIntensity: 0.1 });
+    m.userData.pbrRole = 'plaster'; m.userData.pbrTint = 0xf2eee6; m.userData.pbrRepeat = [Math.max(1, Math.round(w / 1.2)), Math.max(1, Math.round(d / 1.2))]; m.userData.pbrRoughness = 0.38; m.userData.pbrMetalness = 0.02;
     var pl = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); pl.rotation.x = -Math.PI / 2;
     pl.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); pl.receiveShadow = true; g.add(pl); return pl;
   }
@@ -502,6 +604,7 @@
     var t = T.floor2.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(Math.max(1, Math.round(w / 2.6)), Math.max(1, Math.round(d / 2.4)));
     var m = new THREE.MeshStandardMaterial({ map: t, color: 0xc4935a, roughness: 0.62, metalness: 0.02, emissive: 0x4a3018, emissiveIntensity: 0.16 });
+    m.userData.pbrRole = 'woodfloor'; m.userData.pbrTint = 0xd6b07c; m.userData.pbrRepeat = [Math.max(1, Math.round(w / 2.6)), Math.max(1, Math.round(d / 2.4))]; m.userData.pbrRoughness = 0.6; m.userData.pbrMetalness = 0.02;
     var pl = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); pl.rotation.x = -Math.PI / 2;
     pl.position.set((x0 + x1) / 2, 3.303, (z0 + z1) / 2); pl.receiveShadow = true; g.add(pl); return pl;
   }
@@ -534,10 +637,38 @@
     var saved = g.position.clone();
     g.position.set(0, 0, 0); g.updateMatrixWorld(true);
     var stairFn = function (y) { return y * stairScale; };
+    // R44：可开关门（带门轴/滑轨层级）不能被「拉平挂到 g 并清零变换」——那会把门扇焊死在门框里。
+    // 先把门轴/滑门的 Y 基准按楼高映射抬高，再只映射其网格顶点的局部高度，保留父级层级和可动变换。
+    g.traverse(function (o) {
+      if (o === g) return;
+      if (o.userData && (o.userData.keepHier || o.userData.keepHierLeaf)) {
+        var oy = o.position.y; o.position.y = ymap(oy); o.userData._yDelta = o.position.y - oy;
+      }
+    });
+    g.updateMatrixWorld(true);
     var list = [];
-    g.traverse(function (o) { if (o !== g && (o.isMesh || o.isLight || o.isSprite)) list.push(o); });
+    g.traverse(function (o) {
+      if (o === g || !(o.isMesh || o.isLight || o.isSprite)) return;
+      var q = o.parent, keep = false;
+      while (q && q !== g) { if (q.userData && q.userData.keepHier) { keep = true; break; } q = q.parent; }
+      if (keep) o.userData._keep = true;
+      list.push(o);
+    });
     for (var i = 0; i < list.length; i++) {
       var o = list[i];
+      if (o.userData._keep) {
+        if (o.isMesh && o.geometry && o.geometry.attributes && o.geometry.attributes.position && Math.abs(o.rotation.x) < 1e-4 && Math.abs(o.rotation.z) < 1e-4) {
+          var anchor = null, qq = o.parent;
+          while (qq && qq !== g) { if (qq.userData && (qq.userData.keepHierLeaf || (qq.userData.keepHier && qq.userData.keepHier !== 'slide'))) { anchor = qq; break; } qq = qq.parent; }
+          var delta = anchor && anchor.userData._yDelta !== undefined ? anchor.userData._yDelta : 0;
+          var newOff = 0, rr = o; while (rr && rr !== g) { newOff += rr.position.y; rr = rr.parent; }
+          var gk = o.geometry; if (gk.userData.ymDone) { gk = gk.clone(); o.geometry = gk; } gk.userData.ymDone = true;
+          var pak = gk.attributes.position;
+          for (var kk = 0; kk < pak.count; kk++) { var oldWY = newOff + pak.getY(kk) - delta; pak.setY(kk, ymap(oldWY) - newOff); }
+          pak.needsUpdate = true; gk.computeVertexNormals(); gk.attributes.normal.needsUpdate = true;
+        }
+        continue; // 保留原父级与本地变换，不再拉平
+      }
       if (o.isMesh && o.geometry && o.geometry.attributes && o.geometry.attributes.position) {
         var geo = o.geometry;
         if (o.userData.ymFlat) {
@@ -589,7 +720,9 @@
     var extWall = new THREE.MeshStandardMaterial({ color: 0xf8f6f0, roughness: 0.86, emissive: 0x6e6a62, emissiveIntensity: 0.18 });
     var extTrim = std(0xeeece4, 0.78);
     var roofMat = new THREE.MeshStandardMaterial({ map: T.roof, color: 0xc8623e, roughness: 0.82, emissive: 0x3a180c, emissiveIntensity: 0.14 });
+    roofMat.userData.pbrRole = 'rock'; roofMat.userData.pbrTint = 0xa26a4a; roofMat.userData.pbrRepeat = [8, 4];
     var roofDark = new THREE.MeshStandardMaterial({ map: T.roof, color: 0x8e432a, roughness: 0.85 });
+    roofDark.userData.pbrRole = 'rock'; roofDark.userData.pbrTint = 0x8e5a40; roofDark.userData.pbrRepeat = [8, 4];
     var gableMat = new THREE.MeshStandardMaterial({ color: 0xfbf9f4, roughness: 0.88, emissive: 0x5a564e, emissiveIntensity: 0.14 });
     var baseMat = std(0xd8d4cb, 0.9);
 
@@ -604,7 +737,7 @@
     // ---------- 1F 外墙（含门窗洞）----------
     // 北墙 z=-10（thick .5）: 大门 / 车库门 / 厨房窗
     wallRun(g, true, -10.0, -15.25, 15.25, 0, FH, 0.5, [
-      { a0: -0.95, a1: 0.95, b0: 0, b1: 2.5 },
+      { a0: -0.95, a1: 0.95, b0: 0, b1: 2.78 },
       { a0: -14.6, a1: -6.0, b0: 0, b1: 2.6 },
       { a0: 5.8, a1: 9.6, b0: 1.1, b1: 2.45 }
     ], extWall, cbf, 'h17_ext');
@@ -632,14 +765,11 @@
     fillWindow(g, false, 15.0, -8.2, -5.4, 1.2, 2.45, true);
     fillWindow(g, false, 15.0, 0.6, 4.2, 1.0, 2.45, false);
     fillWindow(g, false, -15.0, 3.2, 7.2, 1.1, 2.45, false);
-    // 餐厅南向大玻璃移门（x 8.6..13.2，两扇推拉，古铜框）
-    (function () {
-      var br = std(0x6a5140, 0.55);
-      bb(g, 8.6, 13.2, 0.05, 2.42, 9.9, 10.06, GMWIN_LIT, false);
-      bb(g, 8.6, 8.74, 0, 2.5, 9.86, 10.1, br, false); bb(g, 13.06, 13.2, 0, 2.5, 9.86, 10.1, br, false);
-      bb(g, 10.82, 10.98, 0, 2.5, 9.84, 10.12, br, false); bb(g, 10.9, 11.02, 1.0, 1.22, 9.7, 10.2, std(0x3a3a3a, 0.5), false);
-      bb(g, 8.6, 13.2, 2.42, 2.6, 9.86, 10.1, br, false); bb(g, 8.6, 13.2, 0, 0.08, 9.86, 10.1, br, false);
-    })();
+    // R44：餐厅通后院的古铜框玻璃移门（两扇对开，默认关闭，按 E 推开）
+    bb(g, 8.52, 13.28, 2.46, 2.58, 9.88, 10.08, std(0x6a5140, 0.55), false);
+    H._addSlideDoor(g, { id: 'h17_back', name: '后门', y0: 0.03, h: 2.42, z: 9.96, col: [8.6, 13.2, 9.86, 10.08], r: 2.2, panels: [
+      { x: 8.62, w: 2.28, z: 9.99, dx: -2.3 }, { x: 10.92, w: 2.28, z: 9.93, dx: 2.3 }
+    ] });
 
     // ---------- 2F 外墙（北墙实心；南墙给小方&方琪房开一整面落地窗）----------
     wallRun(g, true, -10.0, -15.25, 15.25, FH, F2, 0.5, [], extWall, cbf, 'h17_ext2');
@@ -799,12 +929,18 @@
     // 门洞上方本就是墙段，横梁多余且视觉上像门被封住一半。
     function frameX(z, a0, a1, y1, t) { bb(g, a0 - 0.09, a0 + 0.03, 0, y1 + 0.09, z - t, z + t, MAT.woodD, false); bb(g, a1 - 0.03, a1 + 0.09, 0, y1 + 0.09, z - t, z + t, MAT.woodD, false); }
     function frameZ(x, a0, a1, y1, t) { bb(g, x - t, x + t, 0, y1 + 0.09, a0 - 0.09, a0 + 0.03, MAT.woodD, false); bb(g, x - t, x + t, 0, y1 + 0.09, a1 - 0.03, a1 + 0.09, MAT.woodD, false); }
-    frameX(-10.0, -0.95, 0.95, 2.5, 0.4);          // 大门
+    frameX(-10.0, -0.95, 0.95, 2.78, 0.4);          // 大门（R44：只留两侧立框，上面是墙体，不再横一块门楣板）
     // 原车库门洞现在是通往新车库的室内过道，不再装门扇
     frameX(10.0, 8.6, 13.2, 2.5, 0.4);             // 后院移门
     frameX(1.62, -12.6, -11.2, 2.25, 0.22);        // 方佳房门（R36：移出楼梯范围）
     frameX(5.5, 4.0, 5.2, 2.25, 0.22);             // 1F 厕所门
     frameZ(-2.5, -7.4, -6.0, 2.25, 0.2);           // 车库内门
+    // R44：补齐所有室内房门（默认关闭，按 E 开关，关闭时真实挡人）
+    H._addDoor(g, { id: 'h17_wc1', name: '洗手间门', lx: 4.02, lz: 5.5, y0: 0, w: 1.14, h: 2.22, rotC: 0, rotO: -1.45, col: [4.0, 5.2, 5.38, 5.62] });
+    H._addDoor(g, { id: 'h17_garage', name: '车库门', lx: -2.5, lz: -7.38, y0: 0, w: 1.34, h: 2.22, rotC: -Math.PI / 2, rotO: -Math.PI / 2 - 1.45, col: [-2.62, -2.38, -7.4, -6.0] });
+    H._addDoor(g, { id: 'h17_wc2', name: '二楼洗手间门', lx: -7.98, lz: -1.0, y0: 3.3, w: 1.34, h: 2.12, rotC: 0, rotO: 1.45, col: [-8.0, -6.6, -1.12, -0.88] });
+    H._addDoor(g, { id: 'h17_parents', name: '爸妈房门', lx: 0.52, lz: -1.0, y0: 3.3, w: 1.54, h: 2.12, rotC: 0, rotO: 1.45, col: [0.5, 2.1, -1.12, -0.88] });
+    H._addDoor(g, { id: 'h17_study', name: '书房门', lx: 8.0, lz: -0.43, y0: 3.3, w: 1.44, h: 2.12, rotC: -Math.PI / 2, rotO: -Math.PI / 2 + 1.45, col: [7.88, 8.12, -0.45, 1.05] });
 
     // ---------- 入户门外：门廊 / 台阶 / 门牌 / 门铃 ----------
     bb(g, -2.6, 2.6, 3.25, 3.42, -12.5, -10.2, roofDark);     // 门廊顶
@@ -812,9 +948,8 @@
     bb(g, 1.95, 2.2, 0, 3.25, -12.3, -12.05, MAT.woodD);
     bb(g, -2.0, 2.0, 0, 0.14, -11.6, -10.25, baseMat);
     bb(g, -1.4, 1.4, 0, 0.07, -12.2, -11.6, baseMat);
-    // 打开的木门扇（绿色，向内开）
-    var leaf = bb(g, 0.86, 0.95, 0, 2.42, -9.75, -8.85, std(0x4b7a5c, 0.55));
-    leaf.position.set(0.88, 1.21, -9.75); leaf.rotation.y = -1.15;
+    // R44：大门改成真实可开关门扇（默认关着，按 E 开关；带门碰碰撞）
+    H._addDoor(g, { id: 'h17_front', name: '大门', lx: 0.93, lz: -10.0, y0: 0, w: 1.86, h: 2.74, rotC: Math.PI, rotO: Math.PI + 1.62, col: [-0.95, 0.95, -10.14, -9.86], r: 2.2 });
     // 门旁路灯 + 门牌
     bb(g, 1.35, 1.47, 2.15, 2.5, -10.33, -10.25, MAT.lamp, false);
     signPlane(g, '栖霞 17', 1.25, 0.42, -1.55, 2.1, -10.27, Math.PI, { w: 256, h: 96, bg: '#2c4f63', fg: '#ffffff', size: 56 });
@@ -1009,10 +1144,8 @@
     bb(g, -11.8, -7.2, 0.03, 0.05, 2.4, 6.4, MAT.rugC, false);
     var bean = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 8), MAT.bedPink); bean.position.set(-6.2, 0.35, 6.6); bean.scale.set(1.1, 0.72, 1.1); g.add(bean);
     bb(g, -10.4, -8.6, 1.55, 2.35, 9.7, 9.74, MAT.frame, false); bb(g, -10.3, -8.7, 1.65, 2.25, 9.68, 9.71, MAT.screen2, false);
-    signPlane(g, '方佳的房间', 1.3, 0.34, -11.9, 2.55, 0.535, 0, { w: 320, h: 84, bg: '#f7efe0', fg: '#7a4a2a', size: 46, border: true, borderColor: '#c99a5a' });
-    // 方佳房：打开的木门扇（铰链在 x=-12.6）
-    var leafJ = bb(g, -12.6, -12.52, 0.03, 2.22, 1.52, 2.42, std(0xa8764a, 0.6));
-    leafJ.position.set(-12.56, 1.13, 1.64); leafJ.rotation.y = 1.1;
+    // 方佳房：可开关木门（默认关闭，按 E 开关）
+    H._addDoor(g, { id: 'h17_fangjia', name: '方佳房门', lx: -12.58, lz: 1.62, y0: 0, w: 1.34, h: 2.22, rotC: 0, rotO: -1.45, col: [-12.6, -11.2, 1.50, 1.74] });
     // 秘密基地的暗门（藏在方佳房东墙一小块「储物间」木门里，不起眼）
     bb(g, -4.64, -4.58, 0.03, 1.78, 0.88, 1.86, MAT.woodD);
     bb(g, -4.66, -4.57, 0.03, 1.84, 0.82, 0.9, MAT.wood); bb(g, -4.66, -4.57, 0.03, 1.84, 1.84, 1.92, MAT.wood);
@@ -1021,7 +1154,6 @@
     bb(g, -4.62, -4.56, 0.25, 1.6, 1.34, 1.38, MAT.wood, false);
     // 门口随手堆的几个纸箱/旧书（“储藏间”伪装）
     bb(g, -4.58, -4.18, 0.03, 0.5, 2.1, 2.5, std(0xc9a273, 0.9)); bb(g, -4.58, -4.25, 0.5, 0.86, 2.12, 2.42, std(0xb89365, 0.9));
-    signPlane(g, '储物间', 0.8, 0.24, -4.62, 2.02, 1.37, -Math.PI / 2, { w: 200, h: 64, bg: '#e8dcc4', fg: '#7a5a3a', size: 40, border: true, borderColor: '#b89a6a' });
     // —— 游戏室 ——
     bb(g, -3.6, 2.2, 0.03, 0.055, 6.0, 9.3, MAT.rugB, false);
     bb(g, -2.0, 1.8, 0, 0.5, 9.15, 9.72, MAT.woodL); c1(-2.0, 1.8, 9.13, 9.74, 0, 0.5, 'tvstand2');
@@ -1033,7 +1165,6 @@
     bb(g, -0.75, 0.75, 0.3, 0.36, 6.2, 7.2, MAT.woodL); bb(g, -0.1, 0.1, 0, 0.3, 6.6, 6.8, MAT.woodD); c1(-0.75, 0.75, 6.2, 7.2, 0, 0.38, 'lowtable');
     bb(g, 2.5, 2.96, 0, 1.55, 6.0, 8.6, MAT.woodD); c1(2.48, 2.98, 5.98, 8.62, 0, 1.55, 'shelf_game');
     for (var gb = 0; gb < 8; gb++) bb(g, 2.54, 2.94, 0.62 + (gb % 2) * 0.42, 0.82 + (gb % 2) * 0.42, 6.15 + (gb % 4) * 0.6, 6.5 + (gb % 4) * 0.6, std(bcols[(gb * 2 + 1) % 6], 0.85), false);
-    signPlane(g, '游戏室', 1.1, 0.32, -1.0, 2.62, 5.64, 0, { w: 256, h: 76, bg: '#eaf6fc', fg: '#2a6a8a', size: 46, border: true, borderColor: '#8ac0d8' });
     // —— 1F 厕所 ——
     bb(g, 5.35, 5.92, 0.42, 0.98, 8.3, 8.95, MAT.white); c1(5.3, 5.96, 8.26, 9.0, 0, 0.98, 'toilet1');
     bb(g, 5.2, 5.9, 0, 0.42, 8.2, 8.9, MAT.white); c1(5.18, 5.92, 8.18, 8.92, 0, 0.45, 'toilet1b');
@@ -1230,11 +1361,8 @@
       var cup = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.14, 10), MAT.bedBlue); cup.position.set(-1.2, BASE + 0.36, 3.55); g.add(cup);
       [[3.5, 0.42], [3.58, 0.46], [3.66, 0.42]].forEach(function (sp) { var spk = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 6), MAT.bedGreen); spk.position.set(-1.2, BASE + sp[1], sp[0]); g.add(spk); });
     })();
-    // 房门：木质门扇（向内打开）、门牌（走廊侧 + 房内侧）
-    var doorLeaf = bb(g, -6.2, -6.13, BASE + 0.02, BASE + 2.1, 2.42, 3.3, std(0xa8764a, 0.62));
-    bb(g, -6.26, -6.1, BASE + 0.78, BASE + 1.02, 3.18, 3.25, MAT.steel, false);
-    signPlane(g, '小方 & 方琪的房间', 1.7, 0.34, -5.4, 5.66, 2.09, Math.PI, { w: 420, h: 84, bg: '#f7ecd8', fg: '#6a4224', size: 44, border: true, borderColor: '#c99a5a' });
-    signPlane(g, '小方 & 方琪的房间', 1.55, 0.32, -5.4, 5.72, 2.41, 0, { w: 420, h: 84, bg: '#f7ecd8', fg: '#6a4224', size: 44, border: true, borderColor: '#c99a5a' });
+    // 小方 & 方琪房门：可开关木门（默认关闭，按 E 开关）
+    H._addDoor(g, { id: 'h17_kids', name: '卧室门', lx: -6.18, lz: 2.25, y0: BASE, w: 1.54, h: 2.15, rotC: 0, rotO: -1.45, col: [-6.2, -4.6, 2.13, 2.37] });
     // 房间挂画（左墙）
     bb(g, RX1 - 0.16, RX1 - 0.12, BASE + 1.35, BASE + 2.3, 7.1, 8.7, MAT.frame, false); bb(g, RX1 - 0.175, RX1 - 0.155, BASE + 1.45, BASE + 2.2, 7.2, 8.6, MAT.screen2, false);
     // 房间暖光（吸顶灯对应两盏点光）
@@ -1290,11 +1418,8 @@
       bb(L, -14.72, -14.66, BASE + 1.4, BASE + 2.2, 5.75, 6.55, MAT.frame, false); bb(L, -14.7, -14.67, BASE + 1.5, BASE + 2.1, 5.85, 6.45, MAT.screen3, false);
       ceilLamp(-13.0, 5.6, 0.44);
       var ll = new THREE.PointLight(0xffe2b4, 0.92, 11, 1.6); ll.position.set(-13.0, F2 - 0.55, 5.6); L.add(ll);
-      // 门扇（向内打开）+ 门牌
-      bb(L, -12.18, -12.1, BASE + 0.02, BASE + 2.1, 1.82, 2.7, std(0xa8764a, 0.62));
-      bb(L, -12.25, -12.16, BASE + 0.78, BASE + 1.02, 2.58, 2.66, MAT.steel, false);
-      signPlane(g, '二楼小客厅', 1.15, 0.3, -12.8, 4.98, 1.595, Math.PI, { w: 300, h: 80, bg: '#f7ecd8', fg: '#6a4224', size: 46, border: true, borderColor: '#c99a5a' });
-      signPlane(g, '二楼小客厅', 1.0, 0.28, -12.8, 4.98, 1.85, 0, { w: 300, h: 80, bg: '#f7ecd8', fg: '#6a4224', size: 46, border: true, borderColor: '#c99a5a' });
+      // R44：二楼小客厅木门（可开关，默认关闭）
+      H._addDoor(g, { id: 'h17_lounge', name: '小客厅门', lx: -13.48, lz: 1.72, y0: BASE, w: 1.34, h: 2.15, rotC: 0, rotO: -1.45, col: [-13.5, -12.1, 1.60, 1.84] });
       // 楼梯口走廊长条地垫 + 西侧死角改成书报角（书架 + 壁灯 + 绿植）
       bb(g, -14.28, -9.7, BASE + 0.006, BASE + 0.024, 1.36, 1.62, MAT.rugA, false);
       bb(g, -14.7, -14.34, BASE, BASE + 1.86, -0.95, 0.85, MAT.woodD); c1(-14.72, -14.32, -0.97, 0.87, BASE, BASE + 1.88, 'h17_shelfland');
@@ -1361,7 +1486,6 @@
     c1(-3.3, -1.9, -3.7, -2.3, BASE, BASE + 0.9, 'arm_p');
     // 挂画
     bb(g, 3.9, 5.9, BASE + 1.3, BASE + 2.3, -1.14, -1.1, MAT.frame, false); bb(g, 4.0, 5.8, BASE + 1.4, BASE + 2.2, -1.12, -1.08, MAT.screen, false);
-    signPlane(g, '爸妈的房间', 1.4, 0.32, 1.3, 5.68, -0.86, 0, { w: 320, h: 80, bg: '#f7efe0', fg: '#6a4a2a', size: 44, border: true, borderColor: '#c99a5a' });
 
     // —— 书房（东侧，走廊尽头）——
     bb(g, 12.8, 14.7, BASE + 0.72, BASE + 0.78, -1.4, 2.4, MAT.woodD); c1(12.8, 14.72, -1.4, 2.4, BASE, BASE + 0.8, 'studydesk');
@@ -1385,7 +1509,6 @@
     bb(g, 9.0, 9.6, BASE, BASE + 0.75, -8.4, -7.8, MAT.woodD); c1(9.0, 9.6, -8.4, -7.8, BASE, BASE + 0.78, 'filecab');
     var globe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), MAT.bedBlue); globe.position.set(9.3, BASE + 1.12, -8.1); globe.castShadow = true; g.add(globe);
     bb(g, 9.27, 9.33, BASE + 0.78, BASE + 0.94, -8.13, -8.07, MAT.woodD, false);
-    signPlane(g, '书房', 0.9, 0.3, 7.86, 5.66, 0.3, -Math.PI / 2, { w: 200, h: 72, bg: '#eef7fb', fg: '#2a6a8a', size: 46, border: true, borderColor: '#8ac0d8' });
 
     // ---------- 室内点光源（只开 5 盏，控制性能）----------
     function pt(x, y, z, color, intensity, dist) { var l = new THREE.PointLight(color, intensity, dist, 1.7); l.position.set(x, y, z); g.add(l); return l; }
@@ -1470,6 +1593,7 @@
     var extWall = new THREE.MeshStandardMaterial({ color: 0x93a5b1, roughness: 0.88, emissive: 0x33404a, emissiveIntensity: 0.18 });
     var extTrim = std(0x7e909c, 0.8);
     var roofMat = new THREE.MeshStandardMaterial({ map: T.roof, color: 0x3d5566, roughness: 0.85, emissive: 0x101c24, emissiveIntensity: 0.16 });
+    roofMat.userData.pbrRole = 'rock'; roofMat.userData.pbrTint = 0x5f7f9a; roofMat.userData.pbrRepeat = [8, 4];
     var roofDark = new THREE.MeshStandardMaterial({ map: T.roof, color: 0x2c3f4c, roughness: 0.88 });
     var gableMat = new THREE.MeshStandardMaterial({ color: 0x8b9ca8, roughness: 0.9, emissive: 0x2c363c, emissiveIntensity: 0.12 });
     var baseMat = std(0x6f787e, 0.92);
@@ -1500,7 +1624,7 @@
 
     // ---------- 1F 外墙 ----------
     wallRun(g, true, -10.0, -13.25, 13.25, 0, FH, 0.5, [
-      { a0: -0.95, a1: 0.95, b0: 0, b1: 2.5 },
+      { a0: -0.95, a1: 0.95, b0: 0, b1: 2.78 },
       { a0: -12.0, a1: -8.6, b0: 0, b1: 2.55 },
       { a0: 4.6, a1: 8.6, b0: 1.1, b1: 2.45 }
     ], extWall, cbf, 'h18_ext');
@@ -1524,14 +1648,11 @@
     fillWindow(g, false, 13.0, -8.0, -5.2, 1.2, 2.45, true);
     fillWindow(g, false, 13.0, 0.5, 4.0, 1.0, 2.45, false);
     fillWindow(g, false, -13.0, 3.0, 7.0, 1.1, 2.45, false);
-    // 后院玻璃移门（餐厅南墙）
-    (function () {
-      var br = std(0x3a464e, 0.55);
-      bb(g, 7.4, 12.0, 0.05, 2.42, 9.9, 10.06, GMWIN_LIT, false);
-      bb(g, 7.4, 7.54, 0, 2.5, 9.86, 10.1, br, false); bb(g, 11.86, 12.0, 0, 2.5, 9.86, 10.1, br, false);
-      bb(g, 9.62, 9.78, 0, 2.5, 9.84, 10.12, br, false);
-      bb(g, 7.4, 12.0, 2.42, 2.6, 9.86, 10.1, br, false); bb(g, 7.4, 12.0, 0, 0.08, 9.86, 10.1, br, false);
-    })();
+    // R44：方方家后院玻璃移门（两扇对开，E 键开关）
+    bb(g, 7.32, 12.08, 2.46, 2.58, 9.88, 10.08, std(0x3a464e, 0.55), false);
+    H._addSlideDoor(g, { id: 'h18_back', name: '后门', y0: 0.03, h: 2.42, z: 9.96, col: [7.4, 12.0, 9.86, 10.08], r: 2.2, panels: [
+      { x: 7.42, w: 2.28, z: 9.99, dx: -2.28 }, { x: 9.72, w: 2.26, z: 9.93, dx: 2.26 }
+    ] });
 
     // ---------- 2F 外墙 / 屋顶 ----------
     wallRun(g, true, -10.0, -13.25, 13.25, FH, F2, 0.5, [], extWall, cbf, 'h18_ext2');
@@ -1615,14 +1736,14 @@
     (function () {
       var dleaf = bb(g, -11.92, -11.85, 0, 2.18, -4.28, -3.42, std(0x4a5a64, 0.55));
       dleaf.position.set(-11.88, 1.09, -3.85); dleaf.rotation.y = 0.95;
-      signPlane(g, '车库', 0.86, 0.28, -11.3, 2.4, -4.07, Math.PI, { w: 220, h: 72, bg: '#33475a', fg: '#ffffff', size: 44 });
     })();
 
     // ---------- 门廊 / 门牌 ----------
     bb(g, -2.4, 2.4, 3.25, 3.42, -12.4, -10.2, roofDark);
     bb(g, -2.1, -1.9, 0, 3.25, -12.15, -11.95, wDD); bb(g, 1.9, 2.1, 0, 3.25, -12.15, -11.95, wDD);
     bb(g, -1.8, 1.8, 0, 0.14, -11.5, -10.25, baseMat); bb(g, -1.3, 1.3, 0, 0.07, -12.1, -11.5, baseMat);
-    var leaf = bb(g, 0.86, 0.95, 0, 2.42, -9.75, -8.85, std(0x4a5a64, 0.55)); leaf.position.set(0.88, 1.21, -9.75); leaf.rotation.y = -1.15;
+    // R44：方方家入户门也改成 E 键可开关门扇
+    H._addDoor(g, { id: 'h18_front', name: '大门', lx: 0.93, lz: -10.0, y0: 0, w: 1.86, h: 2.40, rotC: Math.PI, rotO: Math.PI + 1.62, col: [-0.95, 0.95, -10.14, -9.86], r: 2.2 });
     bb(g, 1.3, 1.42, 2.15, 2.5, -10.33, -10.25, lampC, false);
     signPlane(g, '栖霞 18', 1.25, 0.42, -1.5, 2.1, -10.27, Math.PI, { w: 256, h: 96, bg: '#33475a', fg: '#ffffff', size: 56 });
     bb(g, -12.0, -8.6, 2.58, 2.86, -10.42, -10.08, std(0x9aa2a8, 0.6));
@@ -1799,7 +1920,6 @@
       bb(g, -7.9, -7.3, BASE + 0.78, BASE + 0.82, 9.2, 9.5, MAT.steel, false);
       var wrench = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.2, 8), metal); wrench.rotation.z = Math.PI / 2; wrench.position.set(-7.6, BASE + 0.84, 9.35); g.add(wrench);
     })();
-    signPlane(g, '方方的房间', 1.4, 0.32, -3.0, 5.68, 1.74, 0, { w: 320, h: 80, bg: '#e6eef2', fg: '#2f5a72', size: 44, border: true, borderColor: '#8aa8b8' });
 
     // —— 爸爸房（西北，单人标准床）——
     bb(g, -12.2, -11.0, BASE, BASE + 0.38, -8.8, -6.2, wD); cbf(-12.2, -11.0, BASE, BASE + 0.7, -8.8, -6.2, 'bed_dad');
@@ -1813,7 +1933,6 @@
     chair(g, -5.2, -8.2, 0, sofaC, BASE);
     bb(g, -11.8, -1.2, BASE + 0.03, BASE + 0.055, -8.4, -2.0, rugC, false);
     bb(g, -7.0, -5.0, BASE + 1.3, BASE + 2.3, -1.14, -1.1, MAT.frame, false); bb(g, -6.9, -5.1, BASE + 1.4, BASE + 2.2, -1.12, -1.08, screenC, false);
-    signPlane(g, '爸爸的房间', 1.3, 0.32, -6.0, 5.68, -0.86, Math.PI, { w: 320, h: 80, bg: '#e6eef2', fg: '#3a464e', size: 44, border: true, borderColor: '#9aa8b0' });
 
     // —— 妈妈房（东北，单人标准床 + 梳妆）——
     bb(g, 1.0, 2.2, BASE, BASE + 0.38, -8.8, -6.2, wD); cbf(1.0, 2.2, BASE, BASE + 0.7, -8.8, -6.2, 'bed_mom');
@@ -1827,7 +1946,6 @@
     bb(g, 0.6, 12.2, BASE + 0.03, BASE + 0.055, -8.4, -2.0, rugC2, false);
     pottedPlant(g, 11.6, -7.0, 0.55, BASE);
     bb(g, 4.0, 6.0, BASE + 1.3, BASE + 2.3, -1.14, -1.1, MAT.frame, false); bb(g, 4.1, 5.9, BASE + 1.4, BASE + 2.2, -1.12, -1.08, emat(0xb8c4cc, 0.9, 0x3a444c, 0.16), false);
-    signPlane(g, '妈妈的房间', 1.3, 0.32, 6.0, 5.68, -0.86, Math.PI, { w: 320, h: 80, bg: '#e6eef2', fg: '#5a6470', size: 44, border: true, borderColor: '#a8b4bc' });
 
     // —— 玲阅房（东南，单人床 + 梳妆镜 + 冷色女性化细节）——
     bb(g, 0.6, 1.8, BASE, BASE + 0.38, 3.2, 5.8, wD); cbf(0.6, 1.8, BASE, BASE + 0.7, 3.2, 5.8, 'bed_ly');
@@ -1851,7 +1969,6 @@
     pottedPlant(g, 11.8, 8.6, 0.5, BASE);
     bb(g, 0.6, 12.2, BASE + 0.03, BASE + 0.055, 4.4, 8.6, rugC2, false);
     bb(g, 8.0, 10.0, BASE + 1.3, BASE + 2.3, 1.74, 1.78, MAT.frame, false); bb(g, 8.1, 9.9, BASE + 1.4, BASE + 2.2, 1.72, 1.76, emat(0xb8a8b8, 0.9, 0x342c38, 0.16), false);
-    signPlane(g, '玲阅的房间', 1.4, 0.32, 8.0, 5.68, 1.74, 0, { w: 320, h: 80, bg: '#efeaf2', fg: '#5a4a62', size: 44, border: true, borderColor: '#b8a8c0' });
 
     // ---------- 室内点光源（冷白 / 冷蓝）----------
     function pt(x, y, z, color, intensity, dist) { var l = new THREE.PointLight(color, intensity, dist, 1.7); l.position.set(x, y, z); g.add(l); return l; }
@@ -1925,7 +2042,7 @@
     var paveMat = new THREE.MeshStandardMaterial({ map: T.pave, color: 0xbdb09c, roughness: 0.93 });
     var paveWalk = new THREE.MeshStandardMaterial({ map: U.tex(T.paveCanvas, { repeat: [1.4, 13] }), color: 0xbdb09c, roughness: 0.93 });
     var lawnBase = (M && M.grassFlat) ? M.grassFlat : std(0x8fae74, 1);
-    function lawn(cx, cz, w, d, hex) { var lm = lawnBase.clone(); lm.color.setHex(hex); return bb(G, cx - w / 2, cx + w / 2, 0.02, 0.09, cz - d / 2, cz + d / 2, lm, false, true); }
+    function lawn(cx, cz, w, d, hex) { var lm = lawnBase.clone(); lm.color.setHex(hex).lerp(new THREE.Color(0xdde9cb), 0.46); return bb(G, cx - w / 2, cx + w / 2, 0.02, 0.09, cz - d / 2, cz + d / 2, lm, false, true); }
 
     var hx = H.hx, fx = H.ffx, ZC = H.ZC;
     var FY0 = 955.6, FY1 = 990, BY0 = 1010, BY1 = 1039.2;   // 前院 955.6..990，后院 1010..1039.2
@@ -1942,7 +2059,37 @@
       { cx: -708, num: '栖霞 21', wall: 0xecdfc8, roof: 0x4f6e7e, seed: 29 },
       { cx: -644, num: '栖霞 22', wall: 0xe4d0b0, roof: 0xb25a3c, seed: 31 }
     ];
-    NBS.forEach(function (n) { buildNeighbor(G, n.cx, n.num, n.wall, n.roof, n.seed); });
+    NBS.forEach(function (n, ni) {
+    buildNeighbor(G, n.cx, n.num, n.wall, n.roof, n.seed);
+    // R49：邻居家也有自己的院子和绿化，不再是「只有小方家豪华的荒院」
+    var lawnHue = [0x8fbf7a, 0x86b872, 0x93c27e, 0x89b975, 0x90bd7a][ni % 5];
+    lawn(n.cx - 19.2, 1005.5, 17, 24, lawnHue);
+    lawn(n.cx + 19.2, 1004.5, 17, 22, lawnHue);
+    // 前院两条低矮绿篱花带（门廊两侧留空）
+    [-1, 1].forEach(function (sd) {
+      var hx0 = n.cx + sd * 2.6, hx1 = n.cx + sd * 10.4;
+      bb(G, Math.min(hx0, hx1), Math.max(hx0, hx1), 0.1, 0.36, 991.3, 992.3, std(ni % 2 ? 0x4c8d50 : 0x568f55, 0.94), false);
+      for (var fi = 0; fi < 5; fi++) {
+        var fx = Math.min(hx0, hx1) + 0.8 + fi * ((Math.abs(hx1 - hx0) - 1.6) / 4);
+        var fl = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 5), std([0xf07a8a, 0xf6c94e, 0xf8f0e0, 0xb98ae0, 0xf08a5a][(fi + ni) % 5], 0.75));
+        fl.position.set(fx, 0.48 + (fi % 2) * 0.05, 991.78); G.add(fl);
+      }
+      // 侧院灌木列
+      for (var bi = 0; bi < 6; bi++) {
+        var bz = 994.6 + bi * 3.0;
+        var sh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.46 + (bi % 2) * 0.08, 1), (bi + ni) % 2 ? hedgeMat : hedgeMat2);
+        sh.position.set(n.cx + sd * 12.35, 0.46, bz); sh.castShadow = true; G.add(sh);
+      }
+    });
+    // 侧院树木（每户 2–3 棵，位置随种子错开）
+    if (XF.world.props && XF.world.props.addTree) {
+      var sd2 = (ni % 2) ? 1 : -1;
+      [[sd2 * 17.5, 999.5 + ni * 0.6, 0.88 + (ni % 3) * 0.08], [-sd2 * 18.2, 1006.8 - ni * 0.5, 0.96 + (ni % 2) * 0.1],
+       [sd2 * 25.2, 1013.5, 0.72 + (ni % 2) * 0.1]].forEach(function (t) {
+        XF.world.props.addTree(n.cx + t[0], t[1], t[2]);
+      });
+    }
+  });
 
     // ======================= 小方家 17 号 前院 =======================
     lawn(hx, (FY0 + FY1) / 2, 44, FY1 - FY0, 0x8fbf7a);
@@ -2213,7 +2360,7 @@
       [[gx - 0.3, 1.7], [gx + 0.3, 1.75], [gx, 1.95]].forEach(function (c) { var cu = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), MAT.bedGreen); cu.position.set(c[0], c[1], gz + 0.05); G.add(cu); });
     })();
 
-    // ======================= 邻居院子（草坪 + 越野围栏）=======================
+    // ======================= 邻居院子（草坪 + 高木围栏）=======================
     NBS.forEach(function (n, ni) {
       var cx = n.cx;
       lawn(cx, (FY0 + FY1) / 2, 36, FY1 - FY0, ni % 2 ? 0x8fbf7a : 0x86b871);
@@ -2221,12 +2368,13 @@
       bb(G, cx - 1.3, cx + 1.3, 0.08, 0.12, 961, 993.2, paveWalk, false);
       bb(G, cx + 4.6, cx + 12.6, 0.08, 0.115, 955.6, 993.2, std(0xcfc8ba, 0.92), false);   // 车道（东侧）
       if (XF.world.props) { XF.world.props.addTree(cx + (ni % 2 ? -13 : 13), 976, 1.0); XF.world.props.addTree(cx + (ni % 2 ? 14 : -14), 1028, 1.1); }
-      bb(G, cx - 14, cx + 16, 0.09, 1.0, 1037.6, 1038.2, std(0xcfc8ba, 0.9));   // 后院矮墙
-      XF.world.addBox(cx + 1, 1037.9, 30, 0.6, 0, 1.05, 'yard_wall');
+      bb(G, cx - 14, cx + 16, 0.09, 3.15, 1037.6, 1038.2, std(0x7c5333, 0.9));   // 后院高木墙
+      XF.world.addBox(cx + 1, 1037.9, 30, 0.6, 0, 3.15, 'yard_wall');
     });
 
-    // ======================= 栅栏 / 院门（白栅栏）=======================
-    var fh = 1.05, fg = [];
+    // ======================= 栅栏 / 院门（两个小方高的木栅栏）=======================
+    var fh = 3.15, fg = [];
+    var woodFence = std(0x8a5c37, 0.9), woodPost = std(0x6d4528, 0.88);
     function F(x0, z0, x1, z1) { fg = fg.concat(fenceGeoms(x0, z0, x1, z1, fh)); }
     // 17 号院：前栅栏 z=955.6（车道口 -574.2..-564.6，大门 -562.2..-557.8）
     F(-582, 955.6, -574.2, 955.6); F(-564.6, 955.6, -562.2, 955.6); F(-557.8, 955.6, -538, 955.6);
@@ -2245,9 +2393,9 @@
     });
     // 门柱
     [[-562.4, 955.6], [-557.6, 955.6], [-550.6, 1039.2], [-547.4, 1039.2], [-494.4, 955.6], [-489.6, 955.6], [-484.8, 1039.2], [-481.6, 1039.2]].forEach(function (p) {
-      var post = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.45, 0.42), white); post.position.set(p[0], 0.72, p[1]); post.castShadow = true; G.add(post);
+      var post = new THREE.Mesh(new THREE.BoxGeometry(0.46, fh + 0.35, 0.46), woodPost); post.position.set(p[0], (fh + 0.35) / 2, p[1]); post.castShadow = true; G.add(post);
     });
-    var fenceMesh = new THREE.Mesh(U.mergeGeoms(fg), white); fenceMesh.castShadow = true; fenceMesh.receiveShadow = true; fenceMesh.name = 'home_fence'; G.add(fenceMesh);
+    var fenceMesh = new THREE.Mesh(U.mergeGeoms(fg), woodFence); fenceMesh.castShadow = true; fenceMesh.receiveShadow = true; fenceMesh.name = 'home_fence'; G.add(fenceMesh);
     // 栅栏碰撞（17）——R37：院门洞（x -562.2..-557.8）必须敞开，之前一整块 invisible 碰撞砖挡在门口；车道也别堵
     XF.world.addBox(-578.1, 955.6, 7.8, 0.4, 0, fh, 'f17_frontW');
     XF.world.addBox(-563.4, 955.6, 2.4, 0.4, 0, fh, 'f17_frontMid');
@@ -2322,6 +2470,17 @@
       H.pools[i].uniforms.uTime.value = t;
       H.pools[i].uniforms.uNight.value = night;
       if (window.XF.sky && XF.sky.state && XF.sky.state.sunDir) H.pools[i].uniforms.uSun.value.copy(XF.sky.state.sunDir).normalize();
+    }
+    // R44：门扇开关动画（平滑开关，不瞬移）
+    var dts = dt || 0.016;
+    for (var di = 0; di < H.doors.length; di++) {
+      var d = H.doors[di];
+      if (d.k === d.target) continue;
+      var step = dts * 4.6;
+      if (Math.abs(d.target - d.k) <= step) d.k = d.target; else d.k += (d.target > d.k ? 1 : -1) * step;
+      var e = d.k * d.k * (3 - 2 * d.k);
+      if (d.kind === 'hinge') { d.pivot.rotation.y = d.rotC + (d.rotO - d.rotC) * e; }
+      else { for (var pi = 0; pi < d.parts.length; pi++) { var p = d.parts[pi]; p.obj.position.x = p.x0 + (p.x1 - p.x0) * e; } }
     }
   };
 })();
