@@ -45,7 +45,7 @@
     var slabM = std(0xd8cdb2, 0.75);
     var metalM = std(0x2d373d, 0.5, 0.4);
     var woodM = std(0x8a6a44, 0.6);
-    var glassM = new THREE.MeshStandardMaterial({ color: 0xaad6ea, roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+    var glassM = XF.world.glass.mat('pane');
 
     // 地板 / 天花 / 四面墙
     box(g, W, 0.12, D, 0, -0.06, 0, floorM, false);

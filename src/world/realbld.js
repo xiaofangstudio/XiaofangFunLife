@@ -569,7 +569,7 @@
     if (matWall) return;
     matWall = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.03 });
     matRoom = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-    matGlass = new THREE.MeshStandardMaterial({ color: 0xbfe4f4, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
+    matGlass = XF.world.glass.mat('pane');
     matLoWin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.1 });
   }
   function boxGeoWithUV(w, h, d, floors, uw, ud) {

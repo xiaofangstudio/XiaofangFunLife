@@ -20,7 +20,7 @@
   // 只处理这些顶层分组
   var ROOTS = {
     interiors: 1, kangdao: 1, skycity: 1, skyset: 1, home_lot: 1, story_places: 1,
-    r23_mall: 1, westCoastDetail: 1, city: 1, mall: 1, mallb: 1, scifi: 1, deco: 1
+    r23_mall: 1, westCoastDetail: 1, city: 1, mall: 1, mallb: 1, scifi: 1, deco: 1, waterplay: 1, rental: 1, civic: 1, modern_plus: 1
   };
   var DYN = /(bus|train|carriage|npc|actor|door|lift|elev|escalat|anim|ride|kart|player|fang|cat_|balloon|ferris|wheel|wind|flag|water|rain|snow|sprite)/i;
 
@@ -186,7 +186,7 @@
           if (!o.parent) continue;
           if (o.userData && o.userData.noMerge) continue;
           var root = topRoot(o, scene);
-          if (!root || !ROOTS[root.name]) continue;
+          if (!root || !(ROOTS[root.name] || /^seaport_/.test(root.name))) continue;
           var an = o, ap = o.parent;
           while (ap && ap !== root) { an = ap; ap = ap.parent; }
           anchors.set(o, an);

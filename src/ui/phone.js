@@ -26,10 +26,13 @@
     game: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="7" width="19" height="10" rx="4.5"/><path d="M7 10v4M5 12h4"/><circle cx="15.5" cy="11" r="1" fill="currentColor"/><circle cx="18" cy="13" r="1" fill="currentColor"/></svg>',
     fml: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M8 3l4 3 4-3"/><path d="M10.5 10l4 2.5-4 2.5z" fill="currentColor"/></svg>',
     taxi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l1.6-4.2A2 2 0 0 1 8.5 6.5h7a2 2 0 0 1 1.9 1.3L19 12"/><rect x="3" y="12" width="18" height="6" rx="2"/><path d="M3 15h2M19 15h2"/><circle cx="7.5" cy="18" r="1.6"/><circle cx="16.5" cy="18" r="1.6"/><path d="M10 9.5h4"/></svg>',
+    metro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="15" rx="4"/><path d="M5 11h14M8.5 15h.01M15.5 15h.01M8 18l-2 3M16 18l2 3"/><circle cx="9" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>',
+    bus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M3 12h18M7 18v2M17 18v2"/><circle cx="7.5" cy="15" r="1"/><circle cx="16.5" cy="15" r="1"/><path d="M6 7h12"/></svg>',
     phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
     sms: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H4l2.2-3.1A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 14h4.5"/></svg>',
     contacts: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>',
-    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>'
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>',
+    fyi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 12.3l-8.3 8.3a2 2 0 0 1-2.8 0L3 14.1V3h11.1l6.5 6.5a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/></svg>'
   };
   XF.ui.phoneIcons = IC;
 
@@ -43,6 +46,8 @@
     store: { name: '应用商店', ic: IC.store, bg: 'linear-gradient(135deg,#ffb347,#ff6a88)', pre: true, dock: true },
     delivery: { name: '外卖', ic: IC.delivery, bg: 'linear-gradient(135deg,#ffd23f,#ff8a3c)', pre: true },
     taxi: { name: '飞驰出行', ic: IC.taxi, bg: 'linear-gradient(135deg,#ffd94a,#f7960f)', pre: true, compact: '出行' },
+    metro: { name: '方岛空铁', ic: IC.metro, bg: 'linear-gradient(135deg,#6bd0ff,#2b6ee0)', pre: true, compact: '空铁' },
+    bus: { name: '方岛公交', ic: IC.bus, bg: 'linear-gradient(135deg,#7de3a8,#2f9e6a)', pre: true, compact: '公交' },
     album: { name: '相册', ic: IC.album, bg: 'linear-gradient(135deg,#ff9ad8,#b06cff)', pre: true },
     wallet: { name: '钱包', ic: IC.wallet, bg: 'linear-gradient(135deg,#ffd86b,#e0a020)', pre: true },
     schedule: { name: '课表', ic: IC.schedule, bg: 'linear-gradient(135deg,#7de3a8,#2f9e6a)', pre: true },
@@ -53,6 +58,7 @@
     settings: { name: '设置', ic: IC.settings, bg: 'linear-gradient(135deg,#b3c6d4,#8199ab)', pre: true },
     clock: { name: '时钟', ic: IC.clock, bg: 'linear-gradient(140deg,#7fd6f5,#4a9fd8)', pre: true },
     fml: { name: '方哩方哩', ic: IC.fml, bg: 'linear-gradient(140deg,#ff86bd,#ff5fa2)', pre: true, dock: true, compact: '方哩' },
+    fyi: { name: '方一', ic: IC.fyi, bg: 'linear-gradient(140deg,#ffd84a,#ffb300)', pre: true, compact: '方一', desc: '二手闲置 · 同城面交 · 海鲜直送' },
     games: { name: '游戏中心', ic: IC.game, bg: 'linear-gradient(140deg,#ffa25a,#f0607a)', pre: true, dock: true, compact: '游戏' },
     calculator: { name: '计算器', ic: IC.calculator, bg: 'linear-gradient(135deg,#5a6a80,#2a3444)', pre: true },
     files: { name: '文件', ic: IC.files, bg: 'linear-gradient(135deg,#7aa8e8,#3a66a8)', pre: true }
@@ -137,7 +143,7 @@
     var wrap = el('div'); wrap.id = 'phoneWrap';
     wrap.innerHTML = [
       '<div class="ph-stage">',
-      '  <div class="ph-arm"><i class="ph-palm"></i></div>',
+      '  <div class="ph-arm"></div>',
       '  <div class="phone"><div class="notch"></div><div class="screen" style="background:' + this.wpCss(ps.theme || 0) + '">',
       '    <div class="statusbar"><span id="phTime">08:00</span><div class="right"><span id="phBell" class="ph-bell" title="通知栏">' + IC.bell + '<i id="phBellDot"></i></span><span id="phSignal">▂▄▆█</span><span>5G</span><span id="phBattery">🔋 86%</span></div></div>',
       '    <div class="home" id="phHome"></div>',
@@ -254,6 +260,25 @@
     home.insertBefore(wd, home.firstChild);
     var tk = wd.querySelector('#phTask');
     if (tk) tk.addEventListener('click', function (e) { e.stopPropagation(); self.close(); if (XF.ui.map) XF.ui.map.open(); });
+    // 长按桌面空白处 = 换壁纸（每次下一张，免进设置）
+    try {
+      var sc = this.wrap.querySelector('.phone .screen');
+      if (sc && !sc._wpBound) {
+        sc._wpBound = true;
+        var wt = null;
+        sc.addEventListener('pointerdown', function (e) {
+          if (e.target.closest && e.target.closest('.appicon,input,button,.pw-task,.ph-widget')) return;
+          wt = setTimeout(function () {
+            var ps2 = pstate();
+            ps2.theme = Ph.wpIndex((ps2.theme || 0) + 1);
+            if (XF.game.saveSettings) XF.game.saveSettings();
+            self.close(); self.openPhone(); self.openApp('settings');
+            if (XF.ui.hud) XF.ui.hud.toast('壁纸已换成「' + Ph.WALLPAPERS[Ph.wpIndex(ps2.theme)].name + '」');
+          }, 650);
+        });
+        ['pointerup', 'pointercancel', 'pointermove'].forEach(function (ev) { sc.addEventListener(ev, function () { if (wt) { clearTimeout(wt); wt = null; } }); });
+      }
+    } catch (eW) { }
 
     // 相册回忆条：拍照系统入口
     var album = (G && G.state && G.state.album) || [];
@@ -788,66 +813,306 @@
   };
 
   // ============ 飞驰出行（出租车） ============
+  // R65 交互大修：① 手机内嵌小地图，点哪叫哪（自选点自动吸附到最近道路）
+  // ② 常用地点按距离排序 + 车费/里程 ③ 行程实时进度条 ④ 有单在身时地图上显示车与路线
   Ph.app_taxi = function (body, app) {
-    var self = this, TX = XF.game && XF.game.taxi, G = XF.game, P = XF.player;
+    var TX = XF.game && XF.game.taxi, G = XF.game, P = XF.player;
+    var tab = 'map';           // 'map' 地图选点（默认，点一下就完事）| 'list' 常用地点
+    var picked = null;         // {x, z, name, poi?}
+    var SK = XF.world && XF.world.skycity, EX = XF.world && XF.world.skyExpanse;
+    function dests() { return TX ? TX.destList() : []; }
+    function inSky() { return !!(SK && SK.contains && P && SK.contains(P.x, P.z)); }
+    function roadsNow() {
+      var rs = (XF.data.roads || []).slice();
+      if (inSky() && EX && EX.roads) rs = rs.concat(EX.roads);
+      return rs;
+    }
+    // 小地图覆盖框：路网 + 目的地 + 玩家 + 车（天空王国自动换云基路网）
+    function mbounds() {
+      var xs = [], zs = [], rs = roadsNow();
+      rs.forEach(function (r) { if (r.dir === 'ew') { xs.push(r.from, r.to); zs.push(r.pos); } else { xs.push(r.pos); zs.push(r.from, r.to); } });
+      dests().forEach(function (p) { xs.push(p.x); zs.push(p.z); });
+      if (P) { xs.push(P.x); zs.push(P.z); }
+      if (TX && TX.car && TX.car.visible) { xs.push(TX.car.position.x); zs.push(TX.car.position.z); }
+      var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), z0 = Math.min.apply(null, zs), z1 = Math.max.apply(null, zs);
+      var padX = (x1 - x0) * 0.06 + 80, padZ = (z1 - z0) * 0.06 + 80;
+      return { x0: x0 - padX, x1: x1 + padX, z0: z0 - padZ, z1: z1 + padZ };
+    }
+    function xform(W, H) {
+      var B = mbounds(), s = Math.min(W / (B.x1 - B.x0), H / (B.z1 - B.z0));
+      return { B: B, s: s, ox: (W - (B.x1 - B.x0) * s) / 2, oy: (H - (B.z1 - B.z0) * s) / 2 };
+    }
+    function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+    // 轻量示意地图：海 / 陆 / 路网 / 路线虚线 / 车 / POI 金点 / 选点十字 / 玩家蓝点
+    function drawMap(cv) {
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var W = cv.clientWidth, H = cv.clientHeight;
+      if (!W || !H) return;
+      if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+      var ctx = cv.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var t = xform(W, H), B = t.B, s = t.s;
+      function px(x) { return t.ox + (x - B.x0) * s; }
+      function py(z) { return t.oy + (z - B.z0) * s; }
+      ctx.fillStyle = '#b7dcef'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#f4f9fb';
+      rr(ctx, px(B.x0) + 4, py(B.z0) + 4, (B.x1 - B.x0) * s - 8, (B.z1 - B.z0) * s - 8, 16); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,160,190,.4)'; ctx.lineWidth = 1.5; ctx.stroke();
+      roadsNow().forEach(function (r) {
+        ctx.strokeStyle = r.main ? '#a9bccb' : '#c6d5e0';
+        ctx.lineWidth = r.main ? Math.max(3, (r.hw || 6) * s) : Math.max(1.4, Math.min(3.5, (r.hw || 3) * s));
+        ctx.beginPath();
+        if (r.dir === 'ew') { ctx.moveTo(px(r.from), py(r.pos)); ctx.lineTo(px(r.to), py(r.pos)); }
+        else { ctx.moveTo(px(r.pos), py(r.from)); ctx.lineTo(px(r.pos), py(r.to)); }
+        ctx.stroke();
+      });
+      if (TX && TX.car && TX.car.visible && TX.path && TX.path.length > 1) {
+        ctx.strokeStyle = 'rgba(240,164,26,.65)'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        TX.path.forEach(function (p, i) { i ? ctx.lineTo(px(p.x), py(p.z)) : ctx.moveTo(px(p.x), py(p.z)); });
+        ctx.stroke(); ctx.setLineDash([]);
+        var c = TX.car.position;
+        ctx.fillStyle = '#f0a41a'; ctx.beginPath(); ctx.arc(px(c.x), py(c.z), 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+      }
+      dests().forEach(function (p) {
+        var on = picked && picked.poi === p;
+        ctx.fillStyle = on ? '#f0a41a' : '#e8b64a';
+        ctx.beginPath(); ctx.arc(px(p.x), py(p.z), on ? 6 : 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+      });
+      if (picked && !picked.poi) {
+        var gx = px(picked.x), gy = py(picked.z);
+        ctx.strokeStyle = '#f0a41a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(gx - 9, gy); ctx.lineTo(gx + 9, gy); ctx.moveTo(gx, gy - 9); ctx.lineTo(gx, gy + 9); ctx.stroke();
+        ctx.beginPath(); ctx.arc(gx, gy, 5, 0, Math.PI * 2); ctx.stroke();
+      }
+      if (P) {
+        var mx = px(P.x), my = py(P.z);
+        if (P.yaw !== undefined) {
+          ctx.strokeStyle = 'rgba(14,168,207,.7)'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + Math.sin(P.yaw) * 14, my + Math.cos(P.yaw) * 14); ctx.stroke();
+        }
+        ctx.fillStyle = '#0ea8cf'; ctx.beginPath(); ctx.arc(mx, my, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+      }
+    }
+    // 点击地图 → 世界坐标 → 近处 POI 吸附，其余吸附到最近道路
+    function tapMap(cv, e) {
+      var rect = cv.getBoundingClientRect();
+      var t = xform(rect.width, rect.height), B = t.B, s = t.s;
+      var mx = (e.clientX - rect.left - t.ox) / s + B.x0;
+      var mz = (e.clientY - rect.top - t.oy) / s + B.z0;
+      var best = null, bd = 18 / s;
+      dests().forEach(function (p) { var d = Math.hypot(p.x - mx, p.z - mz); if (d < bd) { bd = d; best = p; } });
+      if (best) picked = { x: best.x, z: best.z, name: best.name, poi: best };
+      else {
+        var sn = TX && TX._snap ? TX._snap(mx, mz) : { x: mx, z: mz };
+        picked = { x: sn.x, z: sn.z, name: '地图选点' };
+      }
+      render();
+    }
+    function rideProgress() {
+      if (!TX || !TX.path || TX.path.length < 2) return null;
+      var rem = 0, total = 0;
+      for (var i = 0; i < TX.path.length - 1; i++) {
+        var d = Math.hypot(TX.path[i + 1].x - TX.path[i].x, TX.path[i + 1].z - TX.path[i].z);
+        total += d;
+        if (i >= TX.wp) rem += d;
+      }
+      return total > 0 ? { p: Math.max(0, Math.min(1, 1 - rem / total)) } : null;
+    }
+    function bar(pc) {
+      return '<div style="height:6px;border-radius:4px;background:rgba(14,168,207,.18);overflow:hidden;margin-top:8px"><div style="height:100%;width:' + Math.round(pc * 100) + '%;background:linear-gradient(90deg,#22c6ea,#f0a41a);transition:width .5s"></div></div>';
+    }
     function render() {
       body.innerHTML = '';
       if (!TX) { body.innerHTML = '<div class="pcard"><small>系统升级中…</small></div>'; return; }
       var s = TX.status();
       var head = el('div', 'pcard');
       head.style.background = 'linear-gradient(135deg,rgba(255,217,74,.22),rgba(247,150,15,.12))';
-      var SK = XF.world && XF.world.skycity, inSky = !!(P && SK && SK.contains && SK.contains(P.x, P.z));
-      var priceLine = inSky
+      var priceLine = inSky()
         ? '起步 12 方币（2 公里）· 之后 1.6 方币/公里 · 天空王国无人驾驶出租车常态'
         : '起步 8 方币（2 公里）· 之后 1.8 方币/公里 · 师傅沿真实道路行驶';
-      head.innerHTML = '<h4>飞驰出行 <span class="tag">方币 ' + s.money + '</span></h4><small>' + priceLine + '</small>';
+      head.innerHTML = '<h4>🚕 飞驰出行 <span class="tag">方币 ' + s.money + '</span></h4><small>' + priceLine + '</small>';
       body.appendChild(head);
       if (s.state === 'idle') {
-        var list = el('div'); list.style.marginTop = '6px';
-        var dests = TX.destList();
-        dests.forEach(function (poi) {
-          var q = P ? TX.quote(P.x, P.z, poi.x, poi.z) : { fare: 8, dist: 0 };
-          var row = el('div', 'prow');
-          row.innerHTML = '<div class="grow" style="font-size:13px"><b>' + poi.name + '</b><br><small style="color:var(--sub)">' + (poi.sub || poi.area || '') + ' · ' + (q.dist / 1000).toFixed(1) + ' 公里 · 约 ' + q.fare + ' 方币</small></div><button class="pbtn small" data-call="' + poi.id + '">叫车</button>';
-          list.appendChild(row);
+        var seg = el('div', 'prow'); seg.style.marginTop = '2px';
+        [['map', '📍 地图选点'], ['list', '📋 常用地点']].forEach(function (tt) {
+          var b = el('button', 'pbtn grow' + (tab === tt[0] ? '' : ' ghost'), tt[1]);
+          b.addEventListener('click', function (e) { e.stopPropagation(); tab = tt[0]; picked = null; render(); });
+          seg.appendChild(b);
         });
-        body.appendChild(list);
-        body.querySelectorAll('[data-call]').forEach(function (b) {
-          b.addEventListener('click', function (e) {
-            e.stopPropagation();
-            var poi = null;
-            TX.destList().forEach(function (p2) { if (p2.id === b.getAttribute('data-call')) poi = p2; });
-            if (poi && TX.hail(poi)) { if (XF.audio && XF.audio.ready) XF.audio.sfx('confirm'); render(); }
+        body.appendChild(seg);
+        if (tab === 'map') {
+          var cvw = el('div', 'pcard'); cvw.style.padding = '8px';
+          var cv = document.createElement('canvas');
+          cv.style.cssText = 'width:100%;height:230px;display:block;border-radius:10px;cursor:crosshair';
+          cvw.appendChild(cv); body.appendChild(cvw);
+          cv.addEventListener('click', function (e) { e.stopPropagation(); tapMap(cv, e); });
+          var hint = el('div', 'pcard');
+          hint.innerHTML = '<small>在地图上<b>点一下</b>就能叫车到那儿（自动吸附到最近道路）；金色圆点是常用地点，蓝色圆点是你。</small>';
+          body.appendChild(hint);
+          if (picked) {
+            var q = P ? TX.quote(P.x, P.z, picked.x, picked.z) : { dist: 0, fare: 8 };
+            var pc = el('div', 'pcard');
+            pc.innerHTML = '<h4>📍 ' + picked.name + (picked.poi ? '' : ' <span class="tag">自选点 · 已吸附道路</span>') + '</h4><small>' + (q.dist / 1000).toFixed(1) + ' 公里 · 预计 <b style="color:var(--gold)">' + q.fare + '</b> 方币</small><div class="prow"><button class="pbtn grow" id="txGo">确认叫车</button><button class="pbtn ghost" id="txUnpick">重选</button></div>';
+            body.appendChild(pc);
+            pc.querySelector('#txGo').addEventListener('click', function (e) {
+              e.stopPropagation();
+              if (TX.hail(picked)) { if (XF.audio && XF.audio.ready) XF.audio.sfx('confirm'); picked = null; render(); }
+            });
+            pc.querySelector('#txUnpick').addEventListener('click', function (e) { e.stopPropagation(); picked = null; render(); });
+          }
+          requestAnimationFrame(function () { drawMap(cv); });
+        } else {
+          // 常用地点：按距离从近到远
+          var lw = el('div', 'pcard'), list = el('div', 'plist');
+          var arr = dests().slice();
+          arr.sort(function (a, b) { return (P ? Math.hypot(a.x - P.x, a.z - P.z) : 0) - (P ? Math.hypot(b.x - P.x, b.z - P.z) : 0); });
+          arr.forEach(function (poi) {
+            var q = P ? TX.quote(P.x, P.z, poi.x, poi.z) : { dist: 0, fare: 8 };
+            var row = el('div', 'prow');
+            row.innerHTML = '<div class="grow" style="font-size:13px"><b>' + poi.name + '</b> <span class="tag">' + (poi.area || poi.sub || '') + '</span><br><small style="color:var(--sub)">' + (q.dist / 1000).toFixed(1) + ' 公里 · 约 ' + q.fare + ' 方币</small></div><button class="pbtn small" data-call="' + poi.id + '">叫车</button>';
+            list.appendChild(row);
           });
-        });
+          lw.appendChild(list); body.appendChild(lw);
+          body.querySelectorAll('[data-call]').forEach(function (b) {
+            b.addEventListener('click', function (e) {
+              e.stopPropagation();
+              var poi = null;
+              dests().forEach(function (p2) { if (p2.id === b.getAttribute('data-call')) poi = p2; });
+              if (poi && TX.hail(poi)) { if (XF.audio && XF.audio.ready) XF.audio.sfx('confirm'); render(); }
+            });
+          });
+        }
       } else {
+        // 有单在身：状态卡 + 实时进度 + 行程地图
+        var prog = rideProgress();
         var card = el('div', 'pcard');
         if (s.state === 'coming') {
-          card.innerHTML = '<h4>🚕 师傅正在赶来</h4><div class="prow"><div class="grow">预计 <b>' + s.eta + '</b> 秒后到达上车点</div></div><div class="prow" style="margin-top:8px"><button class="pbtn ghost grow" id="txCancel">取消订单</button></div>';
+          card.innerHTML = '<h4>🚕 师傅正在赶来</h4><small>预计 <b>' + s.eta + '</b> 秒到达上车点 · 车费约 <b style="color:var(--gold)">' + s.fare + '</b> 方币</small>' + bar(prog ? prog.p : 0) + '<div class="prow"><button class="pbtn ghost grow" id="txCancel">取消订单</button></div>';
         } else if (s.state === 'waiting') {
-          card.innerHTML = '<h4>🚕 车已到达上车点</h4><small>回到游戏，走到黄色出租车旁边按 <b>E</b> 上车</small><div class="prow" style="margin-top:8px"><button class="pbtn ghost grow" id="txCancel">取消订单</button></div>';
+          card.innerHTML = '<h4>🚕 车已到达上车点</h4><small>回到游戏，走到黄色出租车旁按 <b>E</b> 上车（等太久师傅会走）</small><div class="prow"><button class="pbtn ghost grow" id="txCancel">取消订单</button></div>';
         } else if (s.state === 'riding') {
-          card.innerHTML = '<h4>行驶中 → ' + (s.dest ? s.dest.name : '') + '</h4><div class="prow"><div class="grow">预计 <b>' + s.eta + '</b> 秒到达 · 车费约 <b style="color:var(--gold)">' + s.fare + '</b> 方币</div></div><small style="display:block;margin-top:6px;color:var(--sub)">车里可以走动、坐下；靠车门按 E 可中途下车（按已行驶里程计费）</small>';
+          card.innerHTML = '<h4>行驶中 → ' + (s.dest ? s.dest.name : '') + '</h4><small>剩余约 <b>' + s.eta + '</b> 秒 · 到站车费约 <b style="color:var(--gold)">' + s.fare + '</b> 方币</small>' + bar(prog ? prog.p : 0) + '<small style="display:block;margin-top:6px;color:var(--sub)">车里可以走动、坐下（E 起身/坐下）；靠车门按 E 可中途下车（按已行驶里程计费）</small>';
         }
         body.appendChild(card);
-        var cb = body.querySelector('#txCancel');
+        var cb = card.querySelector('#txCancel');
         if (cb) cb.addEventListener('click', function (e) { e.stopPropagation(); TX.cancel(); render(); });
-      }
-      if (s.state !== 'idle') {
-        var foot = el('div', 'pcard');
-        foot.innerHTML = '<small>目的地：<b>' + (s.dest ? s.dest.name : '-') + '</b></small>';
-        body.appendChild(foot);
+        var mv = el('div', 'pcard'); mv.style.padding = '8px';
+        var cv2 = document.createElement('canvas');
+        cv2.style.cssText = 'width:100%;height:180px;display:block;border-radius:10px';
+        mv.appendChild(cv2); body.appendChild(mv);
+        requestAnimationFrame(function () { drawMap(cv2); });
       }
     }
     render();
     this._taxiRerender = render;
-    if (!app._taxiTimer) {
-      app._taxiTimer = setInterval(function () {
-        if (Ph.curApp !== 'taxi' || !Ph.appEl || Ph.appEl !== app) { clearInterval(app._taxiTimer); app._taxiTimer = null; return; }
-        var s2 = TX ? TX.status() : null;
-        if (s2 && s2.state !== 'idle' && s2.state !== 'riding') render();
-      }, 1000);
+    if (app._taxiTimer) clearInterval(app._taxiTimer);
+    app._taxiTimer = setInterval(function () {
+      if (Ph.curApp !== 'taxi' || !Ph.appEl || Ph.appEl !== app) { clearInterval(app._taxiTimer); app._taxiTimer = null; return; }
+      var s2 = TX ? TX.status() : null;
+      if (s2 && s2.state !== 'idle') render(); // R65：riding 态也每秒刷新进度条与车位置
+    }, 1000);
+  };
+
+  // ============ 方岛空铁（环岛线线路 + 实时列车） ============
+  Ph.app_metro = function (body, app) {
+    var T = XF.world && XF.world.transit, P = XF.player;
+    function render() {
+      body.innerHTML = '';
+      if (!T || !T.stations || !T.stations.length) { body.innerHTML = '<div class="pcard"><small>空铁线路加载中…</small></div>'; return; }
+      var head = el('div', 'pcard');
+      head.style.background = 'linear-gradient(135deg,rgba(107,208,255,.24),rgba(43,110,224,.14))';
+      head.innerHTML = '<h4>🚝 方岛空铁 · 环岛线 <span class="tag">倒挂式磁悬浮</span></h4><small>全线 ' + T.stations.length + ' 站 · 环线双向运行 · 站台实时到站预测</small>';
+      body.appendChild(head);
+      // 实时列车卡
+      var cars = el('div', 'pcard'), html = '<h4>实时列车</h4>';
+      (T.fleet || []).forEach(function (tr, i) {
+        var s = tr.st, L = T.length || 1, sMod = ((s.s % L) + L) % L;
+        var next = T.stations[s.next % T.stations.length];
+        var prev = T.stations[(s.next - 1 + T.stations.length) % T.stations.length];
+        var dNext = ((next.s - sMod) + L) % L;
+        html += '<div class="prow"><div class="grow" style="font-size:13px"><b>' + (i + 1) + ' 号列车</b> <span class="tag">' + (s.dwell > 0 ? '停靠中' : (s.speed > 0.5 ? '行驶中' : '待发')) + '</span><br><small style="color:var(--sub)">刚过 ' + prev.name + ' → ' + next.name + ' · 距下一站 ' + Math.round(dNext) + ' m</small></div></div>';
+      });
+      cars.innerHTML = html;
+      body.appendChild(cars);
+      // 线路站点图
+      var map = el('div', 'pcard'), line = '<h4>线路图 · 点站点看下一班</h4>';
+      T.stations.forEach(function (st, i) {
+        var sx = st.px !== undefined ? st.px : st.x, sz = st.pz !== undefined ? st.pz : st.z;
+        var d = P ? Math.hypot(sx - P.x, sz - P.z) : 1e9;
+        var eta = Math.round(T.etaAt ? T.etaAt(st) : -1);
+        var etaTxt = eta < 0 ? '—' : (eta === 0 ? '已进站' : '约 ' + eta + ' 秒');
+        line += '<div class="prow" data-mst="' + i + '" style="cursor:pointer"><div style="width:18px;text-align:center"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + (d < 90 ? '#0ea8cf' : '#8fc6ff') + ';border:2px solid #fff"></span></div><div class="grow" style="font-size:13px"><b>' + st.name + '</b>' + (d < 90 ? ' <span class="tag">离你最近</span>' : '') + '<br><small style="color:var(--sub)">' + Math.round(d) + ' m · 下一班 ' + etaTxt + '</small></div></div>';
+      });
+      map.innerHTML = line;
+      body.appendChild(map);
+      map.querySelectorAll('[data-mst]').forEach(function (row) {
+        row.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var st = T.stations[parseInt(row.getAttribute('data-mst'), 10)];
+          if (XF.ui.hud) XF.ui.hud.toast('🚝 ' + st.name + ' · 下一班约 ' + Math.max(0, Math.round(T.etaAt ? T.etaAt(st) : 0)) + ' 秒 · 到站台按 E 上车');
+        });
+      });
     }
+    render();
+    app._metroTimer = setInterval(function () {
+      if (Ph.curApp !== 'metro' || Ph.appEl !== app) { clearInterval(app._metroTimer); app._metroTimer = null; return; }
+      render();
+    }, 1000);
+  };
+
+  // ============ 方岛公交（B1 滨海环线 · 实时车辆位置） ============
+  Ph.app_bus = function (body, app) {
+    var B = XF.world && XF.world.busline, P = XF.player;
+    function nextStop(s) {
+      if (!B || !B.stops || !B.stops.length) return null;
+      var L = B.loopLen || 1e9, best = null, bd = 1e9;
+      B.stops.forEach(function (st) { var d = ((st.s - s) % L + L) % L; if (d > 3 && d < bd) { bd = d; best = { st: st, d: d }; } });
+      return best;
+    }
+    function render() {
+      body.innerHTML = '';
+      if (!B || !B.stops || !B.stops.length) { body.innerHTML = '<div class="pcard"><small>公交信息加载中…</small></div>'; return; }
+      var head = el('div', 'pcard');
+      head.style.background = 'linear-gradient(135deg,rgba(125,227,168,.24),rgba(47,158,106,.14))';
+      head.innerHTML = '<h4>🚌 B1 滨海环线 <span class="tag">实时位置</span></h4><small>' + B.stops.length + ' 站环线 · 共 ' + B.buses.length + ' 辆在跑 · ' + Math.round(B.loopLen || 0) + ' m 全程</small>';
+      body.appendChild(head);
+      // 实时车辆
+      var cars = el('div', 'pcard'), html = '<h4>当前车辆到哪了</h4>';
+      B.buses.forEach(function (b, i) {
+        var ns = nextStop(b.s), stopped = b.wait > 0 && B.stops[b.atStop];
+        var dist = P ? Math.round(Math.hypot(b.obj.position.x - P.x, b.obj.position.z - P.z)) : 0;
+        html += '<div class="prow"><div class="grow" style="font-size:13px"><b>' + (i + 1) + ' 号车</b> <span class="tag">' + (stopped ? '停靠 · ' + B.stops[b.atStop].name : '行驶中') + '</span><br><small style="color:var(--sub)">' + (stopped ? '正在上下客' : ('下一站 ' + (ns ? ns.st.name : '—') + ' · 还有 ' + (ns ? Math.round(ns.d) : '—') + ' m')) + ' · 离你 ' + dist + ' m</small></div></div>';
+      });
+      cars.innerHTML = html;
+      body.appendChild(cars);
+      // 站点列表 + 最近到站预测
+      var L = B.loopLen || 1e9, map = el('div', 'pcard'), line = '<h4>站点 · 到站预测</h4>';
+      B.stops.forEach(function (st, i) {
+        var d = P ? Math.hypot(st.x - P.x, st.z - P.z) : 1e9;
+        var eta = 1e9;
+        B.buses.forEach(function (b) { var dd = ((st.s - b.s) % L + L) % L; if (dd < eta) eta = dd; });
+        var sec = Math.max(0, Math.round((eta - 40) / 7.5)); // 7.5 m/s，停靠约 40m 等效减速
+        line += '<div class="prow" style="cursor:pointer" data-bst="' + i + '"><div style="width:18px;text-align:center"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + (d < 90 ? '#0ea8cf' : '#66c99b') + ';border:2px solid #fff"></span></div><div class="grow" style="font-size:13px"><b>' + st.name + '</b>' + (d < 90 ? ' <span class="tag">离你最近</span>' : '') + '<br><small style="color:var(--sub)">' + Math.round(d) + ' m · 最近一班约 ' + sec + ' 秒</small></div></div>';
+      });
+      map.innerHTML = line;
+      body.appendChild(map);
+      map.querySelectorAll('[data-bst]').forEach(function (row) {
+        row.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var st = B.stops[parseInt(row.getAttribute('data-bst'), 10)];
+          if (XF.ui.hud) XF.ui.hud.toast('🚌 ' + st.name + ' · B1 滨海环线 · 到站后靠近车门按 E 上车');
+        });
+      });
+    }
+    render();
+    app._busTimer = setInterval(function () {
+      if (Ph.curApp !== 'bus' || Ph.appEl !== app) { clearInterval(app._busTimer); app._busTimer = null; return; }
+      render();
+    }, 1000);
   };
 
   // ============ 相机 ============
@@ -1108,6 +1373,73 @@
       var inp2 = body.querySelector('#phFmlDmk'); inp2.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') send(); });
     }
     list();
+  };
+
+  // ============ 方一（二手闲置 / 同城） ============
+  Ph.app_fyi = function (body, app) {
+    var ps = pstate(), self = this;
+    var DEF = [
+      { t: '九成新山地车 · 26 寸', p: 180, s: '阿强', d: '栖霞社区', ic: '🚲', n: '骑了半年，链条刚上过油，送车锁。', tag: '自提' },
+      { t: '方岛学院 · 高等数学笔记（手写）', p: 25, s: '小雨', d: '学城', ic: '📒', n: '期末 92 分，重点都画了。', tag: '包邮' },
+      { t: '海钓竿 + 轮子一套', p: 120, s: '老陈', d: '渔人码头', ic: '🎣', n: '用了两次，海边自提，可以教绑钩。', tag: '自提' },
+      { t: '小方同款渔夫帽', p: 18, s: '阿婆', d: '老城区', ic: '🧢', n: '全新，买大了。', tag: '面交' },
+      { t: 'Switch 游戏卡 · 方块跳跳乐', p: 95, s: '方方', d: '数码港', ic: '🎮', n: '通关了，卡带完好。', tag: '包邮' },
+      { t: '多肉盆栽（三盆）', p: 30, s: '青禾', d: '青禾花店', ic: '🪴', n: '好养活，带盆。', tag: '自提' },
+      { t: '考研英语真题 2020–2025', p: 40, s: '阿明', d: '学院站', ic: '📚', n: '有少量笔记，不影响使用。', tag: '包邮' },
+      { t: '机械键盘 · 青轴', p: 140, s: '阿杰', d: '数码港', ic: '⌨️', n: '手感很好，就是有点吵，换了静音轴。', tag: '面交' },
+      { t: '海边冲浪板 7 尺', p: 260, s: '浪人', d: '东滩', ic: '🏄', n: '板面有点划痕，打过蜡，适合新手。', tag: '自提' },
+      { t: '方岛之眼夜场票 ×2', p: 60, s: '小鹿', d: '方岛之眼', ic: '🎡', n: '周六晚的票，去不了了。', tag: '电子票' }
+    ];
+    if (!ps.fyi || !ps.fyi.length) ps.fyi = DEF.slice();
+    var tab = 'near';
+    function render() {
+      var h = '<div class="pcard" style="background:linear-gradient(120deg,rgba(255,210,60,.22),rgba(255,180,40,.12))"><h4>方一 · 闲置换闲</h4><small>附近 ' + ps.fyi.length + ' 件闲置 · 同城面交更放心</small><div class="prow" style="margin-top:8px"><button class="pbtn small' + (tab === 'near' ? '' : ' ghost') + '" data-tab="near">附近</button><button class="pbtn small' + (tab === 'pub' ? '' : ' ghost') + '" data-tab="pub">发布</button><button class="pbtn small' + (tab === 'mine' ? '' : ' ghost') + '" data-tab="mine">我的</button></div></div>';
+      if (tab === 'pub') {
+        h += '<div class="pcard"><h4>发布闲置</h4><small>写个标题和价格，同城的人就能看到（会存进手机）</small><div class="prow" style="margin-top:8px;flex-direction:column;align-items:stretch;gap:8px"><input id="fyiT" placeholder="宝贝标题，比如：九成新台灯" style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:10px;color:#fff;padding:8px;font-family:var(--font)"><input id="fyiP" placeholder="价格（方币）" inputmode="numeric" style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:10px;color:#fff;padding:8px;font-family:var(--font)"><input id="fyiD" placeholder="描述（可选）" style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:10px;color:#fff;padding:8px;font-family:var(--font)"><button class="pbtn" id="fyiPub">发布</button></div></div>';
+      } else {
+        h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 0 8px">';
+        ps.fyi.forEach(function (it, i) {
+          if (tab === 'mine' && it.s !== '我') return;
+          h += '<div class="pcard" data-it="' + i + '" style="margin:0;padding:8px;cursor:pointer"><div style="font-size:34px;text-align:center;line-height:1.2">' + (it.ic || '📦') + '</div><div style="font-size:12px;line-height:1.35;height:34px;overflow:hidden;margin-top:4px">' + it.t + '</div><div style="color:#ffd76a;font-weight:700;font-size:15px;margin-top:2px">¥' + it.p + '</div><small style="font-size:10px;color:#9fb4c2">' + (it.sold ? '已拍下' : it.s + ' · ' + it.d) + '</small></div>';
+        });
+        h += '</div>';
+      }
+      body.innerHTML = h;
+      body.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); tab = b.getAttribute('data-tab'); render(); }); });
+      body.querySelectorAll('[data-it]').forEach(function (c) {
+        c.addEventListener('click', function (e) { e.stopPropagation(); var it = ps.fyi[parseInt(c.getAttribute('data-it'), 10)]; if (it) detail(it); });
+      });
+      var pb = body.querySelector('#fyiPub');
+      if (pb) pb.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var t = body.querySelector('#fyiT').value.trim(), p = parseInt(body.querySelector('#fyiP').value, 10), d = body.querySelector('#fyiD').value.trim();
+        if (!t) { if (XF.ui.hud) XF.ui.hud.toast('先写个标题吧'); return; }
+        if (!(p > 0)) { if (XF.ui.hud) XF.ui.hud.toast('价格要大于 0'); return; }
+        ps.fyi.unshift({ t: t, p: p, s: '我', d: '方岛', ic: '📦', n: d || '闲置转让，同城自提。', tag: '面交' });
+        if (XF.game.saveSettings) XF.game.saveSettings();
+        tab = 'near'; render();
+        if (XF.ui.hud) XF.ui.hud.toast('已发布到方一 · 等有缘人');
+      });
+    }
+    function detail(it) {
+      body.innerHTML = '<div class="pcard" style="text-align:center;padding:18px 10px"><div style="font-size:64px">' + (it.ic || '📦') + '</div><h4 style="margin:8px 0 2px">' + it.t + '</h4><div style="font-size:22px;color:#ffd76a;font-weight:800">¥' + it.p + '</div><small>' + it.s + ' · ' + it.d + ' · ' + it.tag + '</small></div><div class="pcard"><h4>描述</h4><small>' + it.n + '</small></div><div class="prow"><button class="pbtn small ghost" id="fyiBack">‹ 返回</button><button class="pbtn grow" id="fyiBuy">' + (it.sold ? '已拍下' : '拍下 · 面交') + '</button></div>';
+      body.querySelector('#fyiBack').addEventListener('click', function (e) { e.stopPropagation(); render(); });
+      var b = body.querySelector('#fyiBuy');
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (it.sold) { if (XF.ui.hud) XF.ui.hud.toast('这件已经卖掉啦'); return; }
+        if (it.s === '我') { if (XF.ui.hud) XF.ui.hud.toast('这是你自己发布的呀'); return; }
+        if (!XF.game.spend(it.p)) { if (XF.ui.hud) XF.ui.hud.toast('方币不够，先去打点工吧'); return; }
+        it.sold = true;
+        ps.installed = ps.installed; // 保持结构
+        if (XF.game.saveSettings) XF.game.saveSettings();
+        if (XF.audio && XF.audio.ready) XF.audio.sfx('coin');
+        if (XF.ui.hud) XF.ui.hud.toast('已拍下「' + it.t + '」 · 约好在 <b>' + it.d + '</b> 面交');
+        render();
+        setTimeout(function () { if (self.open && self.curApp === 'fyi') detail(it); }, 300);
+      });
+    }
+    render();
   };
 
   // 状态栏 & 外部触发

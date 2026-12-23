@@ -18,22 +18,29 @@
   RL._known = null; RL._inited = false;
 
   // 每种表面的：scale=每米平铺次数, str=细节强度, bump=凹凸强度, rough=粗糙度扰动
+  // R67：凹凸整体加强一档——用户明确要求「开了材质包完全不准有光滑的东西」，
+  // 砖墙、石材、铺地、沥青都要能在斜光下看出明显起伏。
   var SURF = RL.SURF = {
-    brick: { scale: 0.52, str: 1.00, bump: 0.065, rough: 0.18 },
-    stone: { scale: 0.42, str: 0.95, bump: 0.070, rough: 0.16 },
-    rooftile: { scale: 0.62, str: 1.00, bump: 0.080, rough: 0.16 },
-    wood: { scale: 0.62, str: 0.95, bump: 0.060, rough: 0.14 },
-    plaster: { scale: 0.58, str: 1.00, bump: 0.030, rough: 0.12 },
-    concrete: { scale: 0.50, str: 0.95, bump: 0.032, rough: 0.12 },
-    paving: { scale: 0.42, str: 0.95, bump: 0.045, rough: 0.12 },
+    brick: { scale: 0.52, str: 1.00, bump: 0.125, rough: 0.20 },
+    stone: { scale: 0.42, str: 0.95, bump: 0.130, rough: 0.18 },
+    rooftile: { scale: 0.62, str: 1.00, bump: 0.135, rough: 0.18 },
+    wood: { scale: 0.62, str: 0.95, bump: 0.100, rough: 0.16 },
+    plaster: { scale: 0.58, str: 1.00, bump: 0.058, rough: 0.14 },
+    concrete: { scale: 0.50, str: 0.95, bump: 0.062, rough: 0.14 },
+    paving: { scale: 0.42, str: 0.95, bump: 0.105, rough: 0.14 },
     metal: { scale: 0.62, str: 0.62, bump: 0.016, rough: 0.10 },
-    grass: { scale: 0.34, str: 0.88, bump: 0.050, rough: 0.12 },
-    foliage: { scale: 0.46, str: 1.00, bump: 0.070, rough: 0.12 },
-    sand: { scale: 0.30, str: 0.72, bump: 0.032, rough: 0.08 },
-    rock: { scale: 0.28, str: 1.00, bump: 0.11, rough: 0.14 },
+    grass: { scale: 0.34, str: 0.88, bump: 0.075, rough: 0.14 },
+    foliage: { scale: 0.46, str: 1.00, bump: 0.080, rough: 0.12 },
+    sand: { scale: 0.30, str: 0.72, bump: 0.052, rough: 0.10 },
+    rock: { scale: 0.28, str: 1.00, bump: 0.150, rough: 0.16 },
     fabric: { scale: 1.60, str: 0.48, bump: 0.016, rough: 0.00 },
-    asphalt: { scale: 0.26, str: 0.75, bump: 0.028, rough: 0.08 }
+    asphalt: { scale: 0.26, str: 0.75, bump: 0.060, rough: 0.10 },
+    // 幕墙玻璃：真正的镜面反射，但板面有一点点波纹起伏，不是一块纯色塑料
+    glazing: { scale: 0.75, str: 0.10, bump: 0.030, rough: 0.05 }
   };
+  // 不透明表面统一粗糙度下限：杜绝「开材质包还是抛光塑料」的观感（玻璃/金属另有分支）
+  var ROUGH_FLOOR = { glazing: 0.46, metal: 0.38, fabric: 0.85, sand: 0.8 };
+  var ROUGH_DEFAULT = 0.66;
 
   // 只给这些材质挂环境反射（强度）
   var ENV_I = { glass: 1.55, water: 1.30, metal: 1.05, chrome: 1.5 };
@@ -122,6 +129,9 @@
     if (h >= 0.45 && h <= 0.72) {
       if (rough < 0.22) return 'glass';
       if (l > 0.62 && s < 0.55) return 'plaster';
+      // 蓝灰/青灰的中深色立面：按幕墙玻璃处理（镜面反射 + 板面细波纹），
+      // 不再是「贴上去的纯色色块」
+      if (s > 0.18 && l > 0.18 && l < 0.64) return 'glazing';
       return 'plaster';
     }
     // 紫 / 粉
@@ -205,15 +215,26 @@
     '  }'
   ].join('\n');
 
-  function upgradeMaterial(m, type) {
+  function upgradeMaterial(m, type, opts) {
+    opts = opts || {};
     var s = SURF[type];
     var tex = XF.realismTex && XF.realismTex.tex ? XF.realismTex.tex[type] : null;
+    if (!tex && type === 'glazing') tex = XF.realismTex && XF.realismTex.tex ? XF.realismTex.tex.plaster : null;
     if (!s || !tex || m.userData.rl) return false;
     m.userData.rl = type;
+    // 粗糙度下限：材质包开启后不允许出现抛光塑料面
+    if (!opts.bumpOnly) {
+      var rf = ROUGH_FLOOR[type] === undefined ? ROUGH_DEFAULT : ROUGH_FLOOR[type];
+      if (m.roughness === undefined || m.roughness < rf) m.roughness = rf;
+    }
     // R45 墙体修复：顶点色墙体（realbld matWall / 合并楼体）改用低对比细颗粒抹灰，
     // 避免原来 1.0 强度 + 0.58 世界尺度的程序噪声在整面墙上形成「一块深一块浅、像没贴完」的脏斑。
     var vc = !!m.vertexColors;
-    var uScale = vc ? 0.33 : s.scale, uStr = vc ? 0.38 : s.str, uBump = vc ? 0.010 : s.bump, uRough = vc ? 0.07 : s.rough;
+    var uScale = (vc ? 0.33 : s.scale) * (opts.bumpOnly ? 0.8 : 1.0);
+    // bumpOnly：已经有真实立面贴图的材质只注入凹凸/粗糙起伏，绝不再乘一层底色噪声
+    var uStr = opts.bumpOnly ? 0.0 : (vc ? 0.38 : s.str);
+    var uBump = (opts.bumpOnly ? s.bump * 0.85 : s.bump) * (vc && !opts.bumpOnly ? 0.34 : 1.0);
+    var uRough = (vc ? 0.07 : s.rough) * (opts.bumpOnly ? 0.75 : 1.0);
     m.onBeforeCompile = function (shader) {
       shader.uniforms.uRLMap = { value: tex };
       shader.uniforms.uRLScale = { value: uScale };
@@ -290,11 +311,23 @@
       // 发光体 / 半透明特效不贴纹理
       var em = m.emissive;
       if (em && (em.r + em.g + em.b) > 0.25 && (m.emissiveIntensity === undefined || m.emissiveIntensity > 0.45)) { RL.stats.skipped++; return; }
-      // 已有贴图的材质（窗户立面、招牌、地面贴图等）：保留原贴图，再叠加一层写实表面细节（默认抹灰，按名字选类型）
       var hadMap = !!m.map;
-      // R45：已经有真实 PBR 贴图的材质（pbr_pack 路面/人行道/草地/木地板/立面）不再叠程序噪声，
-      // 否则两套纹理相乘会出现「颜色不纯、拼贴断开」的观感；只做玻璃/金属反射即可。
-      if (hadMap) { RL.stats.skipped++; return; }
+      var hint = nameChain(o);
+      // R67：带贴图的立面（窗格/砖墙/铺装/招牌底）以前被整体跳过，结果墙砖完全平的。
+      // 现在给它们注入「只改法线 + 粗糙起伏」的凹凸档：底色贴图分毫不动，但斜光下能看出砖缝起伏。
+      if (hadMap) {
+        var ht = classify(m, o, hint);
+        m.userData.rlSeen = true;
+        if (ht === 'glass' || ht === 'glazing') {
+          // 贴图做的幕墙：补环境反射，玻璃才有「从外面能看到天」的镜面感
+          addEnv(m, 'glass');
+        } else if (ht && ht !== 'water' && ht !== 'metal' &&
+          m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile) {
+          upgradeMaterial(m, ht, { bumpOnly: true });
+        }
+        RL.stats.skipped++;
+        return;
+      }
       // 尺寸过小的零件不做纹理（按网格判断，不污染共享材质）
       try {
         var g = o.geometry;
@@ -329,18 +362,20 @@
         if (tr) addEnv(m, tr);
         return;
       }
-      var hint = nameChain(o);
       var type = classify(m, o, hint);
       if (hadMap && !type) type = 'plaster';
       if (!type) { RL.stats.skipped++; return; }
-      if (type === 'glass' || type === 'water') {
-        // 不透明却被分类成玻璃/水：按粗糙度决定是否只加环境反射
-        if ((m.roughness === undefined ? 0.8 : m.roughness) < 0.3) { addEnv(m, type); return; }
+      if (type === 'glass') {
+        // 不透明却被分类成玻璃：真正镜面（粗糙度极低）的只加反射，其余按幕墙玻璃升级
+        if ((m.roughness === undefined ? 0.8 : m.roughness) < 0.3) { addEnv(m, 'glass'); return; }
+        type = 'glazing';
+      } else if (type === 'water') {
         type = 'plaster';
       }
       if (upgradeMaterial(m, type)) {
         count++;
-        if (ENV_I[type] && type === 'metal' && (m.roughness === undefined || m.roughness < 0.55)) addEnv(m, 'metal');
+        if (type === 'glazing') addEnv(m, 'glass');
+        else if (ENV_I[type] && type === 'metal' && (m.roughness === undefined || m.roughness < 0.55)) addEnv(m, 'metal');
         else if (type === 'paving' || type === 'stone' || type === 'plaster') {
           // 抛光石材/亮面地砖：粗糙度很低时给一点反射
           if ((m.roughness !== undefined && m.roughness < 0.34) || (m.metalness || 0) > 0.35) addEnv(m, 'chrome');

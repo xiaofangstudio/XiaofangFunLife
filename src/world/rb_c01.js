@@ -16,7 +16,7 @@
 
   var ROOM_MAT = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   var FRAME_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.18 });
-  var GLASS_MAT = new THREE.MeshStandardMaterial({ color: 0xbfe4f4, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide });
+  var GLASS_MAT = XF.world.glass.mat('pane');
 
   // ------------------------------------------------------------------
   // 立面批次构建器：在一个世界坐标系里累积 窗框/房间/玻璃 三类缓冲

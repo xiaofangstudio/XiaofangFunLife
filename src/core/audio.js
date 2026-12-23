@@ -55,11 +55,13 @@
       wind.connect(wf); wf.connect(wg); wg.connect(A.gAmb); wind.start();
       A._wind = wg;
 
-      // 雨
+      // 雨（R63：白噪声直通高通=刺耳"吸尘器"底噪。改带通(1.5k~3.4k)削掉毛刺高频，音量减半，
+      // 并在 updateAmbient 里叠随机"雨点脉动"包络，听感是淅淅沥沥而不是恒定嘶嘶声）
       var rain = ctx.createBufferSource(); rain.buffer = buf; rain.loop = true;
-      var rf = ctx.createBiquadFilter(); rf.type = 'highpass'; rf.frequency.value = 1400;
+      var rf = ctx.createBiquadFilter(); rf.type = 'highpass'; rf.frequency.value = 1500;
+      var rf2 = ctx.createBiquadFilter(); rf2.type = 'lowpass'; rf2.frequency.value = 3400; rf2.Q.value = 0.5;
       var rg = ctx.createGain(); rg.gain.value = 0;
-      rain.connect(rf); rf.connect(rg); rg.connect(A.gAmb); rain.start();
+      rain.connect(rf); rf.connect(rf2); rf2.connect(rg); rg.connect(A.gAmb); rain.start();
       A._rainGain = rg;
 
       A.ready = true;
@@ -127,6 +129,8 @@
       case 'ok': tone(523, 0.1, 'sine', 0.12); tone(659, 0.1, 'sine', 0.12, 0.08); tone(784, 0.2, 'sine', 0.12, 0.16); break;
       case 'fail': tone(330, 0.14, 'triangle', 0.12, 0, 240); tone(220, 0.25, 'triangle', 0.1, 0.12, 160); break;
       case 'type': tone(1500 + Math.random() * 300, 0.02, 'square', 0.025); break;
+      case 'horn': tone(392, 0.28, 'square', 0.09); tone(329.6, 0.28, 'square', 0.07, 0.02); break;
+      case 'splash': noise(0.34, 0.22, 900, 'lowpass'); noise(0.18, 0.1, 2400, 'highpass', 0.02); break;
     }
   };
 
@@ -136,7 +140,17 @@
     if (!A.ready) return;
     var c = XF.clock;
     // 雨声
-    if (A._rainGain) A._rainGain.gain.value = 0.22 * (c.rain || 0) * (0.7 + 0.3 * Math.sin(A.ctx.currentTime * 0.7));
+    // 雨声（R63：基础音量 0.22→0.09，叠三层慢速起伏 + 随机脉动，模拟雨点疏密，
+    // 消灭恒定白噪的"吸尘器感"；基线 0.65 是为了让雨有存在感但不糊对话）
+    if (A._rainGain) {
+      var t3 = A.ctx.currentTime;
+      var pulse = A._rainPulse || (A._rainPulse = { t: 0, v: 0.75 });
+      pulse.t -= dt;
+      if (pulse.t <= 0) { pulse.t = 0.25 + Math.random() * 0.6; pulse.v = 0.55 + Math.random() * 0.5; }
+      pulse.v += (0.75 - pulse.v) * Math.min(1, dt * 1.8);
+      var wave = 0.82 + 0.12 * Math.sin(t3 * 0.5) + 0.06 * Math.sin(t3 * 2.1 + 1.3);
+      A._rainGain.gain.value = 0.09 * (c.rain || 0) * wave * pulse.v;
+    }
     // 风声随天气
     // 原来有个 0.03 常驻底噪，无风时也在响，听久了像机箱风扇——去掉基线，只在真有风时出声
     if (A._wind) A._wind.gain.value = 0.11 * Math.max(0, (c.wind || 0) - 0.18);

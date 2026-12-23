@@ -23,10 +23,13 @@
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #060c14; color: var(--text); font-family: var(--font); font-size: 15px; user-select: none; }
 #app { position: fixed; inset: 0; overflow: hidden; }
 #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
-#ui { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+/* R63：#ui 10 → 150。此前整个 UI 层（含设置/存档模态）都压在标题层 #title(z100) 之下——
+   标题界面开设置，面板被标题盖住、点击全被标题吃掉，就是"主界面设置没法调"的根因。
+   模态自身的 z-index(3000) 只在 #ui 堆叠上下文内有效，抬 #ui 才真正高于标题。 */
+#ui { position: absolute; inset: 0; pointer-events: none; z-index: 150; }
 #ui > * { pointer-events: none; }
 #ui .pe { pointer-events: auto; }
-#fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 90; transition: opacity .3s ease; }
+#fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 200; transition: opacity .3s ease; }
 #fade.on { opacity: 1; pointer-events: auto; }
 #fade.white { background: #eef7ff; }
 .hidden { display: none !important; }
@@ -196,7 +199,9 @@ svg { display: block; }
 #dialogue .next { margin-top: 8px; text-align: right; font-size: 12px; color: var(--sub); letter-spacing: .08em; }
 
 /* ============ 模态通用 ============ */
-.modal-mask { position: absolute; inset: 0; z-index: 60; background: rgba(3, 8, 15, .55); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; animation: fadeIn .18s ease both; pointer-events: auto; }
+/* R63：z-index 60 → 105。标题层 #title 是 100，此前设置/存档等模态(60)在标题界面被标题层整个盖住——
+   "主界面设置点不动"就是它。105 高于标题层、低于加载层(120)。 */
+.modal-mask { position: absolute; inset: 0; z-index: 105; background: rgba(3, 8, 15, .55); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; animation: fadeIn .18s ease both; pointer-events: auto; }
 .modal { position: relative; background: var(--glass-2); backdrop-filter: blur(24px) saturate(1.3); border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 40px 90px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .08); animation: panelIn .24s var(--ease) both; }
 .modal .mhead { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px 14px; border-bottom: 1px solid var(--line); }
 .modal .mhead h2 { margin: 0; font-size: 20px; letter-spacing: .1em; }
@@ -752,8 +757,10 @@ body.phone-open #hud, body.os-open #hud, body.os-open #tutBanner, body.phone-ope
 #phoneWrap::before, #phoneWrap::after { display: none !important; }
 #phoneWrap .ph-stage { position: absolute; left: clamp(18px, 6.5vw, 130px); top: 50%; transform: translateY(-50%); pointer-events: auto; }
 #phoneWrap .phone { position: relative; z-index: 2; width: 360px; height: 720px; max-height: 88vh; transform-origin: 18% 84%; animation: phPullOut .56s cubic-bezier(.18,.92,.24,1) both; }
-#phoneWrap .ph-arm { position: absolute; z-index: 1; left: -78px; bottom: -172px; width: 126px; height: 340px; border-radius: 46px 46px 34px 34px; background: linear-gradient(158deg, #55e8ff 0%, #1fc6ea 42%, #0d9cc4 100%); box-shadow: inset -12px -8px 0 rgba(5,92,124,.28), inset 10px 10px 0 rgba(255,255,255,.22), 0 26px 40px rgba(0,0,0,.35); transform: rotate(23deg); animation: phArmRise .58s cubic-bezier(.18,.92,.24,1) both; }
-#phoneWrap .ph-arm::after { content: ''; position: absolute; left: 2px; top: -30px; width: 82px; height: 92px; border-radius: 28px; background: linear-gradient(150deg, #6cecff 0%, #23c8ea 58%, #0e9fc7 100%); box-shadow: inset -8px -8px 0 rgba(5,92,124,.22), inset 8px 8px 0 rgba(255,255,255,.24); transform: rotate(-10deg); }
+/* 小方没有手臂：只有一只方块手（青蓝色的方块）从下方托着手机 */
+#phoneWrap .ph-arm { position: absolute; z-index: 1; left: -44px; bottom: -96px; width: 116px; height: 116px; border-radius: 26px; background: linear-gradient(150deg, #5fe9ff 0%, #23c9ec 46%, #0c95bd 100%); box-shadow: inset -10px -10px 0 rgba(5,92,124,.30), inset 9px 9px 0 rgba(255,255,255,.26), 0 22px 34px rgba(0,0,0,.38); transform: rotate(16deg); animation: phArmRise .58s cubic-bezier(.18,.92,.24,1) both; }
+/* 方块手顶面的一点高光，看得出是个立方体而不是圆角柱 */
+#phoneWrap .ph-arm::after { content: ''; position: absolute; left: 12px; top: 10px; width: 60px; height: 26px; border-radius: 14px; background: rgba(255,255,255,.30); transform: rotate(-14deg); filter: blur(0.5px); }
 @keyframes phPullOut {
   0% { transform: translate(-135%, 42%) rotate(-27deg) scale(.8); opacity: 0; }
   45% { opacity: 1; }
@@ -763,7 +770,7 @@ body.phone-open #hud, body.os-open #hud, body.os-open #tutBanner, body.phone-ope
 @keyframes phArmRise {
   0% { transform: translate(-40px, 130px) rotate(44deg); opacity: 0; }
   55% { opacity: 1; }
-  100% { transform: translate(0, 0) rotate(23deg); opacity: 1; }
+  100% { transform: translate(0, 0) rotate(16deg); opacity: 1; }
 }
 @media (max-width: 900px) { #phoneWrap .ph-stage { left: 12px; } #phoneWrap .phone { width: 320px; height: 640px; } }
 

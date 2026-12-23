@@ -30,6 +30,46 @@
     });
   }
 
+  // R63：PavingStones153 原图是长着青苔的暗黄绿碎石，平均色只有 (126,113,73)；
+  // 以前再叠加 [620,620] 级 repeat 后直接退化成一片纯“橄榄泥地”，整城人行道和广场看起来像没铺装。
+  // 这里在加载阶段把它提亮、去绿苔，调成干净的浅暖灰铺地石；纹理细节和法线/粗糙度保持不变。
+  function tonePavingImage(im) {
+    try {
+      var cv = document.createElement('canvas'); cv.width = im.width || 512; cv.height = im.height || 512;
+      var ctx = cv.getContext('2d'); ctx.drawImage(im, 0, 0, cv.width, cv.height);
+      var id = ctx.getImageData(0, 0, cv.width, cv.height), d = id.data;
+      for (var i = 0; i < d.length; i += 4) {
+        var l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+        var v = 182 + (l - 116) * 0.78;
+        v = v < 96 ? 96 : (v > 236 ? 236 : v);
+        d[i] = Math.min(255, v + 5); d[i + 1] = Math.min(255, v + 3); d[i + 2] = Math.max(0, v - 3);
+      }
+      ctx.putImageData(id, 0, 0);
+      return cv;
+    } catch (e) { return im; }
+  }
+  // R64：原 roughness 贴图数值偏亮（草 0.54、石 0.55、木地板 0.36），乘上粗糙度 1.0 后仍像抛光塑料。
+  // 统一做一次下限重映射：保留原贴图的脏污起伏，但把整体推到真正哑光区间，杜绝大块高光。
+  var ROUGH_TONE = {
+    asphalt: [0.76, 0.55], paving: [0.76, 0.55], grass: [0.88, 0.5], dirt: [0.82, 0.55],
+    rock: [0.76, 0.6], woodfloor: [0.62, 0.7], plaster: [0.82, 0.6]
+  };
+  function toneRoughImage(im, floor, gamma) {
+    try {
+      var cv = document.createElement('canvas'); cv.width = im.width || 512; cv.height = im.height || 512;
+      var ctx = cv.getContext('2d'); ctx.drawImage(im, 0, 0, cv.width, cv.height);
+      var id = ctx.getImageData(0, 0, cv.width, cv.height), d = id.data;
+      for (var i = 0; i < d.length; i += 4) {
+        var l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
+        var v = floor + (1 - floor) * Math.pow(l, gamma);
+        var b = Math.max(0, Math.min(255, Math.round(v * 255)));
+        d[i] = b; d[i + 1] = b; d[i + 2] = b;
+      }
+      ctx.putImageData(id, 0, 0);
+      return cv;
+    } catch (e) { return im; }
+  }
+
   function mkTex(im, srgb, repeat) {
     var t = new THREE.Texture(im);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -51,6 +91,8 @@
         tasks.push(loadImage(d[k]).then(function (im) { out[k] = im; }).catch(function () {}));
       });
       return Promise.all(tasks).then(function () {
+        if (set === 'paving' && out.color) out.color = tonePavingImage(out.color);
+        if (out.rough && ROUGH_TONE[set]) out.rough = toneRoughImage(out.rough, ROUGH_TONE[set][0], ROUGH_TONE[set][1]);
         P.sets[set] = out;
         P.tex[set] = out.color ? mkTex(out.color, true) : null;
       });
@@ -202,21 +244,23 @@
           var key = nm.slice(5);
           // R42：合并后的城市网格 UV 是 0..1 全域归一化，必须按世界尺度给足 repeat，否则一张 512 贴图被拉成 1.5km 的纯色块
           // 复用同一份材质时通过 userData._pbrRep 避免重复改 repeat
+          // R63：这些几何的 UV 已经在建路 / paveRect / lawnRect 里按世界米数缩放过，
+          // 再乘数百倍 repeat 会把贴图压成亚像素纯色。这里只负责给静态合并网格换 PBR 贴图，不再叠 repeat。
           var map = {
-            asphalt: ['asphalt', { color: 0xa2a2a8, repeat: [520, 520] }],
-            asphaltLight: ['asphalt', { color: 0xc4c2bc, repeat: [260, 260] }],
-            sidewalk: ['paving', { color: 0xeeeae1, repeat: [620, 620] }],
-            curb: ['paving', { color: 0xdad4c8, repeat: [700, 120] }],
-            medianGreen: ['grass', { color: 0x93a184, repeat: [360, 360] }],
-            roadGrass: ['grass', { color: 0x96a488, repeat: [640, 640] }],
-            parkGrass: ['grass', { color: 0x93a183, repeat: [420, 420] }],
-            promPave: ['paving', { color: 0xf0ece3, repeat: [320, 320] }],
-            courtPave: ['paving', { color: 0xe6e0d4, repeat: [220, 220] }],
-            boardwalk: ['woodfloor', { color: 0xcbb59a, repeat: [260, 260] }],
+            asphalt: ['asphalt', { color: 0xa6a6ac }],
+            asphaltLight: ['asphalt', { color: 0xc4c2bc }],
+            sidewalk: ['paving', { color: 0xeef0ef }],
+            curb: ['paving', { color: 0xe2e2dd, repeat: [8, 2] }],
+            medianGreen: ['grass', { color: 0x93a184, repeat: [2, 2] }],
+            roadGrass: ['grass', { color: 0x96a488 }],
+            parkGrass: ['grass', { color: 0x93a183 }],
+            promPave: ['paving', { color: 0xf0f0ee }],
+            courtPave: ['paving', { color: 0xe9e7e2 }],
+            boardwalk: ['woodfloor', { color: 0xcbb59a }],
             stoneWall: ['rock', { color: 0xcfc9bd, repeat: [160, 160] }],
             rock: ['rock', { color: 0xc9c4b8, repeat: [160, 160] }],
-            alley: ['asphalt', { color: 0xb6b2aa, repeat: [300, 300] }],
-            parkPath: ['paving', { color: 0xe8e0d0, repeat: [360, 360] }]
+            alley: ['asphalt', { color: 0xb6b2aa }],
+            parkPath: ['paving', { color: 0xe6e4df }]
           };
           if (key === 'lineWhite') {
             o.material = makeRoadPaint(0xe8ebec);
@@ -243,9 +287,10 @@
     if (M) {
       if (M.asphalt) P.applyMaterial(M.asphalt, 'asphalt', { color: 0xa2a2a8 });
       if (M.asphaltWet) P.applyMaterial(M.asphaltWet, 'asphalt', { color: 0x7f838c, roughness: 0.5 });
-      if (M.sidewalk) P.applyMaterial(M.sidewalk, 'paving', { color: 0xeeeae1 });
+      if (M.sidewalk) P.applyMaterial(M.sidewalk, 'paving', { color: 0xeceeed });
       if (M.grass) P.applyMaterial(M.grass, 'grass', { color: 0xd8e8c8, repeat: [3, 3] });
-      if (M.grassFlat) P.applyMaterial(M.grassFlat, 'grass', { color: 0xd6e6c2, repeat: [26, 26] });
+      // R64：city_parkGrass / city_roadGrass 与它共用同一个材质，几何 UV 已按 6m 缩放过，不能再乘 26 倍 repeat
+      if (M.grassFlat) P.applyMaterial(M.grassFlat, 'grass', { color: 0xc4d2b4 });
     }
     return P.applied;
   };

@@ -86,7 +86,15 @@
         var hh = Math.pow(h01, 1.35) * 7.6 + hn2 * 1.4;
         // 西侧沿海绿岸（海滨路与栖霞海滩之间）压成缓坡草堤，不挡海景
         if (x < -250 && z > 1085) k *= 0.28;
-        return Math.max(0, hh) * k * (1 - 0.95 * T.eastK(x, z));
+        var h = Math.max(0, hh) * k * (1 - 0.95 * T.eastK(x, z));
+        // R66：方岛中央车站台基 + 站前大台阶（x∈[-84,84], z∈[-918,-824]）内把北岸丘陵压平到 0，
+        // 外扩 18m 平滑过渡。此前这里地形高达 3.9~4.4m，比 1.5m 站厅地板还高 2.4m，
+        // 把整个高铁站一层（安检/候车椅/闸机/大屏）和站前台阶全埋进土里，人进去下半身也被地形切掉。
+        var fx = Math.max(0, 1 - Math.max(0, Math.abs(x) - 84) / 18);
+        var fz = Math.max(0, 1 - Math.max(0, Math.max(-918 - z, z + 824)) / 18);
+        var flat = fx * fz;
+        if (flat > 0) h *= (1 - flat);
+        return h;
       }
       // R14：西侧栖霞海岸把水下坡压窄（水平距离 ×2.1），沙滩收成一条窄海岸带
       if (wb) d *= 2.1;
@@ -105,7 +113,7 @@
       var pos = geo.attributes.position;
       var colors = new Float32Array(pos.count * 3);
       // r56：地形高度/颜色场持久缓存——20 万顶点 × 多层 fbm 每次启动重算要好几秒，缓存后直接回填
-      var C = XF.cache, TKEY = 'terrain_grid_v1';
+      var C = XF.cache, TKEY = 'terrain_grid_v2';
       var saved = (C && C.isReady && C.isReady()) ? C.getData(TKEY) : null;
       if (saved && saved.h && saved.c && saved.h.length === pos.count && saved.c.length === colors.length) {
         for (var wi = 0; wi < pos.count; wi++) pos.setY(wi, saved.h[wi]);

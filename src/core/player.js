@@ -27,7 +27,8 @@
   XF.world = XF.world || {};
   if (!XF.world.pads) XF.world.pads = [];
   XF.world.addPad = function (x0, x1, z0, z1, y, tag) {
-    if (!(x1 > x0) || !(z1 > z0) || !(y >= 0.02 && y <= 0.5)) return;
+    // 允许抬高的室内/站厅/夹层地坪（如中央车站一层 1.5m、二层 10.4m），但拒绝明显异常高度
+    if (!(x1 > x0) || !(z1 > z0) || !(y >= 0.02 && y <= 24)) return;
     XF.world.pads.push({ x0: x0, x1: x1, z0: z0, z1: z1, y: y, tag: tag || '' });
   };
   XF.world.padAt = function (x, z, py, maxY) {
@@ -110,6 +111,8 @@
 
   // 地形/城市基础地面高度
   P.baseGround = function (x, z) {
+    // R66：驾船/冲浪时脚下就是海面
+    if (this.sea && XF.world.seaports) return XF.world.seaports.seaYAt ? XF.world.seaports.seaYAt(x, z) : XF.world.seaports.seaY();
     // 云上中转站：站在 320m 高平台上时，地面就是平台面
     var tr = XF.world && XF.world.transit;
     if (P.y > 150 && tr && tr.SKY) {
@@ -122,13 +125,22 @@
     var SKY2 = XF.world && XF.world.skycity;
     if (P.y > 200 && SKY2 && SKY2.floorAt) return SKY2.floorAt(x, z);
     // 康岛度假群岛（R24）：独立海域，自带地形/平台
+    // R66：泳池/泳馆等挖坑水面——坑底高度优先于地形与楼板，进池才踩得到池底
+    var wf0 = XF.world.water && XF.world.water.floorAt ? XF.world.water.floorAt(x, z) : null;
+    if (wf0 !== null && wf0 !== undefined) return wf0;
     var KD = XF.world && XF.world.kangdao;
     if (KD && KD.floorAt) { var kfy = KD.floorAt(x, z); if (kfy !== null) return kfy; }
+    // 1–5 号附属岛：独立椭圆岛台（顶面约 0.66–0.72m），避免按主岛地形/海床算高度
+    var SI = XF.world && XF.world.satIslands;
+    if (SI && P.y < 40) {
+      for (var si = 0; si < SI.length; si++) {
+        var isl = SI[si], dxs = x - isl.x, dzs = z - isl.z, rlim = Math.min(isl.rx, isl.rz) * 0.90;
+        if (dxs * dxs + dzs * dzs < rlim * rlim) return 0.66;
+      }
+    }
     if (P.y > 4000) return P.y - 1; // 室内/特殊高处兜底
     if (XF.world.city && XF.world.city.groundHeight) {
       var hh = XF.world.city.groundHeight(x, z);
-      // 西海滨浴场可涉水：脚底最低到 -1.24（约 0.19m 深），不会一头扎进海里
-      if (x > -1008 && x < -250 && z > 1090 && z < 1410 && hh < -1.24) hh = -1.24;
       return hh;
     }
     if (XF.world.terrain && XF.world.terrain.heightAt) return XF.world.terrain.heightAt(x, z);
@@ -252,6 +264,9 @@
         if (Math.abs(ox) < c.w / 2 + P.radius * 0.4 && Math.abs(oz) < c.d / 2 + P.radius * 0.4) best = c.maxY;
       }
     }
+    // R66：泳池坑底——必须盖过楼板/地形的支撑面，否则池里会站在水面高度
+    var wf1 = XF.world.water && XF.world.water.floorAt ? XF.world.water.floorAt(px, pz) : null;
+    if (wf1 !== null && wf1 !== undefined) return wf1;
     return best;
   };
 
@@ -259,7 +274,23 @@
     if (dt > 0.1) dt = 0.1;
     var I = XF.input;
     // R31：正在乘坐真实交通工具（缆车等）——人在车厢里自己走动/坐着，交给交通系统接管位移
-    if (P.riding && XF.transport && XF.transport.rideUpdate) { XF.transport.rideUpdate(dt); return; }
+    // R64：乘车时也要能自由转视角（出租车/空铁坐着看窗外 180° 环视），此前这里直接 return 导致视角锁死
+    if (P.riding && XF.transport && XF.transport.rideUpdate) {
+      if (I && !P.inputLocked && !P.cameraLocked) {
+        var rsens = (XF.engine && XF.engine.settings && XF.engine.settings.sens) || 1.0;
+        P.yaw -= I.mouse.dx * 0.0025 * rsens;
+        P.pitch += I.mouse.dy * 0.0021 * rsens;
+        P.pitch = U.clamp(P.pitch, -0.5, 1.0);
+        if (I.usingGamepad) {
+          P.yaw -= I.axis('rx') * dt * 2.6 * rsens; P.pitch += I.axis('ry') * dt * 1.8 * rsens;
+          P.pitch = U.clamp(P.pitch, -0.5, 1.0);
+        }
+      }
+      XF.transport.rideUpdate(dt); return;
+    }
+    // R67：脚本化动作（如出租车上车：走向副驾→开门→坐入）完整接管位移与行走动画，
+    // 相机仍由常规第三人称跟随，避免「按 E 瞬间闪现进车里」
+    if (P.animOverride) { P.animOverride(dt); return; }
     if (P.inputLocked || P.hidden) {
       // 对话/过场/坐车：仅更新动画与相机（相机由外部控制时可跳过）
       P.vx = P.vz = 0;
@@ -294,61 +325,115 @@
     if (len > 1) { ix /= len; iz /= len; }
     var moving = len > 0.05;
     var running = I && I.isDown('run') && moving;
-    var maxSp = running ? P.run : P.walk;
+    // R66：水面判定。脚底低于水面就自动切换游泳状态（池水/海水同一套逻辑）
+    var water = (!P.sea && XF.world.water && XF.world.water.probe) ? XF.world.water.probe(P.x, P.z, P.y) : null;
+    var swimming = !!water && (P.swim ? P.y < water.surface + 0.12 : P.y < water.surface - 0.2);
+    if (swimming && !P.swim) {
+      P.swim = water; P.vy = 0; P.diveT = 0;
+      if (XF.audio && XF.audio.ready) XF.audio.sfx('splash');
+      if (XF.ui && XF.ui.hud && !P._swimTip) {
+        P._swimTip = 1;
+        XF.ui.hud.toast('扑通入水～ <b>Shift</b> 加速游，<b>空格</b> 下潜（扶梯边按空格上岸）', true);
+      }
+    }
+    if (!swimming) P.swim = null;
+    // R66：结冰的泳池面——摩擦极低，会打滑
+    var onIce = !swimming && XF.world.water && XF.world.water.iceAt && XF.world.water.iceAt(P.x, P.z);
+    P.onIce = !!onIce;
+    if (P.diveT > 0) P.diveT -= dt;
+    var maxSp = swimming ? (running ? 3.8 : 2.1) : (running ? P.run : P.walk);
+    // R66：共享电驴——约跑步速度的 3 倍，Shift 全速
+    if (P.bike && !swimming) maxSp = running ? 25.5 : 10.5;
+    // R66：海上载具
+    if (P.sea) maxSp = P.sea.max * (running ? 1.35 : 1);
     var fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);   // 相机前向（水平）
     var rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);    // 相机右向
     var wx = fx * (-iz) + rx * ix, wz = fz * (-iz) + rz * ix;
     // 加速度：地面起步跟手、松开即停；空中保留一点惯性
-    var acc = P.onGround ? (moving ? 30 : 24) : 6.5;
+    var acc = onIce ? (moving ? 2.4 : 0.9) : (swimming ? 6.5 : (P.bike ? (P.onGround ? 13 : 8) : (P.onGround ? (moving ? 30 : 24) : 6.5)));
     P.vx = U.damp(P.vx, wx * maxSp, acc, dt);
     P.vz = U.damp(P.vz, wz * maxSp, acc, dt);
     // 跳跃：0.14s 输入缓冲 + 0.12s 郊狼时间，跳起来不“粘手”
-    if (I && I.wasPressed('jump') && !P.noJump) P.jumpBuf = 0.14;
+    // R66：游泳时空格 = 下潜；在池边扶梯附近空格 = 爬梯上岸
+    if (swimming && I && I.wasPressed('jump')) {
+      var lad = water.ladder;
+      var nearLad = false;
+      if (lad) {
+        var ldx = P.x - lad.x, ldz = P.z - lad.z;
+        if (ldx * ldx + ldz * ldz < 2.4) nearLad = true;
+      }
+      if (nearLad) {
+        P.x = lad.x + (lad.outX || 0); P.z = lad.z + (lad.outZ || 0.9); P.y = lad.y;
+        P.vx = P.vy = P.vz = 0; P.onGround = true; P.swim = null;
+        if (XF.audio && XF.audio.ready) XF.audio.sfx('step');
+      } else {
+        P.diveT = 0.85; P.vy = Math.min(P.vy, -2.4);
+      }
+    }
+    if (I && I.wasPressed('jump') && !P.noJump && !swimming && !P.sea) P.jumpBuf = 0.14;
     if (P.jumpBuf > 0) P.jumpBuf -= dt;
     if (P.coyote > 0) P.coyote -= dt;
-    if (P.jumpBuf > 0 && (P.onGround || P.coyote > 0) && !P.noJump) {
+    if (P.jumpBuf > 0 && (P.onGround || P.coyote > 0) && !P.noJump && !swimming && !P.sea) {
       P.vy = P.jumpV; P.onGround = false; P.jumpBuf = 0; P.coyote = 0;
       if (XF.audio && XF.audio.ready) XF.audio.sfx('jump');
       if (P.actor) P.actor.squash = 1;
     }
     // 松开跳跃键时截断上升，短按小跳 / 长按大跳
-    if (P.vy > 0 && I && !I.isDown('jump')) P.vy -= P.gravity * 1.15 * dt;
-    // 重力
-    P.vy -= P.gravity * dt;
+    if (!swimming && P.vy > 0 && I && !I.isDown('jump')) P.vy -= P.gravity * 1.15 * dt;
+    // 重力 / 浮力
+    if (P.sea) {
+      P.vy = 0;
+    } else if (swimming) {
+      var floatY = water.surface - 0.66;
+      if (P.diveT > 0) P.vy = Math.max(P.vy - 5.2 * dt, -3.4);
+      else P.vy += ((floatY - P.y) * 8.5 - P.vy * 3.4) * dt;
+      P.vy = U.clamp(P.vy, -4.2, 3.2);
+    } else {
+      P.vy -= P.gravity * dt;
+    }
     // 水平位移 + 碰撞（分轴）
     var nx = P.x + P.vx * dt, nz = P.z + P.vz * dt;
     var res = P.resolveXZ(nx, nz, P.y);
     nx = res.x; nz = res.z;
     // 防止沿墙抖动：如果被挡住，速度衰减
     if (res.hit) { P.vx *= 0.6; P.vz *= 0.6; }
-    // 西海滨浴场：最多涉水到齐膝深（海床低于 -1.75 就拦住），避免走进深海
-    if (XF.world.terrain && nx > -1008 && nx < -250 && nz > 1090 && nz < 1410) {
-      var wbH = XF.world.terrain.heightAt(nx, nz);
-      if (wbH < -1.75 && wbH < XF.world.terrain.heightAt(P.x, P.z)) { nx = P.x; nz = P.z; P.vx = 0; P.vz = 0; }
-    }
+    // R66：取消“只许涉水到膝盖”的旧限制——走进深水会自动切换游泳（海面可自由下海）
     P.x = nx; P.z = nz;
     // 垂直
     P.y += P.vy * dt;
-    var sup = P.supportHeight(P.x, P.z, P.y);
-    if (P.y <= sup + 0.02) {
-      if (!P.onGround) {
-        // 落地
-        if (P.vy < -3 && XF.audio && XF.audio.ready) XF.audio.sfx('land');
-        if (P.actor) P.actor.squash = Math.min(1, -P.vy / 14);
-        P.landDip = Math.min(0.16, Math.max(0.05, -P.vy * 0.012));
-      }
-      P.y = sup; P.vy = 0; P.onGround = true; P.coyote = 0.12;
+    if (P.sea && XF.world.seaports) {
+      P.y = XF.world.seaports.rideY();
+      P.onGround = false; P.coyote = 0;
+    } else if (swimming) {
+      // 游泳：不做地面贴合，只在池底/海床上限位，浮力会把身体托回水面
+      var wfloor = (water.floor === undefined ? -99 : water.floor) + 0.08;
+      if (P.y < wfloor) { P.y = wfloor; if (P.vy < 0) P.vy = 0; }
+      P.onGround = false; P.coyote = 0;
+      // 贴着水面乱扑腾时也给一点点“可站立”的错觉，避免镜头抖动
+      if (P.y > water.surface - 0.05) P.y = water.surface - 0.05;
     } else {
-      if (P.onGround && P.vy <= 0 && P.y - sup < 0.42) { P.y = sup; P.vy = 0; } // 下小台阶贴合
-      else P.onGround = false;
+      var sup = P.supportHeight(P.x, P.z, P.y);
+      if (P.y <= sup + 0.02) {
+        if (!P.onGround) {
+          // 落地
+          if (P.vy < -3 && XF.audio && XF.audio.ready) XF.audio.sfx('land');
+          if (P.actor) P.actor.squash = Math.min(1, -P.vy / 14);
+          P.landDip = Math.min(0.16, Math.max(0.05, -P.vy * 0.012));
+        }
+        P.y = sup; P.vy = 0; P.onGround = true; P.coyote = 0.12;
+      } else {
+        if (P.onGround && P.vy <= 0 && P.y - sup < 0.42) { P.y = sup; P.vy = 0; } // 下小台阶贴合
+        else P.onGround = false;
+      }
     }
     // 不掉出世界：落水/边界处理（海面以下）
     var seaY = (XF.world.terrain && XF.world.terrain.SEA_Y !== undefined) ? XF.world.terrain.SEA_Y : -1.05;
     var KDf = XF.world && XF.world.kangdao;
     if (KDf && KDf.contains && KDf.contains(P.x, P.z) && !(XF.world.interiors && XF.world.interiors.current)) {
-      if (P.y < -1.05) KDf.fallRescue(P);
-    } else if (P.y < seaY - 0.4) {
+      if (P.y < -1.05 && !P.swim) KDf.fallRescue(P);
+    } else if (!P.swim && !(XF.world.interiors && XF.world.interiors.current) && P.y < seaY - 0.4) {
       // 掉海里：拉回最近岸边（简单处理：回到主路）
+      // R61：室内（尤其方佳地下室 y=-1.7 低于海平面）不触发海面落水救援
       P.x = U.clamp(P.x, -1000, 1000); P.z = U.clamp(P.z, -560, 1060); P.y = P.baseGround(P.x, P.z) + 0.6; P.vy = 0; P.vx = P.vz = 0;
       if (XF.ui && XF.ui.hud) XF.ui.hud.toast('一脚踩进海里了，被浪推回了岸上');
     }
@@ -365,7 +450,7 @@
         P.actor.group.rotation.y = lerpAngle(P.actor.group.rotation.y, want, 1 - Math.exp(-14 * dt));
       }
       P.actor.group.position.set(P.x, P.y, P.z);
-      P.actor.update(dt, { speed: P.speed, vy: P.vy, onGround: P.onGround });
+      P.actor.update(dt, { speed: P.speed, vy: P.vy, onGround: P.onGround, swim: swimming });
     }
     P.updateCamera(dt, P.speed);
   };

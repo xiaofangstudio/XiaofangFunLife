@@ -395,6 +395,9 @@
     I.defs.forEach(function (def) {
       var g = def.group, w = def.w, d = def.d, h = hFor(def), id = def.id;
       if (!g) return;
+      // R66：康岛酒店等自建内景没有声明 w/d（尺寸写在 build 内部），
+      // 通用装修会拿 undefined 当尺寸生成 NaN 顶点（每帧刷 computeBoundingSphere 报错）。
+      if (!(w > 0) || !(d > 0)) return;
       if (id === 'observation') { dressObservation(def, g, w, d, h); return; }
       if (id === 'mall_1f') return; // R17 新五层方岛中心商场自带完整装修，跳过旧的通用装修
       var pal = palFor(id);

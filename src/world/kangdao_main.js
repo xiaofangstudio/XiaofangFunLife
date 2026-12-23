@@ -29,17 +29,28 @@
     box(g, podW, podH, podD, HX, baseY, PZ, M.white);
     box(g, podW + 1.2, 0.5, podD + 1.2, HX, baseY + podH - 0.1, PZ, M.cream);          // 檐口
     box(g, podW - 4, 0.3, podD - 4, HX, baseY + podH + 0.4, PZ, M.stone);              // 屋面
-    // 正面（朝南 z=-96）玻璃幕墙 + 金色入口雨棚
-    var fz = PZ + podD / 2;                     // -96
-    [[-62, 18], [62 - 104, 0]].forEach(function () { });
-    box(g, 20, 8.4, 0.35, HX - 28, baseY, fz + 0.16, M.glassDark);
-    box(g, 20, 8.4, 0.35, HX + 28, baseY, fz + 0.16, M.glassDark);
-    box(g, 22, 0.45, 0.5, HX - 28, baseY + 8.5, fz + 0.16, M.cream);
-    box(g, 22, 0.45, 0.5, HX + 28, baseY + 8.5, fz + 0.16, M.cream);
-    // 竖向白色装饰翼片
-    for (var f = -2; f <= 2; f++) {
-      box(g, 0.7, podH, 0.7, HX + f * 20, baseY, fz + 0.4, M.white);
-    }
+    // 正面（朝南 z=-96）通高隐框玻璃幕墙 + 古铜竖鳍 + 悬浮雨棚
+    var fz = PZ + podD / 2;
+    box(g, 32, 8.4, 0.35, HX - 30, baseY, fz + 0.16, M.glassDark);
+    box(g, 32, 8.4, 0.35, HX + 30, baseY, fz + 0.16, M.glassDark);
+    box(g, 34, 0.42, 0.55, HX - 30, baseY + 8.4, fz + 0.16, M.gold);
+    box(g, 34, 0.42, 0.55, HX + 30, baseY + 8.4, fz + 0.16, M.gold);
+    // 古铜色竖向鳍片（每 4m 一根，入口区让开）
+    [-46, -42, -38, -34, -30, -26, -22, -18, -14, 14, 18, 22, 26, 30, 34, 38, 42, 46].forEach(function (dx) {
+      box(g, 0.22, podH - 0.5, 0.5, HX + dx, baseY, fz + 0.36, M.gold);
+    });
+    // 两翼悬浮雨棚（挑出 4.4m，底面嵌暖光灯带）
+    [-30, 30].forEach(function (dx) {
+      box(g, 30, 0.36, 4.4, HX + dx, baseY + 8.9, fz + 2.2, M.cream);
+      box(g, 30.4, 0.1, 4.5, HX + dx, baseY + 8.84, fz + 2.2, M.neonWarm);
+      box(g, 30.6, 0.22, 0.34, HX + dx, baseY + 9.22, fz + 4.3, M.gold);
+    });
+    // 幕墙前的长条种植池（深绿灌木 + 石质池壁）
+    [-34, 34].forEach(function (dx) {
+      box(g, 20, 0.58, 1.9, HX + dx, baseY, fz + 1.3, M.stone);
+      box(g, 19.2, 0.5, 1.3, HX + dx, baseY + 0.58, fz + 1.3, M.greenDark);
+      K.collBox(HX + dx, fz + 1.3, 20, 1.9, baseY - 0.2, baseY + 1.1, 'kd_planter');
+    });
     // 入口门厅：4 根香槟金圆柱 + 雨棚
     box(g, 24, 0.55, 11, HX, baseY + 5.2, fz + 5.5, M.cream);
     box(g, 24.6, 0.3, 11.6, HX, baseY + 5.75, fz + 5.5, M.gold);
@@ -75,33 +86,58 @@
     sign(g, 'KANGDAO INTERNATIONAL HOTEL', HX, baseY + 13.55, fz + 11.55, 0, 22, 1.15, { tw: 1024, th: 96, bg: '#f4efe2', fg: '#1c4a63', size: 50, border: false });
 
     // ---- 主楼（4F–23F：20 层客房塔楼 + 顶层 360° 观光大厅）----
+    // R66：改为隐框玻璃幕墙 + 竖向香槟金遮阳鳍 + 细水平装饰线，去掉 2000 年代式白色厚楼板带
     var twW = 78, twD = 24, tz = -122, flH = 3.4, floors = 20;
     var ty0 = baseY + podH + 0.6;               // 塔楼起算
-    box(g, twW - 4, floors * flH, twD - 4, HX, ty0, tz, M.glassDark);     // 玻璃体
-    for (var i = 0; i <= floors; i++) {
+    // 蓝灰镜面幕墙（比通用玻璃更实、更接近高端酒店）
+    var towerGlass = new THREE.MeshStandardMaterial({
+      color: 0x5f8fa8, metalness: 0.55, roughness: 0.07, transparent: true, opacity: 0.92,
+      side: THREE.DoubleSide, envMapIntensity: 2.0
+    });
+    box(g, twW - 3, floors * flH, twD - 3, HX, ty0, tz, towerGlass);     // 玻璃体
+    // 中央核心筒 + 每层深色窗槛（让玻璃塔有实体感，不再是空心骨架）
+    box(g, 20, floors * flH, 11, HX, ty0, tz - 1.5, M.stone);
+    for (var i = 0; i < floors; i++) {
+      var fy0 = ty0 + i * flH;
+      box(g, twW - 4.2, 0.62, twD - 4.2, HX, fy0 + 0.12, tz, M.steelDark);
+    }
+    // 每两层一道 12cm 银灰细线
+    for (var i = 0; i <= floors; i += 2) {
       var fy = ty0 + i * flH;
-      box(g, twW + 1.6, 0.85, twD + 1.6, HX, fy - 0.42, tz, M.white);    // 白色楼板带
-      if (i < floors) {
-        // 南面阳台玻璃栏杆 + 北面窄条
-        box(g, twW - 2, 0.85, 0.16, HX, fy + 0.1, tz + twD / 2 + 0.85, M.glass);
-        box(g, twW - 2, 0.85, 0.16, HX, fy + 0.1, tz - twD / 2 - 0.85, M.glass);
-        box(g, 0.16, 0.85, twD - 2, HX - twW / 2 - 0.85, fy + 0.1, tz, M.glass);
-        box(g, 0.16, 0.85, twD - 2, HX + twW / 2 + 0.85, fy + 0.1, tz, M.glass);
-      }
+      box(g, twW + 1.0, 0.12, twD + 1.0, HX, fy - 0.06, tz, M.steel);
     }
-    // 竖向白色柱线（南立面 7 根）
-    for (var c = -3; c <= 3; c++) {
-      box(g, 1.3, floors * flH + 1, 1.3, HX + c * 13, ty0, tz + twD / 2 + 0.55, M.white);
+    // 逐层隐框玻璃栏杆
+    for (var i2 = 0; i2 < floors; i2++) {
+      var fy2 = ty0 + i2 * flH;
+      box(g, twW - 2.4, 0.55, 0.12, HX, fy2 + 0.28, tz + twD / 2 + 0.72, M.glass);
+      box(g, twW - 2.4, 0.55, 0.12, HX, fy2 + 0.28, tz - twD / 2 - 0.72, M.glass);
     }
-    box(g, 2.2, floors * flH + 1, 2.2, HX - twW / 2 - 0.2, ty0, tz, M.white);
-    box(g, 2.2, floors * flH + 1, 2.2, HX + twW / 2 + 0.2, ty0, tz, M.white);
+    // 南/北立面通高竖向银白遮阳鳍（现代豪华酒店的标志性竖线条）
+    for (var c = -6; c <= 6; c++) {
+      box(g, 0.34, floors * flH + 0.6, 0.58, HX + c * 6.2, ty0, tz + twD / 2 + 0.5, M.cream);
+      box(g, 0.34, floors * flH + 0.6, 0.58, HX + c * 6.2, ty0, tz - twD / 2 - 0.5, M.cream);
+    }
+    // 四角银色竖向边框（不是整面端墙）
+    [-1, 1].forEach(function (sx) {
+      [-1, 1].forEach(function (sz) {
+        box(g, 1.5, floors * flH + 1.0, 1.5, HX + sx * (twW / 2 - 0.4), ty0, tz + sz * (twD / 2 - 0.4), M.chrome);
+      });
+    });
+    box(g, 0.4, floors * flH, 0.4, HX - twW / 2 - 0.2, ty0, tz + twD / 2 + 0.2, M.neonWarm);
+    box(g, 0.4, floors * flH, 0.4, HX + twW / 2 + 0.2, ty0, tz + twD / 2 + 0.2, M.neonWarm);
     // 顶层（23F 之上）：360° 环形观光大厅 —— 云端漫步登舱口
     var topY = ty0 + floors * flH + 0.4;
     box(g, twW + 2.4, 0.6, twD + 2.4, HX, topY - 0.2, tz, M.white);
-    box(g, twW - 6, 4.8, twD - 6, HX, topY + 0.4, tz, M.glass);
-    for (var v = -2; v <= 2; v++) box(g, 0.9, 4.8, 0.9, HX + v * 13, topY + 0.4, tz + twD / 2 - 3.2, M.cream);
-    box(g, twW + 3.6, 0.8, twD + 3.6, HX, topY + 5.2, tz, M.gold);      // 香槟金冠梁
-    box(g, twW - 2, 0.5, twD - 2, HX, topY + 6.0, tz, M.white);
+    box(g, twW - 5, 5.4, twD - 5, HX, topY + 0.3, tz, M.glass);
+    for (var v = -3; v <= 3; v++) box(g, 0.3, 5.4, 0.62, HX + v * 10.5, topY + 0.3, tz + twD / 2 - 2.4, M.gold);
+    // 白色冠部实体檐口，让顶冠从远处看是“实心”的
+    box(g, twW + 1.2, 1.5, twD + 1.2, HX, topY + 4.2, tz, M.white);
+    // 悬挑 2.6m 的香槟金顶冠 + 环形发光带（夜景最醒目的部分）
+    box(g, twW + 5.6, 0.65, twD + 5.6, HX, topY + 5.7, tz, M.gold);
+    box(g, twW + 5.8, 0.16, twD + 5.8, HX, topY + 6.35, tz, M.neonWarm);
+    box(g, twW - 1.5, 0.35, twD - 1.5, HX, topY + 6.55, tz, M.white);
+    // 冠顶玻璃天窗
+    box(g, twW - 14, 0.18, twD - 12, HX, topY + 6.9, tz, M.glass);
     // 屋顶：酒店招牌字 + 桅杆
     sign(g, '康岛国际大酒店', HX, topY + 7.6, tz + twD / 2 - 3, 0, 34, 3.4, { tw: 1024, th: 128, bg: '#0f3448', fg: '#ffe6a6', size: 78, borderColor: '#e6c26a' });
     cyl(g, 0.25, 0.42, 9, HX, topY + 6.5, tz - 4, M.metal, 8);
@@ -144,6 +180,22 @@
     for (var pz = -70; pz <= -54; pz += 8) { K.palm(g, -50, pz, 1.05, 100 + pz); K.palm(g, -30, pz, 1.05, 200 + pz); }
     [0, 1, 2, 3].forEach(function (i) { var a = i * PI / 2 + 0.4; K.palm(g, HX + Math.cos(a) * 11, dz + Math.sin(a) * 11, 0.95, 300 + i); });
 
+    // R66：酒店前庭石材广场 + 三级大台阶 + 花坛（避免酒店孤零零立在草地上）
+    box(g, 112, 0.12, 42, HX, 1.02, -59, M.pathWhite);
+    box(g, 34, 0.45, 1.5, HX, 1.14, -79.2, M.stone);
+    box(g, 34, 0.45, 1.5, HX, 1.59, -78.2, M.stone);
+    box(g, 34, 0.45, 1.5, HX, 2.04, -77.2, M.stone);
+    [-32, 32].forEach(function (dx) {
+      box(g, 30, 0.62, 7, HX + dx, 1.06, -56, M.stone);
+      box(g, 29.2, 0.5, 6.2, HX + dx, 1.68, -56, M.greenDark);
+      box(g, 29.2, 0.28, 1.0, HX + dx, 1.98, -56, M.flowerR || M.red);
+      K.collBox(HX + dx, -56, 30, 7, 1.0, 2.1, 'kd_forecourt');
+    });
+    for (var fp = -2; fp <= 2; fp++) {
+      K.palm(g, HX + fp * 24, -44, 1.0, 500 + fp);
+      K.palm(g, HX + fp * 24, -74, 0.96, 600 + fp);
+    }
+
     // ---- 碰撞 ----
     K.collBox(HX, PZ, podW, podD, baseY - 0.5, baseY + podH, 'kd_hotel');
     K.collBox(HX, PZ + 5.5, 24, 11, baseY + 4.6, baseY + 6.2, 'kd_hotel_canopy');
@@ -162,18 +214,29 @@
   function buildPoolGarden(root) {
     var g = new THREE.Group(); g.name = 'kd_pool'; root.add(g);
     var D = 1.06;   // 泳池平台顶面（地形 1.0 + 石台 0.06 视觉）
-    // 石材泳池大平台（略高于地形）
-    var deck = cyl(g, 55, 56, 0.24, -30, D - 0.22, -15, M.stoneWarm, 48);
-    deck.receiveShadow = true;
-    // 主泳池
-    box(g, 42, 0.14, 21, -38, D - 0.02, -14, M.water);
-    box(g, 43.6, 0.34, 1.2, -38, D - 0.3, -24.7, M.white); box(g, 43.6, 0.34, 1.2, -38, D - 0.3, -3.3, M.white);
-    box(g, 1.2, 0.34, 21, -59.3, D - 0.3, -14, M.white); box(g, 1.2, 0.34, 21, -16.7, D - 0.3, -14, M.white);
-    // 入水扶梯
-    [-52, -24].forEach(function (fx) {
-      cyl(g, 0.06, 0.06, 1.1, fx, D - 0.1, -3.0, M.chrome, 6); cyl(g, 0.06, 0.06, 1.1, fx + 1.2, D - 0.1, -3.0, M.chrome, 6);
-      box(g, 1.3, 0.06, 0.06, fx + 0.6, D + 0.95, -3.0, M.chrome); box(g, 1.3, 0.06, 0.06, fx + 0.6, D + 0.45, -3.0, M.chrome);
-    });
+    // R66：石材泳池大平台——圆形平台中间真挖出主泳池的坑（不再是一整块平板盖水）
+    var kdPool = null, WP = XF.world.water;
+    if (WP && WP.ringDeck) {
+      WP.ringDeck(g, { cx: -30, cz: -15, r: 56, hole: { x0: -59.3, x1: -16.7, z0: -24.7, z1: -3.3 }, top: D, thickness: 0.24, mat: M.stoneWarm });
+    } else {
+      var deck = cyl(g, 55, 56, 0.24, -30, D - 0.22, -15, M.stoneWarm, 48);
+      deck.receiveShadow = true;
+    }
+    // 主泳池：真坑（池壁 / 池底 / 压顶 / 可爬扶梯，入水自动游泳）
+    if (WP && WP.buildPool) {
+      kdPool = WP.buildPool(g, {
+        cx: -38, cz: -14, w: 42, d: 21, surface: D + 0.04, deck: D + 0.02, depth: 1.6,
+        deckSlab: false, ox: K.x, oz: K.z,
+        ladders: [{ side: 'S', off: -14 }, { side: 'S', off: 14 }],
+        name: 'kd_pool_main'
+      });
+      K.parts.mainPool = kdPool.body;
+    } else {
+      box(g, 42, 0.14, 21, -38, D - 0.02, -14, M.water);
+      box(g, 43.6, 0.34, 1.2, -38, D - 0.3, -24.7, M.white); box(g, 43.6, 0.34, 1.2, -38, D - 0.3, -3.3, M.white);
+      box(g, 1.2, 0.34, 21, -59.3, D - 0.3, -14, M.white); box(g, 1.2, 0.34, 21, -16.7, D - 0.3, -14, M.white);
+    }
+    // 入水扶梯已由 waterplay.buildPool 生成（真实可爬），此处不再叠装饰扶梯
     // 无边泳池（东侧，向东南望海）
     box(g, 30, 0.14, 11, 12, D - 0.02, -13, M.waterCool);
     box(g, 31.6, 0.32, 1.0, 12, D - 0.28, -19.0, M.white); box(g, 31.6, 0.32, 1.0, 12, D - 0.28, -7.0, M.white);
@@ -559,49 +622,172 @@
     sign(g, '纪念品店', tx - 4.6, ty + 4.1, tz + 4.3, 0, 5, 0.8, { tw: 384, th: 88, bg: '#b8452e', fg: '#fff3d6', size: 46 });
     K.collBox(tx, tz, 11.2, 8.2, ty - 0.4, ty + 5.4, 'kd_shop');
 
-    // ---- 马戏大帐篷（(330, 40) r 34 —— 粮仓/大楼级别的大棚，挑高 25m+）----
-    var cx = 330, cz = 40, cy = gy(cx, cz), rT = 34, wallH = 9.6, roofH = 16.5;
-    cyl(g, rT, rT, wallH, cx, cy, cz, M.cream, 48);
-    // 红白条纹围墙（16 条红竖幅）
-    for (var s = 0; s < 16; s++) {
-      var a1 = s / 16 * TAU, a2 = (s + 0.52) / 16 * TAU;
+    // ---- 马戏大帐篷（(330, 40) r 52 —— 4000+ 座的大型马戏场馆，挑高 36m）----
+    var cx = 330, cz = 40, cy = gy(cx, cz), rT = 52, wallH = 14.0, roofH = 22.0, ring = 15;
+    // 围护墙：30 段弧形墙板（留 4 个门洞——东/南/北为观众入口，西为正门），内外双面可见
+    var segN = 30, segA = TAU / segN;
+    var doorAt = [0, PI / 2, Math.PI, -PI / 2];
+    function nearDoor(a) {
+      for (var di = 0; di < doorAt.length; di++) {
+        var dd = Math.abs(Math.atan2(Math.sin(a - doorAt[di]), Math.cos(a - doorAt[di])));
+        if (dd < segA * 0.62) return true;
+      }
+      return false;
+    }
+    for (var wsi = 0; wsi < segN; wsi++) {
+      var wa = (wsi + 0.5) * segA;
+      if (nearDoor(wa)) continue;
+      var wpan = box(g, 2 * rT * Math.sin(segA / 2) * 1.04, wallH, 0.9, cx + Math.cos(wa) * (rT - 0.45), cy, cz + Math.sin(wa) * (rT - 0.45), M.cream, -wa + PI / 2);
+      wpan.castShadow = false;   // 室内不能因为外墙投影变成黑箱
+    }
+    // 门洞上方的过梁（门高 8.6m）
+    doorAt.forEach(function (da2) {
+      var lx4 = cx + Math.cos(da2) * (rT - 0.45), lz4 = cz + Math.sin(da2) * (rT - 0.45);
+      box(g, 2 * rT * Math.sin(segA * 1.3), wallH - 8.6, 0.9, lx4, cy + 8.6, lz4, M.cream, -da2 + PI / 2);
+    });
+    // 红白条纹围墙（24 段）
+    for (var s = 0; s < 24; s++) {
+      var a1 = s / 24 * TAU, a2 = (s + 0.56) / 24 * TAU;
       for (var sub = 0; sub < 3; sub++) {
         var aa = a1 + (a2 - a1) * (sub + 0.5) / 3;
-        box(g, 3.2, wallH - 0.8, 0.6, cx + Math.cos(aa) * (rT + 0.05), cy + 0.4, cz + Math.sin(aa) * (rT + 0.05), M.red, -aa + PI / 2);
+        if (nearDoor(aa)) continue;
+        box(g, (TAU * rT / 24) * 0.72, wallH - 1.5, 0.74, cx + Math.cos(aa) * (rT + 0.05), cy + 0.7, cz + Math.sin(aa) * (rT + 0.05), M.red, -aa + PI / 2);
       }
     }
-    // 蓝金腰线 + 二层观景环廊（一圈奶白挑台 + 金栏杆，绕帐篷一圈）
-    K.torusY(g, rT + 0.9, 0.34, cx, cy + wallH - 1.0, cz, M.gold, 48);
-    K.torusY(g, rT + 2.1, 1.05, cx, cy + wallH - 2.6, cz, M.cream, 48);
-    for (var rp = 0; rp < 36; rp++) { var pa = rp / 36 * TAU; box(g, 0.22, 1.15, 0.22, cx + Math.cos(pa) * (rT + 2.85), cy + wallH - 1.95, cz + Math.sin(pa) * (rT + 2.85), M.gold, -pa + PI / 2); }
-    K.torusY(g, rT + 2.9, 0.12, cx, cy + wallH - 1.35, cz, M.gold, 48);
-    // 帐篷顶（红色大锥 + 奶白波浪檐 + 12 条金骨肋）
-    cone(g, rT + 2.0, roofH, cx, cy + wallH, cz, M.red, 40);
-    for (var rib = 0; rib < 40; rib++) {
-      var ra = rib / 40 * TAU;
-      box(g, 3.4, 0.6, 1.8, cx + Math.cos(ra) * (rT + 1.9), cy + wallH - 0.3, cz + Math.sin(ra) * (rT + 1.9), M.cream, -ra + PI / 2);
+    // 石砌基座 + 蓝金腰线 + 二层观景环廊（一圈奶白挑台 + 金栏杆）
+    K.torusY(g, rT + 0.15, 0.55, cx, cy + 0.5, cz, M.stoneWarm, 64);
+    K.torusY(g, rT + 0.9, 0.34, cx, cy + wallH - 1.0, cz, M.gold, 64);
+    K.torusY(g, rT + 2.1, 1.05, cx, cy + wallH - 2.6, cz, M.cream, 64);
+    for (var rp = 0; rp < 52; rp++) { var pa = rp / 52 * TAU; box(g, 0.26, 1.15, 0.26, cx + Math.cos(pa) * (rT + 2.85), cy + wallH - 1.95, cz + Math.sin(pa) * (rT + 2.85), M.gold, -pa + PI / 2); }
+    K.torusY(g, rT + 2.9, 0.12, cx, cy + wallH - 1.35, cz, M.gold, 64);
+    // 帐篷顶（红色大锥 + 奶白波浪檐 + 18 条金骨肋）；双面材质，站在棚里仰头能看到红色帆布顶
+    var tentRoofMat = new THREE.MeshStandardMaterial({ color: 0xc0342f, roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide });
+    var tentCreamMat = new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide });
+    // 红白相间的 24 片帆布顶（真马戏棚的样子），双面可见，站在棚里仰头也是红白条纹
+    for (var pn = 0; pn < 24; pn++) {
+      var th0 = pn / 24 * TAU;
+      var secGeo = new THREE.ConeGeometry(rT + 2.0, roofH, 2, 1, true, th0, TAU / 24);
+      var sec = new THREE.Mesh(secGeo, pn % 2 ? tentCreamMat : tentRoofMat);
+      sec.position.set(cx, cy + wallH + roofH / 2, cz);
+      sec.castShadow = false; sec.receiveShadow = false;
+      g.add(sec);
     }
-    for (var gr = 0; gr < 12; gr++) {
-      var ga = gr / 12 * TAU, gl = Math.hypot(rT + 1.2, roofH) * 0.5 + 1.2;
-      var grb = box(g, 0.34, 0.34, gl, cx + Math.cos(ga) * (rT + 1.0) * 0.5, cy + wallH + roofH * 0.5 + 0.55, cz + Math.sin(ga) * (rT + 1.0) * 0.5, M.gold, -ga + PI / 2);
-      grb.rotation.x = -Math.atan2(roofH, rT + 2.0) * Math.cos(0); grb.rotation.order = 'YXZ';
+    for (var rib = 0; rib < 56; rib++) {
+      var ra = rib / 56 * TAU;
+      box(g, (TAU * rT / 56) * 0.8, 0.7, 2.0, cx + Math.cos(ra) * (rT + 1.9), cy + wallH - 0.35, cz + Math.sin(ra) * (rT + 1.9), M.cream, -ra + PI / 2);
     }
     var topY = cy + wallH + roofH;
-    cyl(g, 0.3, 0.75, 5.2, cx, topY - 0.4, cz, M.gold, 10);
-    mk(g, new THREE.SphereGeometry(1.0, 12, 10), M.gold, cx, topY + 4.9, cz);
-    // 入口门廊（朝西）：加高加宽 + 山花拱 + 旗杆
+    cyl(g, 0.34, 0.9, 6.2, cx, topY - 0.4, cz, M.gold, 12);
+    mk(g, new THREE.SphereGeometry(1.15, 12, 10), M.gold, cx, topY + 5.9, cz);
+    // 顶灯（夜间帐篷顶一圈暖光，远看就是游乐园地标）
+    for (var tl = 0; tl < 24; tl++) {
+      var ta = tl / 24 * TAU;
+      mk(g, new THREE.SphereGeometry(0.34, 6, 5), M.neonWarm, cx + Math.cos(ta) * (rT - 3), cy + wallH - 0.6, cz + Math.sin(ta) * (rT - 3));
+    }
+
+    // ---- 内部：中央马戏圆场 + 三面阶梯看台（约 4200 座）+ 环廊 ----
+    // 三面看台：沿 x 展开（北 / 南）与沿 z 展开（东），每排 44m / 40m，18 排
+    (function () {
+      var rows = 18, rowD = 1.12, rowH = 0.46;
+      function bank(alongX, near, w, dirSign) {
+        for (var i = 0; i < rows; i++) {
+          var h = rowH * (i + 1), off = near + dirSign * (i + 0.5) * rowD;
+          var sx0, sx1, sz0, sz1;
+          if (alongX) { sx0 = cx - w / 2; sx1 = cx + w / 2; sz0 = cz + off - rowD / 2; sz1 = cz + off + rowD / 2; }
+          else { sz0 = cz - w / 2; sz1 = cz + w / 2; sx0 = cx + off - rowD / 2; sx1 = cx + off + rowD / 2; }
+          box(g, sx1 - sx0, h, sz1 - sz0, (sx0 + sx1) / 2, cy, (sz0 + sz1) / 2, M.stone);
+          // 红色座椅长条 + 靠背
+          var sy = cy + h;
+          if (alongX) {
+            box(g, w - 1.2, 0.13, 0.62, cx, sy, cz + off - dirSign * (rowD / 2 - 0.36), M.red);
+            box(g, w - 1.2, 0.42, 0.12, cx, sy, cz + off + dirSign * (rowD / 2 - 0.42), M.redDark);
+          } else {
+            box(g, 0.62, 0.13, w - 1.2, cx + off - dirSign * (rowD / 2 - 0.36), sy, cz, M.red);
+            box(g, 0.12, 0.42, w - 1.2, cx + off + dirSign * (rowD / 2 - 0.42), sy, cz, M.redDark);
+          }
+          XF.world.addPad(sx0 + K.x, sx1 + K.x, sz0 + K.z, sz1 + K.z, sy, 'kd_circus_seat');
+        }
+      }
+      bank(true, -20, 44, -1);     // 北看台，朝南
+      bank(true, 20, 44, 1);       // 南看台，朝北
+      bank(false, 20, 40, 1);      // 东看台，朝西
+      // 看台两侧的安全通道栏杆
+      [[-22.6, -1], [22.6, 1]].forEach(function (o) {
+        box(g, 0.14, 1.0, 19, cx + o[0], cy + 8.6, cz, M.gold);
+      });
+    })();
+    // 中央圆场（沙地 + 金色围栏 + 演员入口）
+    cyl(g, ring, ring, 0.16, cx, cy + 0.01, cz, M.sand, 56);
+    K.torusY(g, ring + 0.35, 0.24, cx, cy + 0.34, cz, M.gold, 48);
+    for (var rf = 0; rf < 48; rf++) {
+      var ra2 = rf / 48 * TAU;
+      if (ra2 > PI - 0.36 && ra2 < PI + 0.36) continue;   // 西侧留演员入口
+      box(g, 0.56, 0.95, 0.16, cx + Math.cos(ra2) * (ring + 0.4), cy + 0.12, cz + Math.sin(ra2) * (ring + 0.4), M.gold, -ra2 + PI / 2);
+    }
+    // 空中表演桁架（高空秋千 / 吊环）+ 灯光架
+    [0.35, -0.35].forEach(function (fz2, fi) {
+      box(g, 30, 0.3, 0.3, cx, cy + wallH + 4.5, cz + fz2 * 20, M.steel);
+      for (var rp2 = 0; rp2 < 2; rp2++) {
+        var rx3 = cx + (rp2 ? 9 : -9) * (fi ? -1 : 1);
+        box(g, 0.1, 4.2, 0.1, rx3, cy + wallH + 0.4, cz + fz2 * 20, M.steelDark);
+        box(g, 1.6, 0.1, 0.1, rx3, cy + wallH + 0.4, cz + fz2 * 20, M.gold);
+      }
+    });
+    for (var lz2 = -1; lz2 <= 1; lz2 += 2) {
+      for (var lx3 = -1; lx3 <= 1; lx3 += 2) {
+        cyl(g, 0.12, 0.12, 7.6, cx + lx3 * (ring + 2.2), cy, cz + lz2 * (ring + 2.2), M.steelDark, 8);
+        mk(g, new THREE.SphereGeometry(0.42, 8, 6), M.neonWarm, cx + lx3 * (ring + 2.2), cy + 7.7, cz + lz2 * (ring + 2.2));
+      }
+    }
+    // 中央大吊灯（自发光球 + 金环）——棚内亮堂堂，从外面也能看到帐篷顶的红光
+    K.torusY(g, 4.2, 0.26, cx, cy + wallH + 5.2, cz, M.gold, 28);
+    for (var cl = 0; cl < 12; cl++) {
+      var cla = cl / 12 * TAU;
+      mk(g, new THREE.SphereGeometry(0.34, 8, 6), M.neonWarm, cx + Math.cos(cla) * 4.2, cy + wallH + 4.8, cz + Math.sin(cla) * 4.2);
+    }
+    cyl(g, 0.12, 0.12, 5.4, cx, cy + wallH + 5.5, cz, M.steelDark, 6);
+    // 观众入口门洞（东 / 南 / 北；西侧为正门门廊）
+    [0, PI / 2, -PI / 2].forEach(function (da) {
+      var dx2 = cx + Math.cos(da) * (rT - 0.15), dz2 = cz + Math.sin(da) * (rT - 0.15);
+      box(g, 7.4, 8.6, 0.6, dx2, cy, dz2, M.black, -da + PI / 2);
+      box(g, 8.8, 0.75, 1.0, dx2, cy + 8.6, dz2, M.gold, -da + PI / 2);
+      // 门内红毯
+      box(g, 6.6, 0.06, 6.0, cx + Math.cos(da) * (rT - 4.2), cy + 0.02, cz + Math.sin(da) * (rT - 4.2), M.redDark, -da + PI / 2);
+      // 门楣「入口 / ENTRANCE」
+      sign(g, '入 口', dx2 - Math.cos(da) * 0.4, cy + 9.6, dz2 - Math.sin(da) * 0.4, -da + PI / 2, 5.2, 1.2, { tw: 512, th: 128, bg: '#7d1f30', fg: '#ffe9a8', size: 64, borderColor: '#f2c95a' });
+    });
+
+    // 西侧正门门廊：加高加宽 + 山花拱 + 旗杆 + 红毯
+    box(g, 0.06, 0.06, 0.06, cx, cy, cz, M.cream);
+
+    // 入口门廊（朝西）：加高加宽 + 山花拱 + 旗杆 + 红毯
     box(g, 5.6, 8.2, 16, cx - rT - 2.2, cy, cz, M.cream);
+    // 门廊正面红白竖条（马戏棚的入口语言：一眼看出是马戏团）
+    for (var pst = 0; pst < 8; pst++) {
+      box(g, 0.22, 8.2, 1.25, cx - rT - 5.02, cy, cz - 7.35 + pst * 2.1, M.red);
+    }
     box(g, 6.2, 0.7, 17.2, cx - rT - 2.2, cy + 8.2, cz, M.gold);
     cone(g, 4.2, 4.4, cx - rT - 2.2, cy + 8.9, cz, M.red, 4).rotation.y = PI / 4;
+    // 门廊地面红毯 + 门洞金边
+    box(g, 6.4, 0.06, 8.0, cx - rT - 2.6, cy + 0.02, cz, M.redDark);
+    box(g, 0.5, 8.6, 0.7, cx - rT + 0.35, cy, cz - 3.6, M.gold);
+    box(g, 0.5, 8.6, 0.7, cx - rT + 0.35, cy, cz + 3.6, M.gold);
     for (var pf = 0; pf < 4; pf++) {
       var pz2 = cz - 7.2 + pf * 4.8;
       box(g, 0.16, 3.4, 0.16, cx - rT - 5.6, cy + 9.2, pz2, M.gold);
       box(g, 0.12, 1.1, 1.6, cx - rT - 5.6, cy + 10.5, pz2 + 0.85, [M.pink, M.yellow, M.teal, M.blue][pf % 4]);
     }
     sign(g, '康岛大马戏团', cx - rT - 5.7, cy + 7.0, cz, -PI / 2, 17, 2.6, { tw: 1024, th: 144, bg: '#8e2438', fg: '#ffe9a8', size: 84, borderColor: '#f2c95a' });
-    sign(g, '大马戏棚 · 每日三场', cx - rT - 5.65, cy + 4.2, cz, -PI / 2, 11, 1.15, { tw: 768, th: 96, bg: '#f6e7c6', fg: '#8e2438', size: 50 });
-    K.collBox(cx - rT - 2.2, cz, 6.0, 16.2, cy - 1, cy + 9.2, 'kd_porch');
-    K.collCircle(cx, cz, rT + 1.2, cy - 1, cy + wallH, 'kd_tent');
+    sign(g, '大马戏棚 · 4200 座 · 每日三场', cx - rT - 5.65, cy + 4.2, cz, -PI / 2, 14, 1.3, { tw: 1024, th: 96, bg: '#f6e7c6', fg: '#8e2438', size: 46 });
+    // 门廊只挡两侧墙体，中间留给玩家通行（以前整块挡住，根本进不去）
+    K.collBox(cx - rT - 2.2, cz - 6.4, 5.4, 2.4, cy - 1, cy + 9.2, 'kd_porch');
+    K.collBox(cx - rT - 2.2, cz + 6.4, 5.4, 2.4, cy - 1, cy + 9.2, 'kd_porch');
+    // 帐篷外墙：分段环形碰撞（4 个门洞处断开）
+    for (var cs = 0; cs < segN; cs++) {
+      var ca = (cs + 0.5) * segA;
+      if (nearDoor(ca)) continue;
+      K.collCircle(cx + Math.cos(ca) * (rT - 0.5), cz + Math.sin(ca) * (rT - 0.5), 2 * rT * Math.sin(segA / 2) * 0.56, cy - 0.8, cy + wallH, 'kd_tent');
+    }
     K.parts.tent = { x: cx, z: cz, r: rT };
 
     // 考据：小方趣生活2 第58章 马戏帐篷外侧演出海报：小狗钻圈 / 鹦鹉骑车 / 白马 / 摩托飞笼剪影

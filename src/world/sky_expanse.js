@@ -66,7 +66,7 @@
     M.line = new THREE.MeshBasicMaterial({ color: 0xf2f6f7 });
     M.stone = new THREE.MeshStandardMaterial({ color: 0xe8dfc8, roughness: 0.9 });
     M.gold = new THREE.MeshStandardMaterial({ color: 0xc9a45c, roughness: 0.35, metalness: 0.7 });
-    M.glass = new THREE.MeshStandardMaterial({ color: 0xa8dcf0, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.35, depthWrite: false });
+    M.glass = XF.world.glass.mat('pane');
     M.water = new THREE.MeshStandardMaterial({ color: 0x6fc4d8, roughness: 0.16, metalness: 0.28, transparent: true, opacity: 0.85 });
     M.glow = new THREE.MeshBasicMaterial({ color: 0x8fe9ff });
     M.green = new THREE.MeshStandardMaterial({ color: 0x5f9563, roughness: 0.95 });

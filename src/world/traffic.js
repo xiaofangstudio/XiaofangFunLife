@@ -19,6 +19,15 @@
     for (var i = 0; i < n; i++) { a[i * 3] = col[0]; a[i * 3 + 1] = col[1]; a[i * 3 + 2] = col[2]; }
     g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
   }
+  // R66：带旋转的色块（做倾斜前后风挡、车灯斜面）
+  function colorBoxR(w, h, d, x, y, z, col, rx, ry) {
+    var g = new THREE.BoxGeometry(w, h, d);
+    if (rx) g.rotateX(rx); if (ry) g.rotateY(ry);
+    g.translate(x, y, z);
+    var n = g.attributes.position.count, a = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) { a[i * 3] = col[0]; a[i * 3 + 1] = col[1]; a[i * 3 + 2] = col[2]; }
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
+  }
   function colorCyl(rt, rb, h, seg, x, y, z, col, rotX) {
     var g = new THREE.CylinderGeometry(rt, rb, h, seg); if (rotX) g.rotateZ(Math.PI / 2); g.translate(x, y, z);
     var n = g.attributes.position.count, a = new Float32Array(n * 3);
@@ -45,6 +54,19 @@
       g.push(colorBox(0.42, 0.14, 0.06, -(W / 2 - 0.32), 0.72, L / 2 + 0.04, lampF));
       g.push(colorBox(0.4, 0.13, 0.06, W / 2 - 0.32, 0.74, -L / 2 - 0.04, lampR));
       g.push(colorBox(0.4, 0.13, 0.06, -(W / 2 - 0.32), 0.74, -L / 2 - 0.04, lampR));
+      // R66 写实化：引擎盖/后备箱、倾斜风挡、侧窗、后视镜、格栅、牌照、排气管
+      g.push(colorBox(W * 0.94, 0.12, L * 0.3, 0, 0.95, L * 0.3, paint));
+      g.push(colorBox(W * 0.94, 0.1, L * 0.22, 0, 0.95, -L * 0.36, paint));
+      g.push(colorBoxR(W * 0.82, 0.6, 0.07, 0, 1.26, 0.62, glass, -0.52));
+      g.push(colorBoxR(W * 0.82, 0.55, 0.07, 0, 1.26, -0.9, glass, 0.48));
+      g.push(colorBox(0.02, 0.34, L * 0.4, W * 0.44, 1.24, -0.14, glass));
+      g.push(colorBox(0.02, 0.34, L * 0.4, -W * 0.44, 1.24, -0.14, glass));
+      g.push(colorBox(0.16, 0.1, 0.24, W / 2 + 0.06, 1.1, 0.45, paint));
+      g.push(colorBox(0.16, 0.1, 0.24, -W / 2 - 0.06, 1.1, 0.45, paint));
+      g.push(colorBox(W * 0.62, 0.14, 0.05, 0, 0.72, L / 2 + 0.04, trim));
+      g.push(colorBox(W * 0.5, 0.13, 0.04, 0, 0.5, L / 2 + 0.05, [0.92, 0.93, 0.9]));
+      g.push(colorBox(W * 0.5, 0.13, 0.04, 0, 0.52, -L / 2 - 0.05, [0.92, 0.93, 0.9]));
+      g.push(colorCyl(0.05, 0.05, 0.12, 6, W * 0.28, 0.28, -L / 2 - 0.04, trim, true));
     } else if (type === 'suv') {
       L = 4.7; W = 1.95;
       g.push(colorBox(W, 0.78, L, 0, 0.76, 0, paint));
@@ -55,6 +77,18 @@
       g.push(colorBox(0.4, 0.14, 0.06, -(W / 2 - 0.3), 0.92, L / 2 + 0.05, lampF));
       g.push(colorBox(0.38, 0.2, 0.06, W / 2 - 0.3, 0.95, -L / 2 - 0.05, lampR));
       g.push(colorBox(0.38, 0.2, 0.06, -(W / 2 - 0.3), 0.95, -L / 2 - 0.05, lampR));
+      // R66 写实化：倾斜风挡、侧窗、后视镜、车顶行李架、格栅/牌照
+      g.push(colorBoxR(W * 0.84, 0.7, 0.07, 0, 1.52, 0.78, glass, -0.42));
+      g.push(colorBoxR(W * 0.84, 0.62, 0.07, 0, 1.52, -1.12, glass, 0.4));
+      g.push(colorBox(0.02, 0.42, L * 0.5, W * 0.45, 1.5, -0.3, glass));
+      g.push(colorBox(0.02, 0.42, L * 0.5, -W * 0.45, 1.5, -0.3, glass));
+      g.push(colorBox(0.18, 0.12, 0.26, W / 2 + 0.07, 1.3, 0.72, paint));
+      g.push(colorBox(0.18, 0.12, 0.26, -W / 2 - 0.07, 1.3, 0.72, paint));
+      g.push(colorBox(0.08, 0.08, L * 0.6, W * 0.3, 1.86, -0.3, silver));
+      g.push(colorBox(0.08, 0.08, L * 0.6, -W * 0.3, 1.86, -0.3, silver));
+      g.push(colorBox(W * 0.66, 0.18, 0.05, 0, 0.86, L / 2 + 0.05, trim));
+      g.push(colorBox(W * 0.5, 0.14, 0.04, 0, 0.6, L / 2 + 0.06, [0.92, 0.93, 0.9]));
+      g.push(colorBox(W * 0.5, 0.14, 0.04, 0, 0.62, -L / 2 - 0.06, [0.92, 0.93, 0.9]));
     } else if (type === 'van') {
       L = 4.9; W = 1.9;
       g.push(colorBox(W, 1.5, L * 0.86, 0, 1.15, -0.3, paint));
@@ -66,6 +100,14 @@
       g.push(colorBox(0.4, 0.16, 0.06, -(W / 2 - 0.3), 0.86, L / 2 + 0.06, lampF));
       g.push(colorBox(0.3, 0.3, 0.06, W / 2 - 0.26, 1.0, -L / 2 - 0.09, lampR));
       g.push(colorBox(0.3, 0.3, 0.06, -(W / 2 - 0.26), 1.0, -L / 2 - 0.09, lampR));
+      // R66 写实化：倾斜风挡、侧窗带、后视镜、防擦条、牌照
+      g.push(colorBoxR(W * 0.9, 0.62, 0.07, 0, 1.56, L / 2 - 0.38, glass, -0.4));
+      g.push(colorBox(0.02, 0.5, L * 0.55, W * 0.46, 1.56, -0.55, glass));
+      g.push(colorBox(0.02, 0.5, L * 0.55, -W * 0.46, 1.56, -0.55, glass));
+      g.push(colorBox(0.2, 0.14, 0.3, W / 2 + 0.08, 1.36, L / 2 - 0.62, trim));
+      g.push(colorBox(0.2, 0.14, 0.3, -W / 2 - 0.08, 1.36, L / 2 - 0.62, trim));
+      g.push(colorBox(W + 0.02, 0.08, L * 0.8, 0, 0.72, -0.3, trim));
+      g.push(colorBox(W * 0.5, 0.15, 0.04, 0, 0.55, L / 2 + 0.04, [0.92, 0.93, 0.9]));
     } else if (type === 'bus') {
       L = 11.5; W = 2.5;
       g.push(colorBox(W, 2.5, L, 0, 1.62, 0, paint));
@@ -94,6 +136,8 @@
     var wx = W / 2 - 0.06;
     [[wx, wz], [-wx, wz], [wx, -wz], [-wx, -wz]].forEach(function (p) {
       g.push(colorCyl(wr, wr, 0.26, 10, p[0], wy, p[1], tire, true));
+      // 轮毂（银灰，略宽一点从轮胎外侧露出来）
+      g.push(colorCyl(wr * 0.56, wr * 0.56, 0.28, 10, p[0], wy, p[1], silver, true));
     });
     // 驾驶员（方族：一个蓝色方块身体 + 深蓝头块，坐在前部左侧：中国左舵）
     if (type !== 'bus' && type !== 'truck') {
@@ -445,10 +489,18 @@
       qixia: sd ? Math.max(0, 0.22 * _band(h, 18, 21.5, 1) - 0.02) : cl(0.06 + 0.2 * after + 0.16 * dinner)
     };
     var ZD = Tr.pedZones || [], rcap = Tr.pedRoadCap || 0;
+    // R66：冬天室外人少、商场/数码港/生活区人多
+    var wint = 0;
+    try { wint = (XF.world.seasons && XF.world.seasons.winter) || 0; } catch (eW) { }
+    var OUT = { plaza: 1, seaside: 1, wharf: 0.85, oldstreet: 0.7, station: 0.5, qixia: 0.9 };
     for (var i = 0; i < ZD.length; i++) {
       var zn = ZD[i];
       var w = ws[zn.id] * (zn.id === 'qixia' ? 1 : wf);
       if (zn.id === 'qixia' && sd && h > 7.5 && h < 17.5) w = 0;
+      if (wint > 0.05) {
+        if (OUT[zn.id]) w *= (1 - 0.52 * wint * OUT[zn.id]);
+        else w *= (1 + 0.38 * wint); // 商场 / 数码港 / 生活区
+      }
       var cnt = w < 0.075 ? ((zn.id === 'station' && h >= 0 && h < 5.2) ? 1 : 0) : Math.round(zn.cap * Math.min(1, w));
       out.push(Math.max(0, Math.min(zn.cap, cnt)));
     }
@@ -465,7 +517,7 @@
       else if (inClass) { schoolMode = 'class'; sw = 0; }
       else if (h > 6.3 && h < 21.5) { schoolMode = 'idle'; sw = 0; }
     }
-    var roadW = cl(0.08 + 0.62 * rush + 0.22 * _band(h, 8, 21) + 0.14 * lunch + 0.16 * dinner) * wf;
+    var roadW = cl(0.08 + 0.62 * rush + 0.22 * _band(h, 8, 21) + 0.14 * lunch + 0.16 * dinner) * wf * (1 - 0.5 * wint);
     return { zones: out, schoolMode: schoolMode, schoolW: sw, road: roadW, roadCap: rcap };
   };
   Tr._zoneInfo = { schoolMode: 'off', active: [] };

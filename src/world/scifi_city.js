@@ -218,7 +218,7 @@
       }
     }
 
-    var glassMat = new THREE.MeshBasicMaterial({ color: 0x9fd8e8, transparent: true, opacity: 0.34, depthWrite: false });
+    var glassMat = XF.world.glass.mat('thick');
     var frameMat = new THREE.MeshStandardMaterial({ color: 0x5c666e, roughness: 0.4, metalness: 0.7 });
 
     pairs.forEach(function (pr) {

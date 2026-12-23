@@ -44,7 +44,7 @@
   function buildMats() {
     MAT = {
       steel: new THREE.MeshStandardMaterial({ color: 0x9fb0ba, roughness: 0.34, metalness: 0.62 }),
-      glass: new THREE.MeshStandardMaterial({ color: 0xa8dcf0, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide }),
+      glass: XF.world.glass.mat('pane'),
       neon: new THREE.MeshBasicMaterial({ color: 0x8fe9ff }),
       neonWarm: new THREE.MeshBasicMaterial({ color: 0xffeccb }),
       holo: new THREE.MeshBasicMaterial({ color: 0x5fd6ff, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }),

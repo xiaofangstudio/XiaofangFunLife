@@ -104,35 +104,68 @@
     // ---------- 几何合并 ----------
     // 把若干 BufferGeometry 合并为一个（仅 position/normal/uv/index），减少 draw call
     mergeGeoms: function (geoms) {
-      var pos = [], nor = [], uv = [], idx = [], offset = 0, i, g, p, n, u, ix;
-      var cols = [], hasColor = false;
-      for (i = 0; i < geoms.length; i++) if (geoms[i].attributes && geoms[i].attributes.color) { hasColor = true; break; }
-      for (i = 0; i < geoms.length; i++) {
+      // R62 内存优化：两遍法预分配 typed array，不再把几百万个浮点数逐个 push 进普通数组。
+      // 旧写法峰值内存约为结果的 4 倍（普通数组扩容 + 装箱 + 最终 TypedArray 拷贝），
+      // 这里第一遍只统计顶点/索引数量，第二遍用 .set() 直接拷贝到精确大小的 BufferAttribute。
+      var nGeoms = geoms.length, i, g, p, n, u, ix, ca;
+      var totalVerts = 0, totalIdx = 0, hasColor = false;
+      for (i = 0; i < nGeoms; i++) {
         g = geoms[i];
-        // 注意：这里原来写着 if (!g.index) g = g.toNonIndexed();
-        // 非索引几何调用 toNonIndexed 会触发 three 的警告（每次合并几千条 console.warn，构建直接慢一大截），
-        // 而下面的代码本来就同时支持索引/非索引，所以直接删掉这一步。
+        if (!g || !g.attributes || !g.attributes.position) continue;
+        p = g.attributes.position;
+        var vc = (p.count !== undefined) ? p.count : (p.array.length / 3);
+        totalVerts += vc;
+        if (g.index) totalIdx += g.index.count !== undefined ? g.index.count : g.index.array.length;
+        else totalIdx += vc;
+        if (!hasColor && g.attributes.color) hasColor = true;
+      }
+      var pos = new Float32Array(totalVerts * 3);
+      var nor = new Float32Array(totalVerts * 3);
+      var uv = new Float32Array(totalVerts * 2);
+      var cols = hasColor ? new Float32Array(totalVerts * 3) : null;
+      var idx = totalVerts > 65535 ? new Uint32Array(totalIdx) : new Uint16Array(totalIdx);
+      var vo = 0, io = 0;
+      for (i = 0; i < nGeoms; i++) {
+        g = geoms[i];
+        if (!g || !g.attributes || !g.attributes.position) continue;
         p = g.attributes.position.array;
-        n = g.attributes.normal ? g.attributes.normal.array : null;
-        u = g.attributes.uv ? g.attributes.uv.array : null;
-        for (var k = 0; k < p.length; k++) { pos.push(p[k]); nor.push(n ? n[k] : (k % 3 === 2 ? 1 : 0)); }
-        if (u) for (k = 0; k < u.length; k++) uv.push(u[k]);
-        else for (k = 0; k < p.length / 3; k++) { uv.push(0, 0); }
+        var vCount = (g.attributes.position.count !== undefined) ? g.attributes.position.count : (p.length / 3);
+        // 注意：非索引几何不能调用 toNonIndexed（会触发 three 警告并多分配一份内存）；
+        // 下面的代码同时兼容索引/非索引，直接拷贝即可。
+        pos.set(p.subarray ? p.subarray(0, vCount * 3) : p, vo * 3);
+        var nAttr = g.attributes.normal ? g.attributes.normal.array : null;
+        if (nAttr) nor.set(nAttr.subarray ? nAttr.subarray(0, vCount * 3) : nAttr, vo * 3);
+        else { for (var k = 0; k < vCount; k++) nor[(vo + k) * 3 + 2] = 1; }
+        var uAttr = g.attributes.uv ? g.attributes.uv.array : null;
+        if (uAttr) uv.set(uAttr.subarray ? uAttr.subarray(0, vCount * 2) : uAttr, vo * 2);
+        // 没有 uv 的顶点保持 0（Float32Array 初始即 0），不再逐顶点写入。
         if (hasColor) {
-          var ca = g.attributes.color ? g.attributes.color.array : null;
-          if (ca) for (k = 0; k < p.length / 3; k++) { cols.push(ca[k * 3], ca[k * 3 + 1], ca[k * 3 + 2]); }
-          else for (k = 0; k < p.length / 3; k++) { cols.push(1, 1, 1); }
+          ca = g.attributes.color ? g.attributes.color.array : null;
+          if (ca) {
+            for (var c = 0; c < vCount; c++) {
+              cols[(vo + c) * 3] = ca[c * 3]; cols[(vo + c) * 3 + 1] = ca[c * 3 + 1]; cols[(vo + c) * 3 + 2] = ca[c * 3 + 2];
+            }
+          } else {
+            cols.fill(1, vo * 3, (vo + vCount) * 3);
+          }
         }
-        if (g.index) { ix = g.index.array; for (k = 0; k < ix.length; k++) idx.push(ix[k] + offset); }
-        else { for (k = 0; k < p.length / 3; k++) idx.push(k + offset); }
-        offset += p.length / 3;
+        if (g.index) {
+          ix = g.index.array;
+          var ic = (g.index.count !== undefined) ? g.index.count : ix.length;
+          for (var q = 0; q < ic; q++) idx[io + q] = ix[q] + vo;
+          io += ic;
+        } else {
+          for (var q2 = 0; q2 < vCount; q2++) idx[io + q2] = vo + q2;
+          io += vCount;
+        }
+        vo += vCount;
       }
       var out = new THREE.BufferGeometry();
-      out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-      out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-      if (hasColor) out.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-      out.setIndex(idx);
+      out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      if (hasColor) out.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      out.setIndex(new THREE.BufferAttribute(idx, 1));
       return out;
     },
 

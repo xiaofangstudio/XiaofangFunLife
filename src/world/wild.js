@@ -139,6 +139,8 @@
       var x = rnd(-1560, 1800), z = rnd(-1320, 1700);
       var d = T.sd(x, z); if (d > -13) continue;
       if (T.urban(x, z) || T.westBeach(x, z) || T.eastBeach(x, z)) continue;
+      // R66：中央车站位于城区边界外的北岸丘陵，荒野环此前会把野生乔木/灌木/岩石直接种进站厅和站前台阶
+      if (x > -110 && x < 110 && z > -950 && z < -800) continue;
       var h = T.heightAt(x, z);
       var k = r();
       var nearCoast = d > -45;
@@ -164,6 +166,7 @@
         var px = rnd(-1420, 1660), pz = rnd(-1150, 1560);
         var pd = T.sd(px, pz); if (pd > -70) continue;
         if (T.urban(px, pz) || T.westBeach(px, pz) || T.eastBeach(px, pz)) continue;
+        if (px > -110 && px < 110 && pz > -950 && pz < -800) continue;
         var ph = T.heightAt(px, pz); if (ph < 1.2) continue;
         if (st.ruinPts && st.ruinPts.some(function (q) { return Math.hypot(q[0] - px, q[1] - pz) < 260; })) continue;
         (st.ruinPts = st.ruinPts || []).push([px, pz]);

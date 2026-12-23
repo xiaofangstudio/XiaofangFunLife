@@ -21,7 +21,7 @@
     M.body = new THREE.MeshStandardMaterial({ color: 0x3f6f9a, roughness: 0.55, metalness: 0.2 });
     M.dome = new THREE.MeshBasicMaterial({ color: 0x9ff0ff });
     M.wheel = new THREE.MeshStandardMaterial({ color: 0x22262a, roughness: 0.8 });
-    M.glass = new THREE.MeshStandardMaterial({ color: 0xcfe6ef, transparent: true, opacity: 0.24, roughness: 0.08, side: THREE.DoubleSide, depthWrite: false });
+    M.glass = XF.world.glass.mat('pane');
     M.leaf = new THREE.MeshStandardMaterial({ color: 0x3f7a46, roughness: 0.9 });
     M.pot = new THREE.MeshStandardMaterial({ color: 0x9a6a45, roughness: 0.85 });
   }

@@ -384,7 +384,7 @@
         var gx = -15 + i * 5;
         var fm = std(gt.col, 0.5, 0.1);
         bx(g, 3.6, 4.4, 0.5, gx, 0, -12.6, fm);
-        bx(g, 2.6, 3.6, 0.55, gx, 0.1, -12.55, std(0xbfe4f4, 0.1, 0.2, 0x2a4a5e, { transparent: true, opacity: 0.55 }));
+        bx(g, 2.6, 3.6, 0.55, gx, 0.1, -12.55, XF.world.glass.mat('thick'));
         bx(g, 3.9, 0.35, 0.8, gx, 4.4, -12.5, std(0xf4f4f0, 0.5));
         // 登车牌
         textPlane(g, gt.n, gx, 5.45, -12.2, 0, 4.4, 0.95, { tw: 384, th: 96, bg: '#' + gt.col.toString(16).padStart(6, '0'), fg: '#ffffff', size: 56 });

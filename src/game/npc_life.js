@@ -26,6 +26,8 @@
   var BOOK = [[-252, -172], [-244, -176]];
   var CONV = [[-896, 338], [-902, 344]];
   var PARK = [[-770, 494], [-826, 516], [-752, 556], [-748, 486]];
+  // 方岛之眼观景广场（广州塔式人流：游客、拍照、拎手信，白天与傍晚都有人）
+  var EYE = [[133, 290], [167, 290], [126, 272], [174, 272], [132, 280], [168, 280], [127, 240], [173, 240], [138, 296], [162, 296], [150, 286], [121, 258], [179, 258], [145, 228], [155, 228]];
 
   // 角色分配：按 passer 编号固定，不随帧变化
   var ROLE = {};
@@ -48,6 +50,7 @@
   setRole([2, 16], 'bookstore', BOOK);
   setRole([12, 42], 'convenience', CONV);
   setRole([13, 15, 30, 31, 32, 38, 41].filter(function (v) { return !ROLE[v]; }), 'park', PARK);
+  setRole([4, 11, 23, 24, 26, 28, 35], 'eye', EYE);
 
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
   function inSpan(h, a, b) { return h >= a && h < b; }
@@ -116,6 +119,11 @@
         if (inSpan(h, 8.5, 17)) return 3;
         if (inSpan(h, 17, 21.5)) return 5;
         return 0;
+      case 'eye':
+        if (inSpan(h, 8.5, 21.5)) return weekend ? 7 : 5;
+        if (inSpan(h, 21.5, 22.8)) return 3;
+        if (inSpan(h, 7, 8.5)) return 2;
+        return 0;
       default: return 0;
     }
   }
@@ -137,7 +145,8 @@
     digital: { prop: 'phone', face: 0, speed: 1.5 },
     bookstore: { prop: 'book', face: 0, speed: 1.5 },
     convenience: { prop: 'bags', face: 0, speed: 1.6 },
-    park: { prop: 'balloon', face: 0, speed: 1.4, family: true }
+    park: { prop: 'balloon', face: 0, speed: 1.4, family: true },
+    eye: { prop: 'camera', face: 0, speed: 1.3 }
   };
   function mat(c, r, m) { return new THREE.MeshStandardMaterial({ color: c, roughness: r === undefined ? 0.65 : r, metalness: m || 0 }); }
   function mkProp(kind, seed) {

@@ -62,6 +62,9 @@
       if (SP) { add(SP.kart && SP.kart.cart); (SP.star && SP.star.meshes || []).forEach(function (m) { add(m); }); }
     } catch (e) { }
     try { var TR = XF.transport; if (TR) { (TR.routes ? Object.keys(TR.routes) : []).forEach(function (k) { var r = TR.routes[k]; add(r && r.cabin); }); } } catch (e) { }
+    // R67：出租车在开局 1.5s 冻结快照窗口内叫车时，车/副驾车门/司机可能被当成静态物冻住，
+    // 之后一路行驶都停在原地。显式豁免。
+    try { var TX = XF.game && XF.game.taxi; if (TX) { add(TX.car); add(TX.door); } } catch (e) { }
   }
 
   function inDyn(o, dyn) { var p = o; while (p) { if (dyn.has(p)) return true; p = p.parent; } return false; }

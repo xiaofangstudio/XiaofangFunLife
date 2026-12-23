@@ -40,8 +40,8 @@
       white2: new THREE.MeshStandardMaterial({ color: 0xd8e0e6, roughness: 0.7, metalness: 0.04 }),
       gray: new THREE.MeshStandardMaterial({ color: 0xaeb8c1, roughness: 0.62, metalness: 0.18 }),
       dark: new THREE.MeshStandardMaterial({ color: 0x2b3a45, roughness: 0.5, metalness: 0.3 }),
-      glass: new THREE.MeshStandardMaterial({ color: 0xa8dcf0, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
-      glassDark: new THREE.MeshStandardMaterial({ color: 0x2c4d63, roughness: 0.12, metalness: 0.4, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
+      glass: XF.world.glass.mat('pane'),
+      glassDark: XF.world.glass.mat('thick'),
       gold: new THREE.MeshStandardMaterial({ color: 0xc9a45c, roughness: 0.3, metalness: 0.78 }),
       steel: new THREE.MeshStandardMaterial({ color: 0x9fb0ba, roughness: 0.34, metalness: 0.62 }),
       blue: new THREE.MeshStandardMaterial({ color: 0x2f7ea8, roughness: 0.45, metalness: 0.2 }),
@@ -2430,7 +2430,7 @@
     var ceilM = new THREE.MeshStandardMaterial({ color: 0xf3f7fa, roughness: 0.9 });
     var seatM = new THREE.MeshStandardMaterial({ color: 0x2f7fa8, roughness: 0.62 });
     var seatHi = new THREE.MeshStandardMaterial({ color: 0x56b1da, roughness: 0.58 });
-    var glassWin = new THREE.MeshStandardMaterial({ color: 0xbfe6f7, roughness: 0.06, metalness: 0.25, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide });
+    var glassWin = XF.world.glass.mat('pane');
     var darkM = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.8 });
     var steelM = new THREE.MeshStandardMaterial({ color: 0xcbd6dd, roughness: 0.3, metalness: 0.8 });
     var lightM = new THREE.MeshBasicMaterial({ color: 0xfff6dd });

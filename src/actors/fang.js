@@ -228,9 +228,11 @@
     function addMesh(parent, geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; }
     function addHR(parent, geo, mat, x, y, z, rx, ry, rz) { var m = addMesh(parent, geo, mat, x, y, z); m.rotation.set(rx || 0, ry || 0, rz || 0); return m; }
     // 头顶发帽：比方块头略大，前沿压过额头，正面能看到一圈厚实的头发
-    function hairDome(h, lift, wm, dm, mat) { return addMesh(hairG, roundedBox(bw * (wm || 1.05), h || 0.26, bd * (dm || 1.045), 0.125, 2), mat || hMat, 0, top + (lift === undefined ? 0.055 : lift), -bd * 0.012); }
+    function hairDome(h, lift, wm, dm, mat) { return addMesh(hairG, roundedBox(bw * (wm || 1.05), h || 0.26, bd * (dm || 1.045), 0.125, 2), mat || hMat, 0, top + (lift === undefined ? 0.075 : lift), -bd * 0.012); }
     // 额前刘海
-    function hairFringe(mat, y, z, w, h, d, r) { return addMesh(hairG, roundedBox(w || bw * 0.84, h || 0.155, d || 0.13, r || 0.055, 2), mat || hMat, 0, y === undefined ? top - 0.005 : y, z === undefined ? bd / 2 + 0.032 : z); }
+    // R63 修复：刘海默认抬高到眼睛上缘（eyeY+bh*0.131）以上——此前 top-0.005 的刘海底边压到 0.797h，
+    // 和眼睛上缘(0.805h)重叠，肉眼就是"刘海糊住眼睛/一片黑"。所有发型统一：任何头发零件底边不得低于 0.83h。
+    function hairFringe(mat, y, z, w, h, d, r) { return addMesh(hairG, roundedBox(w || bw * 0.84, h || 0.155, d || 0.13, r || 0.055, 2), mat || hMat, 0, y === undefined ? top + 0.025 : y, z === undefined ? bd / 2 + 0.032 : z); }
     // 侧面鬓发 / 长发
     function hairSide(sg, w, h, d, mat, x, y, z) { return addHR(hairG, roundedBox(w, h, d, Math.min(w, h, d) * 0.36, 2), mat || hMat, sg * (x === undefined ? bw / 2 + 0.022 : x), y, z === undefined ? bd * 0.32 : z, 0, 0, sg * -0.03); }
 
@@ -281,7 +283,7 @@
     } else if (hairStyle === 'twintails') {
       // 玲阅等双马尾：顶发 + 两侧包脸鬓发（头发包住左右两边）+ 左右两束下垂的双马尾
       hairDome(0.16, 0.05, 0.95, 0.96);
-      hairFringe(hMatHi, top - 0.012, bd / 2 + 0.032, bw * 0.76, 0.115, 0.10, 0.048);
+      hairFringe(hMatHi, top + 0.01, bd / 2 + 0.032, bw * 0.76, 0.105, 0.10, 0.048);
       var tieMat2 = new THREE.MeshStandardMaterial({ color: 0x173f63, roughness: 0.5 });
       [-1, 1].forEach(function (sg) {
         var sw = Math.max(0.12, bw * 0.155), sh = bh * 0.62;
@@ -297,12 +299,14 @@
         tr.rotation.x = 0.45; tr.rotation.z = -sg * 0.5;
       });
     } else if (hairStyle === 'curly') {
-      hairDome(0.27, 0.07);
-      hairFringe(hMat, top - 0.02, bd / 2 + 0.04, bw * 0.8, 0.14, 0.12);
+      hairDome(0.24, 0.10);
+      hairFringe(hMat, top + 0.02, bd / 2 + 0.04, bw * 0.8, 0.12, 0.12);
       // 妈妈：蓬松卷发——额前、头顶、两鬓、后脑一圈高低错落的发卷
+      // R63：前排发卷整体上抬收小（此前 y 0.17/z 0.34/r 0.15 的两颗正压在双眼上，
+      // 深色发卷+眼窝连成"一大块黑色正方形"，像给脸打了码）
       var curls = [
-        [0, 0.20, 0.32, 0.155], [-0.23, 0.17, 0.34, 0.15], [0.23, 0.17, 0.34, 0.15],
-        [-0.41, 0.10, 0.25, 0.135], [0.41, 0.10, 0.25, 0.135],
+        [0, 0.24, 0.30, 0.14], [-0.23, 0.26, 0.28, 0.12], [0.23, 0.26, 0.28, 0.12],
+        [-0.41, 0.12, 0.25, 0.13], [0.41, 0.12, 0.25, 0.13],
         [-0.13, 0.25, 0.12, 0.15], [0.13, 0.25, 0.12, 0.15],
         [-0.31, 0.23, -0.08, 0.15], [0.31, 0.23, -0.08, 0.15],
         [-0.49, -0.03, 0.25, 0.12], [0.49, -0.03, 0.25, 0.12],
@@ -330,17 +334,17 @@
       addMesh(hairG, roundedBox(0.055, 0.24, 0.18, 0.024, 2), hMat, (bw / 2 + 0.014), top - 0.12, bd * 0.24);
       addMesh(hairG, roundedBox(bw * 0.94, 0.30, 0.09, 0.035, 2), hMatLo, 0, top - 0.13, -bd / 2 - 0.02);
     } else if (hairStyle === 'short') {
-      hairDome(0.25, 0.05);
-      hairFringe(hMatHi, top - 0.04, bd / 2 + 0.04, bw * 0.66, 0.15, 0.12);
+      hairDome(0.25, 0.08);
+      hairFringe(hMatHi, top + 0.02, bd / 2 + 0.04, bw * 0.66, 0.15, 0.12);
     } else if (hairStyle === 'bun') {
-      hairDome(0.25, 0.05);
+      hairDome(0.25, 0.08);
       hairFringe();
       var bun = addMesh(hairG, new THREE.SphereGeometry(0.16, 12, 9), hMat, 0, top + 0.22, -bd * 0.22);
       bun.scale.y = 0.86;
       addMesh(hairG, new THREE.TorusGeometry(0.105, 0.026, 6, 14), hMatLo, 0, top + 0.155, -bd * 0.20);
     } else if (hairStyle === 'sidepart') {
-      hairDome(0.25, 0.05);
-      addHR(hairG, roundedBox(bw * 0.62, 0.14, 0.13, 0.05, 2), hMatHi, -bw * 0.13, top - 0.045, bd / 2 + 0.042, 0, 0, 0.14);
+      hairDome(0.25, 0.08);
+      addHR(hairG, roundedBox(bw * 0.62, 0.14, 0.13, 0.05, 2), hMatHi, -bw * 0.13, top + 0.01, bd / 2 + 0.042, 0, 0, 0.14);
     }
     if (acc === 'bow') {
       // R15：方琪的蝴蝶结放大到「和头差不多大」，端端正正戴在头顶正上方，正面/背面/侧面都抢眼
@@ -411,6 +415,7 @@
     this.t += dt; this.poseT += dt;
     var t = this.t, baseY = this._baseY || (LIFT + BODY_H / 2);
     var sp = st.speed || 0;
+    var swim = !!st.swim;
     this.moveAmt = XF.util.damp(this.moveAmt, sp > 0.3 ? 1 : 0, 8, dt);
     var mv = this.moveAmt, pose = this.pose || 'idle';
     var bw = this._bw || BODY_W;
@@ -429,6 +434,12 @@
     else if (pose === 'cool') { rx = -0.18; ry = Math.sin(t * 0.9) * 0.25; }
     else if (pose === 'shy') { rz = -0.1 + Math.sin(t * 1.8) * 0.03; py -= 0.03; }
     else if (pose === 'spin') { ry = this.poseT * 3.2; py += 0.05 + Math.sin(this.poseT * 5) * 0.04; }
+    // R66：游泳姿态——身体放平趴在水面，随水波轻微起伏
+    if (swim) {
+      rx = -1.16;
+      rz = 0;
+      py = baseY - 0.02 + Math.sin(t * 3.1) * 0.014;
+    }
     // 呼吸：静止时胸口约 1.5%~2.5% 的细微缩放（跳跃挤压阶段由 hop 覆盖）
     var breath = 1 + Math.sin(t * (Math.PI * 2 / 3.5)) * 0.02 * (1 - mv);
     // 待机左右看：body.rotation.y 极小角度；spin/cool 已有自身朝向，不被覆盖
@@ -465,14 +476,21 @@
     var wLZ = Math.sin(ph) * wAmp, wRZ = -Math.sin(ph) * wAmp;
     var wLX = -bw / 2 - 0.06, wRX = bw / 2 + 0.06;
     var wLy = -0.05 + Math.abs(Math.sin(ph)) * 0.015, wRy = -0.05 + Math.abs(Math.sin(ph)) * 0.015;
-    var reveal = Math.max(ho, wa);
-    var useWalk = wa > ho;
+    var reveal = swim ? 1 : Math.max(ho, wa);
+    var useWalk = !swim && wa > ho;
     this.handL.visible = reveal > 0.02; this.handR.visible = reveal > 0.02;
     if (useWalk) {
       this.handL.position.set(-0.02 + (wLX + 0.02) * wa, wLy * wa, wLZ * wa);
       this.handR.position.set(0.02 + (wRX - 0.02) * wa, wRy * wa, wRZ * wa);
       this.handL.rotation.set(Math.sin(ph) * 0.18, 0, 0.10);
       this.handR.rotation.set(-Math.sin(ph) * 0.18, 0, -0.10);
+    } else if (swim) {
+      // 自由泳划水：左右手反相前后抡
+      var s1 = Math.sin(t * 5.0), s2 = Math.sin(t * 5.0 + Math.PI);
+      this.handL.position.set(-bw / 2 - 0.05, 0.16 + s1 * 0.08, 0.26 + s1 * 0.24);
+      this.handR.position.set(bw / 2 + 0.05, 0.16 + s2 * 0.08, 0.26 + s2 * 0.24);
+      this.handL.rotation.set(0.5 + s1 * 0.5, 0, 0);
+      this.handR.rotation.set(0.5 + s2 * 0.5, 0, 0);
     } else {
       this.handL.position.set(-0.02 + (outLX + 0.02) * ho, hLy * ho, (0.08 + Math.cos(t * 2.7) * 0.04) * ho);
       this.handR.position.set(0.02 + (outRX - 0.02) * ho, hRy * ho, (0.08 + Math.cos(t * 2.9 + 1) * 0.04) * ho);

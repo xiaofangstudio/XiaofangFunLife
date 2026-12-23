@@ -7,6 +7,7 @@
   'use strict';
   var XF = (window.XF = window.XF || {});
   XF.world = XF.world || {};
+  var U = XF.util;
   var S = {
     winter: 0, _cached: false, _beachDone: false, _lastSeason: null, _lastWinterUpd: -1,
     snowmen: [], ball: null, puffs: [], _prevX: 0, _prevZ: 0, _hinted: false, _time: 0,
@@ -44,6 +45,128 @@
     return h;
   }
 
+  // ======================= R66：冬季积雪分区（扫雪机清过的路面不积雪，绿化带/草坪/草丛积雪）=======================
+  // 扫雪逻辑：
+  //   · 车行道（hw 内）和人行道（hw..hw+3.12）会被扫雪机清掉 → 雪落地即化 / 被清走，不覆盖雪层；
+  //   · 路沿绿化带（hw+3.12..hw+4.3）、公园草坪（tag=lawn）、中央隔离带绿篱、花坛、树冠 → 积雪；
+  //   · 硬质铺装 pad（pave / st_plaza / st_step / st_floor / home）视作已清扫 → 不积雪；
+  //   · 草坪 pad（lawn / grass / park）及自然草地 → 积雪。
+  function padSnowable(tag) { return tag === 'lawn' || tag === 'grass' || tag === 'park' || tag === 'snow'; }
+  function padSweptAt(x, z) {
+    var pads = (XF.world && XF.world.pads) || [], best = null;
+    for (var i = 0; i < pads.length; i++) {
+      var p = pads[i];
+      if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) { if (!best || p.y > best.y) best = p; }
+    }
+    if (!best) return false;
+    // 高台地坪/屋顶不在冬季覆雪范围里（例如中央车站 1.5/10.4 的二层楼板顶面属于已清扫建筑平台）
+    if (best.y > 1.2) return true;
+    return !padSnowable(best.tag);
+  }
+  function roadZoneAt(x, z) {
+    var roads = (XF.data && XF.data.roads) || [], green = false;
+    for (var i = 0; i < roads.length; i++) {
+      var r = roads[i];
+      var along, d;
+      if (r.dir === 'ew') { if (x < r.from || x > r.to) continue; along = true; d = Math.abs(z - r.pos); }
+      else { if (z < r.from || z > r.to) continue; along = false; d = Math.abs(x - r.pos); }
+      if (d <= r.hw + 3.12) return 1;              // 沥青 + 人行道：扫雪机清扫范围
+      if (d <= r.hw + 4.3) green = true;           // 路沿绿化带：留着雪
+    }
+    return green ? 2 : 0;
+  }
+  // 地形顶点是否属于被清扫的硬质面（车行道/人行道/硬质铺装）
+  function terrainSweptAt(x, z) {
+    if (x < -3000 || x > 3200 || z < -2600 || z > 2600) return false; // 只处理方岛主岛城市范围，康岛/天空王国不受影响
+    var rz = roadZoneAt(x, z);
+    if (rz === 1) return true;
+    if (padSweptAt(x, z)) return true;
+    return false;
+  }
+  S.snowDebug = function (x, z) {
+    var pads = (XF.world && XF.world.pads) || [], hit = null;
+    for (var i = 0; i < pads.length; i++) { var p = pads[i]; if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && (!hit || p.y > hit.y)) hit = p; }
+    return { roadZone: roadZoneAt(x, z), pad: hit ? { tag: hit.tag, y: hit.y } : null, swept: terrainSweptAt(x, z), snowable: !!snowLayer && snowLayer.visible };
+  };
+  var snowLayer = null;
+  function makeSnowTex() {
+    var cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    var c = cv.getContext('2d');
+    c.fillStyle = '#f3f8fd'; c.fillRect(0, 0, 256, 256);
+    var sd = 92711;
+    function rr() { sd = (sd * 1664525 + 1013904223) & 0x7fffffff; return sd / 0x7fffffff; }
+    // 雪面起伏的冷灰蓝阴影与细小亮晶
+    for (var i = 0; i < 520; i++) {
+      var x = rr() * 256, y = rr() * 256, rad = 6 + rr() * 26;
+      var g = c.createRadialGradient(x, y, 0, x, y, rad);
+      if (i % 4 === 0) { g.addColorStop(0, 'rgba(255,255,255,0.85)'); g.addColorStop(1, 'rgba(255,255,255,0)'); }
+      else { g.addColorStop(0, 'rgba(180,202,222,' + (0.06 + rr() * 0.12).toFixed(3) + ')'); g.addColorStop(1, 'rgba(180,202,222,0)'); }
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, rad, 0, 6.3); c.fill();
+    }
+    // 顺风方向的细雪纹
+    c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 1.2;
+    for (var s = 0; s < 26; s++) { c.beginPath(); var yy = rr() * 256; c.moveTo(rr() * 200, yy); c.bezierCurveTo(80, yy + 6, 170, yy - 5, 256, yy + 2); c.stroke(); }
+    var tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4;
+    if ('colorSpace' in tx && THREE.SRGBColorSpace) tx.colorSpace = THREE.SRGBColorSpace;
+    return tx;
+  }
+  function buildSnowLayers(scene) {
+    var geoms = [];
+    function quad(x0, x1, z0, z1, y) {
+      var w = x1 - x0, d = z1 - z0; if (w < 0.15 || d < 0.15) return;
+      var g = new THREE.PlaneGeometry(w, d), uv = g.attributes.uv;
+      for (var i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 4.5, uv.getY(i) * d / 4.5);
+      g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2); geoms.push(g);
+    }
+    // 1) 草坪 / 公园绿地 / 小区绿化带（所有 tag=lawn 的 pad，留 0.12m 草边不盖死）
+    var pads = (XF.world && XF.world.pads) || [];
+    for (var i = 0; i < pads.length; i++) {
+      var p = pads[i];
+      if (!padSnowable(p.tag)) continue;
+      if (p.y > 0.5 || p.x1 < -2400 || p.x0 > 3000 || p.z1 < -2200 || p.z0 > 1900) continue;
+      quad(p.x0 + 0.12, p.x1 - 0.12, p.z0 + 0.12, p.z1 - 0.12, p.y + 0.038);
+    }
+    // 2) 路沿绿化带：每条路两侧外侧 1.1m 宽草带，分小段生成，避开路口与已铺装 pad
+    var roads = (XF.data && XF.data.roads) || [];
+    for (var ri = 0; ri < roads.length; ri++) {
+      var r = roads[ri], isEW = r.dir === 'ew';
+      var step = 2.4, len = r.to - r.from;
+      if (len < 3) continue;
+      for (var t = r.from + step / 2; t < r.to - 0.3; t += step) {
+        var a0 = Math.max(r.from, t - step / 2 + 0.06), a1 = Math.min(r.to, t + step / 2 - 0.06);
+        if (a1 - a0 < 0.4) continue;
+        [-1, 1].forEach(function (sg) {
+          var d0 = r.hw + 3.12, d1 = r.hw + 4.22;
+          var cx = isEW ? (a0 + a1) / 2 : r.pos + sg * (d0 + d1) / 2;
+          var cz = isEW ? r.pos + sg * (d0 + d1) / 2 : (a0 + a1) / 2;
+          if (roadZoneAt(cx, cz) === 1) return;         // 落在别的路口/清扫范围 → 跳过
+          if (padSweptAt(cx, cz)) return;              // 被广场/铺装盖住 → 跳过
+          if (isEW) quad(a0, a1, r.pos + sg * d0 - (sg < 0 ? 0 : 1.1), r.pos + sg * d1 + (sg < 0 ? 1.1 : 0), 0.228);
+          else quad(r.pos + sg * d0 - (sg < 0 ? 0 : 1.1), r.pos + sg * d1 + (sg < 0 ? 1.1 : 0), a0, a1, 0.228);
+        });
+      }
+    }
+    // 3) 中央隔离带绿篱顶部积雪（从 median 碰撞盒取范围，雪压在绿篱上，不落到车道）
+    var cols = (XF.world && XF.world.colliders) || [];
+    for (var ci = 0; ci < cols.length; ci++) {
+      var c = cols[ci];
+      if (c.type !== 'box' || c.tag !== 'median') continue;
+      if (c.maxX < -2400 || c.minX > 3000 || c.maxZ < -2200 || c.minZ > 1900) continue;
+      quad(c.minX + 0.16, c.maxX - 0.16, c.minZ + 0.16, c.maxZ - 0.16, c.maxY + 0.045);
+    }
+    if (!geoms.length) return;
+    var mesh = new THREE.Mesh(U.mergeGeoms(geoms), new THREE.MeshStandardMaterial({
+      color: 0xffffff, map: makeSnowTex(), roughness: 0.94, metalness: 0.0,
+      transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    }));
+    mesh.name = 'winter_snow_layers'; mesh.receiveShadow = true; mesh.renderOrder = 2; mesh.visible = false;
+    scene.add(mesh); snowLayer = mesh; S.snowLayer = mesh;
+  }
+  S.setWinterNow = function (w) {
+    S.winter = w; S._terrainStep = -1; applyTerrain(1, w); applyFrost(w);
+    if (snowLayer) { snowLayer.visible = w > 0.08; snowLayer.material.opacity = Math.min(1, w * 1.25); }
+  };
+
   // ======================= 初始化 =======================
   S.init = function (scene) {
     S.scene = scene;
@@ -57,6 +180,7 @@
     buildFoam(scene);
     precomputeSnowNoise();
     collectGreens(scene);
+    buildSnowLayers(scene);
     // 西海滨浴场可见的沙地纹理层（westBeachSand）：夏天染成风之旅人金色，冬天渐隐露出底下覆雪的地形
     S._bs = scene.getObjectByName('westBeachSand') || null;
     S._bsTint = new THREE.Color(1, 1, 1);
@@ -344,12 +468,13 @@
     if (!mesh || !mesh.geometry) return;
     mesh.updateMatrixWorld(true);
     var posA = mesh.geometry.attributes.position, n = posA.count;
-    var arr = new Float32Array(n), v = new THREE.Vector3();
+    var arr = new Float32Array(n), swept = new Float32Array(n), v = new THREE.Vector3();
     for (var i = 0; i < n; i++) {
       v.fromBufferAttribute(posA, i).applyMatrix4(mesh.matrixWorld);
       arr[i] = vnoise(v.x * 0.045, v.z * 0.045) * 0.5 + vnoise(v.x * 0.14, v.z * 0.14) * 0.5;
+      swept[i] = terrainSweptAt(v.x, v.z) ? 1 : 0;
     }
-    S._snowNoise = arr;
+    S._snowNoise = arr; S._sweptMask = swept;
   }
   function ensureTerrainCache() {
     if (S._cached) return;
@@ -411,6 +536,7 @@
           // 雪色（线性空间）：偏冷的亮白，微微随噪声起伏
           var snL = 0.74 + nn * 0.05;
           var sw = w * clamp(0.88 + nn * 0.12, 0, 1);
+          if (S._sweptMask && S._sweptMask[i] > 0.5) sw = 0; // 扫雪机清过的路面/人行道/硬铺装：地面不积雪
           r += (snL * 0.97 - r) * sw; g += (snL * 1.0 - g) * sw; b += (snL * 1.05 - b) * sw;
         }
       }
@@ -593,10 +719,16 @@
     }
     // 冬季因子（康岛恒为 0）
     var wTarget = (season === 'winter' && !_inKang) ? 1 : 0;
-    S.winter += (wTarget - S.winter) * Math.min(1, dt * 1.35);
+    S.winter += (wTarget - S.winter) * Math.min(1, dt * 2.0);
     if (Math.abs(wTarget - S.winter) < 0.004) S.winter = wTarget;
     var wi = Math.round(S.winter * 8);
     if (wi !== _terrainStep) { _terrainStep = wi; applyTerrain(1, S.winter); applyFrost(S.winter); }
+    // R66：草坪/绿化带/中央隔离带上的实际积雪层（扫过的路面上不生成）
+    if (snowLayer) {
+      var sv = !_inKang && S.winter > 0.08;
+      if (snowLayer.visible !== sv) snowLayer.visible = sv;
+      if (sv) snowLayer.material.opacity = Math.min(1, S.winter * 1.3);
+    }
     // 沙滩沙地层调色：春淡金 / 夏风之旅人金 / 秋琥珀 / 冬渐隐成雪
     if (S._bs && S._bs.material) {
       var tint = S._seasonTint || (S._seasonTint = { spring: new THREE.Color(1.0, 0.85, 0.68), summer: new THREE.Color(1.0, 0.76, 0.46), autumn: new THREE.Color(1.0, 0.74, 0.54), winter: new THREE.Color(1, 1, 1) });

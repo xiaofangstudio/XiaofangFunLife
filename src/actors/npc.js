@@ -96,6 +96,11 @@
   };
 
   N.update = function (dt) {
+    // R67：设置里「实体渲染」关掉时，NPC 全部隐藏并跳过更新（省掉上千角色骨骼/寻路 CPU）
+    if (XF.core && XF.core.entities === false) {
+      for (var h = 0; h < N.all.length; h++) if (N.all[h].group) N.all[h].group.visible = false;
+      return;
+    }
     var p = XF.player, px = p ? p.x : 0, pz = p ? p.z : 0;
     var _frame = (XF.engine && XF.engine._frame) || 0;
     for (var i = 0; i < N.all.length; i++) {
@@ -155,7 +160,7 @@
       }
       r.group.position.set(r.x, r.y, r.z);
       r.group.rotation.y = r.ry;
-      r.actor.update(udt, { speed: r.moving ? r.speed : 0 });
+      r.actor.update(udt, { speed: r.moving ? r.speed : 0, swim: !!r.swim });
       // 名牌：近距离渐显
       var dist2 = (px - r.x) * (px - r.x) + (pz - r.z) * (pz - r.z);
       if (r.sprite) {

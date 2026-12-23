@@ -202,7 +202,9 @@
   H.updateNavArrow = function () {
     var el2 = this.el.navArrow, P = XF.player, nav = XF.game && XF.game.nav;
     if (!el2) return;
-    if (!P || !nav || P.hidden || XF.ui.map && XF.ui.map.vis) { el2.classList.remove('on'); return; }
+    if (!P || !nav || P.hidden || XF.ui.map && XF.ui.map.vis ||
+        (XF.ui.map && XF.ui.map.wpEl && XF.ui.map.wpEl._on)) { el2.classList.remove('on'); return; }
+    // R63：屏幕黄色航标（map.updateWaypoint）激活时不再叠加这套老边缘箭头——用户反馈"新老导航同时出现"
     var dx = nav.x - P.x, dz = nav.z - P.z, d = Math.hypot(dx, dz);
     if (d < 7) { el2.classList.remove('on'); return; }
     var rel = Math.atan2(dx, dz) - (P.yaw + Math.PI);

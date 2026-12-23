@@ -61,10 +61,12 @@
         renderer.shadowMap.enabled = false;
         try { document.documentElement.classList.add('low-spec', 'is-mobile'); } catch (e5) { }
       } else if (E.profile.weak) {
-        // R59：核显轻薄本（Intel UHD/HD、AMD 核显等）默认「高画质」而非超高——1.25x 超采样 + 1400m 视距
-        // 对核显是灾难，开局要靠自适应阶梯卡 20 多秒逐级降档才稳定。高画质（1.0x + 720m + PCFSoft + 2048 阴影）
-        // 视觉上依然完整，核显跑得动；帧率富余时自适应阶梯会自动升回最顶。
-        E.quality = 'high'; E.settings.quality = 'high';
+        // R63：核显/云主机默认「均衡」而非「高」——R59 给弱 GPU 默认 high（PCFSoft 阴影 + 720m 视距 + 全后期）
+        // 在云主机/低端核显上实测仍然拖垮（用户被迫手动关全部实体/光影/材质）。均衡档：PCF 硬阴影 + 500m 视距 +
+        // 关后期 + 0.85x 分辨率，进游戏直接是可玩帧率，帧率富余时自适应阶梯会自动升档。
+        E.quality = 'medium'; E.settings.quality = 'medium';
+        E.settings.post = false; E.settings.resScale = 0.85;
+        E.settings.viewDist = Math.min(E.settings.viewDist || 720, 500);
         try { document.documentElement.classList.add('is-weakgpu'); } catch (e7) { }
       } else if (!bigScreen) {
         // R36：电脑端（独显/核显）默认直接开「超高画质」——性能不够时由自适应阶梯逐级让路，保证弱机也能开
@@ -338,11 +340,13 @@
     E._width = w; E._height = h;
     // 4K/超宽屏把 3D 画布上限压到 2560 宽（UI 是 DOM 不受影响），像素量直接砍一半以上
     var wCap = Math.min(1, 2560 / Math.max(1, w));
+    var prR = E.profile || {};
     // 超高 = 1.25x 超采样（锐利清晰）；高 1.0；中 0.85；低 0.62（偏糊，省性能）
-    var qK = E.quality === 'ultra' ? 1.25 : (E.quality === 'high' ? 1.0 : (E.quality === 'medium' ? 0.85 : 0.62));
+    // R68：核显（Radeon 610M / UHD 630 级）手选超高时不再叠 1.25x 超采样——那等于白烧 56% 像素，
+    // 后处理（泛光/丁达尔/六边形鬼影）在这类 GPU 上是纯填充率黑洞。保持 1.0x + 后面的几档节省。
+    var qK = E.quality === 'ultra' ? (prR.weak ? 1.0 : 1.25) : (E.quality === 'high' ? 1.0 : (E.quality === 'medium' ? 0.85 : 0.62));
     // R37：无 GPU / 手机端也能开任意档位（含超高），内部像素预算按设备缩放，并交给自适应阶梯保帧率
     // R59：核显轻薄本（weak）按 0.85 缩放像素预算——UHD 630 这类核显填充率撑不起全分辨率超高/高画质
-    var prR = E.profile || {};
     var devK = prR.software ? 0.62 : (prR.mobile ? 0.82 : (prR.weak ? 0.85 : 1.0));
     var dpr = Math.min(window.devicePixelRatio || 1, wCap) * qK * (E.settings.resScale || 1.0) * devK;
     E._dpr = dpr;
@@ -370,6 +374,19 @@
       if (E.profile && E.profile.software && q === 'ultra' && XF.ui && XF.ui.hud) XF.ui.hud.toast('已尝试超高画质：无独显时帧率不足会自动逐级降档保 30 帧');
     } catch (eQ) { }
     E.quality = q; E.settings.quality = q;
+    // R63：「极简」一键档——弱机/云主机救急，等于把用户手动关十几个开关的结果一次做到位
+    if (q === 'potato') {
+      var stP = E.settings;
+      stP.post = false; stP.ssaa = 1.0; stP.resScale = 0.9; stP.viewDist = 350;
+      stP.bloom = 0; stP.god = 0; stP.flare = 0; stP.ssao = 0; stP.sharp = 0; stP.ca = 0; stP.vig = 0; stP.film = 0; stP.grain = 0.12;
+      stP.textures = false; stP.hiWater = false; stP.shadows = false;
+      E.renderer.shadowMap.enabled = false;
+      if (XF.sky && XF.sky.sun) XF.sky.sun.castShadow = false;
+      try { if (XF.pbr && XF.pbr.setEnabled) XF.pbr.setEnabled(false); else if (XF.world && XF.world.pbr && XF.world.pbr.setEnabled) XF.world.pbr.setEnabled(false); } catch (eP) { }
+      if (E._perf) { E._perf.acc = 0; E._perf.n = 0; E._perf.good = 0; E._perf.cool = 0; E._perf.level = 0; }
+      E._perfBase = { post: false, sh: false, rs: 0.9, q: 'potato', vd: 350, ssaa: 1.0 };
+      if (XF.ui && XF.ui.hud && XF.ui.hud.toast) XF.ui.hud.toast('已切到极简档：阴影/后期/写实材质全部关闭、低分辨率 + 350m 视距（手动锁定，可在设置改回）');
+    }
     if (E._perf && E._perfBase) E._perfBase.q = q;
     var _dd = document.documentElement; if (_dd && _dd.classList) _dd.classList[q === 'ultra' ? 'add' : 'remove']('is-ultra');
     E.resize();
@@ -439,10 +456,16 @@
       return;
     }
     // 1) 场景 → rtScene（含遥远地平线远景层，复用深度）
+    // R68 关键修复：场景这一遍必须用「线性 HDR」输出，ACES 只在最后合成时做一次。
+    // 旧写法材质先各自套一遍 ACES（renderer.toneMapping），合成里再套一遍 → 双重压缩，
+    // 天空/云/远景全被压成一片发白的灰雾（用户反馈「开了极高反而雾蒙蒙」的根因）。
+    var _tmSave = r.toneMapping;
+    r.toneMapping = THREE.NoToneMapping;
     r.setRenderTarget(post.rtScene);
     r.clear();
     r.render(E.activeScene, E.camera);
     if (HZ && HZ.render) { try { HZ.render(r); } catch (eH2) { } }
+    r.toneMapping = _tmSave;
     // 2) 亮部提取 → rtA
     post.quadMesh.material = post.matBright;
     post.matBright.uniforms.tDiffuse.value = post.rtScene.texture;
@@ -623,6 +646,15 @@
         }
         // R34b：静态远景 root 距离剔除。r23_mall 248 mesh + story_places 38 在家（900m 外）仍整组绘制。
         // 用包围球（中心+半径）判断整个 root 是否在视距外——只切"肯定看不见"的，避免误切廊桥/延伸体。
+        // R68：天空浮岛（skyExpanse）只有进天空王国才画——地面视角下它离玩家 1000m 以上、
+        // 早被雾吃掉，却常驻每帧 65 万 tri（实例化 200+ 组），是核显最亏的一笔开销。
+        if (P2) {
+          var EXG = XF.world && XF.world.skyExpanse;
+          if (EXG && EXG.group) {
+            var showEX = (P2.y > 90) || !!(XF.game && XF.game._skyZone);
+            if (EXG.group.visible !== showEX) EXG.group.visible = showEX;
+          }
+        }
         if (!P2 || E._frame % 12 !== 0 || (XF.game && XF.game._skyZone)) return;
         if (!E._farRoots) {
           E._farRoots = [];

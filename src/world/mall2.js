@@ -39,7 +39,7 @@
   var matTrim = std(0xc2b494, 0.7);
   var matMetal = std(0x2d373d, 0.5, 0.4);
   var matSlab = std(0xd2c6ac, 0.75);
-  var matGlass = new THREE.MeshStandardMaterial({ color: 0xaad6ea, roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide });
+  var matGlass = XF.world.glass.mat('pane');
   var matNeon = new THREE.MeshBasicMaterial({ color: 0x35d0e6, toneMapped: false });
   var matNeonPink = new THREE.MeshBasicMaterial({ color: 0xff5a9a, toneMapped: false });
   // B馆半反光不透明幕墙 + 内侧不透光背板（挡住 footprint 内既有占位楼从玻璃后透出）

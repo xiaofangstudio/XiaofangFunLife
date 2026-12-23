@@ -121,7 +121,7 @@
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.shadowColor = opts.glow || 'rgba(0,0,0,.55)'; ctx.shadowBlur = opts.glowBlur === undefined ? 10 : opts.glowBlur;
       ctx.fillText(text, w / 2, h / 2 + 4);
-    });
+    }, false); // R61：文本/配色是闭包变量，不能按函数源码哈希缓存，否则同尺寸招牌全被第一块缓存串字
     return U.tex(c, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping });
   };
 

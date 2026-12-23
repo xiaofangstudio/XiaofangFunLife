@@ -138,6 +138,26 @@
     // 方向盘 + 仪表台
     sb(0.9, 0.3, 0.4, -0.5, 1.18, 1.1, dark);
     var wh = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 6, 14), dark); wh.position.set(-0.5, 1.3, 0.86); wh.rotation.x = 0.5; g.add(wh);
+    // R67：副驾真车门（铰链在前缘，上车时向外摆开再关上）+ 驾驶座师傅
+    var doorPivot = new THREE.Group();
+    doorPivot.position.set(0.94, 0, 1.15);
+    var dp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.62, 1.14), yellow);
+    dp.position.set(0, 1.44, -0.57); dp.castShadow = true; doorPivot.add(dp);
+    var dg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.40, 0.90), glass);
+    dg.position.set(0, 1.90, -0.57); doorPivot.add(dg);
+    var dh = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.16), steel);
+    dh.position.set(0.03, 1.46, -0.96); doorPivot.add(dh);
+    g.add(doorPivot);
+    TF.door = doorPivot;
+    try {
+      if (XF.actors && XF.actors.FangActor) {
+        var drv = new XF.actors.FangActor({ name: '出租车师傅', color: 0x3c8fc8, scale: 0.82, hair: 'short', hairColor: 0x262c34 });
+        drv.group.position.set(-0.5, 0.88, 0.52);
+        drv.group.rotation.y = 0;
+        g.add(drv.group);
+        TF.driver = drv;
+      }
+    } catch (e) {}
     // 车轮
     [[-0.86, 1.45], [0.86, 1.45], [-0.86, -1.5], [0.86, -1.5]].forEach(function (w) {
       var wm = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.22, 12), dark);
@@ -146,11 +166,20 @@
       hub.rotation.z = Math.PI / 2; hub.position.set(w[0], 0.33, w[1]); g.add(hub);
     });
     g.visible = false;
+    g.name = 'taxi_car';
+    g.userData.noFreeze = 1;   // R67：绝不让静态矩阵冻结把行驶中的出租车钉死在原地
     sc.add(g);
     TF.car = g;
     TF._rt = {
       id: 'taxi_ride', kind: 'car', name: '出租车', bw: 0.62, bl: 1.5, floorY: 0.86,
-      seats: [{ x: -0.5, z: -1.0, y: 1.08, yaw: Math.PI }, { x: 0.5, z: -1.0, y: 1.08, yaw: Math.PI }]
+      // R63：cabin 必须指向车体——此前缺失，transport.rideUpdate 每帧直接 return，
+      // 玩家位置/相机全程无人接管，冻在上车瞬间的姿势（站在车顶就冻在车顶、视角锁死）
+      cabin: TF.car,
+      seats: [
+        { x: -0.5, z: -1.0, y: 1.08, yaw: Math.PI },   // 后排左
+        { x: 0.5, z: -1.0, y: 1.08, yaw: Math.PI },    // 后排右
+        { x: 0.5, z: 0.55, y: 1.08, yaw: Math.PI }     // 前排乘客位（默认上车坐这里，看窗外）
+      ]
     };
     TF._built = true;
   }
@@ -196,6 +225,9 @@
   function roadName(path) { return '就近道路'; }
   TF.cancel = function () {
     if (TF.state === 'riding') return false;
+    TF._board = null;
+    if (XF.player) { XF.player.animOverride = null; XF.player.inputLocked = false; }
+    if (TF.door) TF.door.rotation.y = 0;
     TF.state = 'idle'; TF.path = null; if (TF.car) TF.car.visible = false;
     toast('已取消叫车');
     return true;
@@ -212,8 +244,82 @@
     return { state: TF.state, dest: TF.dest, fare: TF.fare, eta: Math.ceil(TF.eta()), money: XF.game.state ? XF.game.state.money : 0 };
   };
 
+  // R67：真实上车动作——走向副驾 → 推开副驾车门 → 弯腰坐进前排 → 关门 → 第一人称出发
+  TF._board = null;
+  function carLocalToWorld(lx, lz) {
+    var cs = Math.cos(TF.yaw), sn = Math.sin(TF.yaw);
+    return { x: TF.car.position.x + lx * cs + lz * sn, z: TF.car.position.z - lx * sn + lz * cs };
+  }
+  function startBoardAnim() {
+    var P = XF.player;
+    if (!P || P.riding || TF.state !== 'waiting' || TF._board) return;
+    var door = carLocalToWorld(1.55, 0.45);
+    var seat = carLocalToWorld(TF._rt.seats[2].x, TF._rt.seats[2].z);
+    var d0 = Math.hypot(door.x - P.x, door.z - P.z);
+    var walkDur = clamp(d0 / 3.2, 0.30, 1.30);
+    TF._board = {
+      t: 0, phase: 'walk', walkDur: walkDur, enterDur: 0.62,
+      x0: P.x, y0: P.y, z0: P.z,
+      door: door, seat: seat,
+      gyDoor: groundY(door.x, door.z) + 0.14,
+      gySeat: TF.car.position.y + TF._rt.seats[2].y - 0.14,
+      faceDoor: Math.atan2(door.x - P.x, door.z - P.z)
+    };
+    P.inputLocked = true;
+    P.firstPerson = false;
+    P.hidden = false;
+    P.vx = P.vy = P.vz = 0;
+    if (P.actor) P.actor.group.visible = true;
+    P.animOverride = updateBoardAnim;
+    sfx('door');
+  }
+  function updateBoardAnim(dt) {
+    var B = TF._board, P = XF.player;
+    if (!B || !P) { if (P) { P.animOverride = null; P.inputLocked = false; } return; }
+    B.t += dt;
+    if (P.actor) P.actor.group.visible = true;
+    if (B.phase === 'walk') {
+      var t = clamp(B.t / B.walkDur, 0, 1);
+      var e = t * t * (3 - 2 * t);
+      P.x = B.x0 + (B.door.x - B.x0) * e;
+      P.z = B.z0 + (B.door.z - B.z0) * e;
+      P.y = B.y0 + (B.gyDoor - B.y0) * e;
+      P.yaw = lerpAngle(P.yaw, B.faceDoor + Math.PI, 1 - Math.exp(-12 * dt));
+      if (P.actor) {
+        P.actor.group.position.set(P.x, P.y, P.z);
+        P.actor.group.rotation.y = B.faceDoor;
+        P.actor.update(dt, { speed: 3.2, onGround: true });
+      }
+      if (TF.door) TF.door.rotation.y = -1.15 * clamp((t - 0.4) / 0.6, 0, 1);
+      if (t >= 1) { B.phase = 'enter'; B.t = 0; sfx('door'); }
+    } else {
+      var t2 = clamp(B.t / B.enterDur, 0, 1);
+      var e2 = t2 * t2 * (3 - 2 * t2);
+      P.x = B.door.x + (B.seat.x - B.door.x) * e2;
+      P.z = B.door.z + (B.seat.z - B.door.z) * e2;
+      P.y = B.gyDoor + (B.gySeat - B.gyDoor) * e2 + Math.sin(t2 * Math.PI) * 0.08;
+      P.yaw = lerpAngle(P.yaw, TF.yaw + Math.PI, 1 - Math.exp(-10 * dt));
+      if (P.actor) {
+        P.actor.group.position.set(P.x, P.y - 0.18 * e2, P.z);
+        P.actor.group.rotation.y = lerpAngle(P.actor.group.rotation.y, TF.yaw, 1 - Math.exp(-10 * dt));
+        P.actor.update(dt, { speed: 1.2 * (1 - t2), onGround: true });
+      }
+      if (TF.door) TF.door.rotation.y = -1.15 * (1 - clamp((t2 - 0.55) / 0.45, 0, 1));
+      if (t2 >= 1) {
+        TF._board = null;
+        P.animOverride = null;
+        P.inputLocked = false;
+        if (TF.door) TF.door.rotation.y = 0;
+        boardTaxi();
+      }
+    }
+    if (!P.cameraLocked) P.updateCamera(dt, 0);
+  }
+
   function boardTaxi() {
     var P = XF.player; if (!P || P.riding) return;
+    TF._board = null;
+    P.animOverride = null;
     TF.state = 'riding';
     TF.riddenM = 0;
     TF.path = planPath(TF.pickup.x, TF.pickup.z, TF.dest.x, TF.dest.z);
@@ -221,9 +327,13 @@
     var lastP = TF.path[TF.path.length - 1];
     if (Math.hypot(TF.dest.x - lastP.x, TF.dest.z - lastP.z) > 6) TF.path.push({ x: TF.dest.x, z: TF.dest.z });
     TF.wp = 0;
-    P.riding = { route: TF._rt, lx: 0.5, lz: -1.0, ly: 1.08, seated: TF._rt.seats[1] };
+    // R63：上车直接坐前排乘客位 + 第一人称"看窗外狂飞"（V 键或 E 起身可换姿势）
+    var frontSeat = TF._rt.seats[2];
+    P.riding = { route: TF._rt, lx: frontSeat.x, lz: frontSeat.z, ly: frontSeat.y, seated: frontSeat };
     P.vx = P.vz = P.vy = 0; P.hidden = false;
-    toast('🚕 已上车 · 目的地 <b>' + TF.dest.name + '</b> · 预计车费 ' + TF.fare + ' 方币 · 可在车里走动，靠车门按 E 中途下');
+    P.firstPerson = true;
+    P.yaw = TF.yaw; P.pitch = 0.02; P.camSnap = true;
+    toast('🚕 已上车 · 目的地 <b>' + TF.dest.name + '</b> · 预计车费 ' + TF.fare + ' 方币 · 坐稳看风景，E 起身可在车里走动，到站自动下车扣费');
     if (XF.game && XF.game.rideNotify) XF.game.rideNotify('飞驰出行 · 已上车', '前往 ' + TF.dest.name + '，预计车费 ' + TF.fare + ' 方币', { target: 'taxi' });
     sfx('door');
   }
@@ -231,6 +341,7 @@
     var P = XF.player, st = XF.game.state;
     if (!P || !P.riding || P.riding.route !== TF._rt) return;
     P.riding = null; P.camSnap = true;
+    P.firstPerson = false;   // R63：下车恢复第三人称，别把第一人称带下车
     var side = TF.yaw + Math.PI / 2;
     var ex = TF.car.position.x + Math.sin(side) * 2.4, ez = TF.car.position.z + Math.cos(side) * 2.4;
     P.teleport(ex, groundY(ex, ez) + 0.14, ez, TF.yaw, true);
@@ -244,6 +355,45 @@
   }
 
   // ---------------- 每帧 ----------------
+  // R65 行人避让：车不撞死人。
+  // 车头前方扇形内有行人 → 渐减速停车 + 鸣笛 + 让 NPC 快步闪到路侧；
+  // 兜底再把车体半径内的 NPC 柔性推开，绝不穿过身体。
+  function pedAhead(car) {
+    var fx = Math.sin(TF.yaw), fz = Math.cos(TF.yaw), best = null;
+    var list = (XF.actors.npc && XF.actors.npc.all) || [];
+    for (var i = 0; i < list.length; i++) {
+      var n = list[i];
+      if (n.hidden || (n.group && !n.group.visible)) continue;
+      var dx = n.x - car.position.x, dz = n.z - car.position.z;
+      var fwd = dx * fx + dz * fz;
+      if (fwd < 0.4 || fwd > 12) continue;
+      var side = Math.abs(dx * fz - dz * fx);
+      if (side > 2.6) continue;
+      if (!best || fwd < best.fwd) best = { rec: n, fwd: fwd };
+    }
+    return best;
+  }
+  function dodgeNPC(rec, fx, fz) {
+    if (!rec) return;
+    // 往车行进方向的侧前方小跑闪避（选离自己近的一侧）
+    var sgn = ((rec.x * fz - rec.z * fx) >= 0) ? 1 : -1;
+    rec.tx = rec.x + fz * sgn * 5 + fx * 4;
+    rec.tz = rec.z - fx * sgn * 5 + fz * 4;
+    rec.moving = true; rec._walkSpeed = 3.4; rec.wanderT = 5;
+  }
+  function pushAside(car) {
+    var list = (XF.actors.npc && XF.actors.npc.all) || [];
+    for (var i = 0; i < list.length; i++) {
+      var n = list[i];
+      if (n.hidden || (n.group && !n.group.visible)) continue;
+      var dx = n.x - car.position.x, dz = n.z - car.position.z;
+      var d = Math.hypot(dx, dz);
+      if (d < 2.6 && d > 0.01) {
+        n.x = car.position.x + dx / d * 2.6; n.z = car.position.z + dz / d * 2.6;
+        n.group.position.set(n.x, n.y, n.z);
+      }
+    }
+  }
   TF.update = function (dt) {
     if (!TF._built || TF.state === 'idle') return;
     var P = XF.player, T = XF.transport, I = XF.input;
@@ -258,11 +408,21 @@
       var done = TF.wp >= TF.path.length - 1;
       var want = Math.atan2(dx, dz);
       TF.yaw = lerpAngle(TF.yaw, want, 1 - Math.exp(-6 * dt));
+      // R65：行人避让——前方有行人才减速；鸣笛催让，NPC 快步闪到路侧
+      var ped = pedAhead(car);
+      var blocked = !!(ped && ped.fwd < 11);
+      if (blocked) {
+        TF._hornT = (TF._hornT || 0) - dt;
+        if (TF._hornT <= 0) { sfx('horn'); TF._hornT = 2.4; }
+        dodgeNPC(ped.rec, Math.sin(TF.yaw), Math.cos(TF.yaw));
+      }
       TF.speed = done ? 0 : (TF.state === 'coming' ? 11 : 11);
+      if (blocked) TF.speed = Math.min(TF.speed, Math.max(0, (ped.fwd - 3.4) * 1.2));
       if (!done) {
         car.position.x += Math.sin(TF.yaw) * TF.speed * dt;
         car.position.z += Math.cos(TF.yaw) * TF.speed * dt;
         if (TF.state === 'riding') TF.riddenM += TF.speed * dt;
+        if (TF.speed > 0.01) pushAside(car);
       }
       car.rotation.y = TF.yaw;
       car.position.y = groundY(car.position.x, car.position.z) + 0.14;
@@ -272,7 +432,8 @@
       } else TF.arriveT = 0;
     }
     if (TF.state === 'waiting') {
-      TF.waitT -= dt;
+      if (TF._board) TF.waitT = Math.max(TF.waitT, 8);
+      else TF.waitT -= dt;
       if (TF.waitT <= 0) { TF.state = 'idle'; TF.path = null; TF.car.visible = false; toast('等太久，师傅接了别的单走了…（重新叫即可）'); return; }
     }
     // —— 提示 ——
@@ -287,6 +448,8 @@
         var etaS = Math.ceil(TF.eta());
         pr = '前往 <b>' + TF.dest.name + '</b> · 约 ' + etaS + ' 秒 · 行驶中 · ' + key('E') + (nearSeat ? '起身' : '坐') + ' · 到站后 ' + key('E') + '下车';
       }
+    } else if (TF._board) {
+      pr = '🚕 正在打开车门，小方走向副驾坐进车里…';
     } else if (TF.state === 'waiting') {
       var dd2 = Math.hypot(P.x - car.position.x, P.z - car.position.z);
       if (dd2 < 6.5) pr = '🚕 <b>飞驰出行</b> 已到达 · ' + key('E') + '上车（目的地 ' + TF.dest.name + ' · 约 ' + TF.fare + ' 方币）';
@@ -309,7 +472,7 @@
         } else if (T) T.toggleSeat(riding);
       } else if (TF.state === 'waiting') {
         var dd3 = Math.hypot(P.x - car.position.x, P.z - car.position.z);
-        if (dd3 < 6.5 && !P.riding) boardTaxi();
+        if (dd3 < 6.5 && !P.riding && !TF._board) startBoardAnim();
       }
     }
   };

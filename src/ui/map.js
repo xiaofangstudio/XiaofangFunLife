@@ -1179,6 +1179,9 @@
       { x: SKX - 19, z: SKZ + 104, name: '云上街道', kind: 'shop', sub: '云上生活馆 · 方岛特产', area: '街道' },
       { x: SKX - 130, z: SKZ + 152, name: '云巅之光酒店', kind: 'home', sub: '大堂 · 504 客房', area: '西区' },
       { x: SKX + 120, z: SKZ + 150, name: '新生纪纪念馆', kind: 'landmark', sub: '天空王国历史', area: '东区' },
+      { x: SKX + 160, z: SKZ + 180, name: '云端天地 · 云塔群', kind: 'landmark', sub: '8 座现代云塔 · 空中玻璃连廊', area: '东区' },
+      { x: SKX + 175, z: SKZ + 245, name: '云端花园', kind: 'park', sub: '悬空花园 · 云海观景', area: '东区' },
+      { x: SKX - 198, z: SKZ + 352, name: '飞艇码头', kind: 'station', sub: '停泊飞艇 · 云海观光', area: '北端' },
       { x: SKX - 185, z: SKZ + 62, name: '未来规划馆', kind: 'landmark', sub: '未来城市沙盘', area: '西区' },
       { x: SKX + 0, z: SKZ + 330, name: '观云台', kind: 'tower', sub: '海拔 400 米 · 球形观景层', area: '北端' },
       { x: SKX - 16, z: SKZ + 286, name: 'B1 云巅之光北站', kind: 'station', sub: '环新城线', area: 'B1 环线' },
@@ -1240,12 +1243,17 @@
     var s = Mp.view.s;
     var prio = { person: 0, home: 0, tower: 0, plaza: 0, landmark: 1, school: 2, station: 2, park: 3, shop: 4 };
     var major = { person: 1, home: 1, station: 1, school: 1, tower: 1, plaza: 1, landmark: 1 };
-    var list = pois.slice().sort(function (a, b) { return ((prio[a.kind] || 5) - (prio[b.kind] || 5)) || (a.z - b.z); });
+    // R67：poi.major / poi.prio 可以让「玩家常去的大商场」这类 shop 也始终带名字显示
+    var list = pois.slice().sort(function (a, b) {
+      var pa = a.prio !== undefined ? a.prio : (prio[a.kind] || 5);
+      var pb = b.prio !== undefined ? b.prio : (prio[b.kind] || 5);
+      return (pa - pb) || (a.z - b.z);
+    });
     var boxes = [];
     for (var k = 0; k < list.length; k++) {
       var p = list[k], px = Mp.sx(p.x), py = Mp.sy(p.z);
       if (px < -40 || px > w + 40 || py < -40 || py > h + 40) continue;
-      var big = s > 0.3 || major[p.kind];
+      var big = s > 0.3 || major[p.kind] || !!p.major;
       ctx.fillStyle = '#fff';
       if (p.kind === 'station') {
         var sz0 = big ? 5.2 : 3.8; ctx.beginPath();

@@ -23,15 +23,15 @@
   // 注意：天穹 shader 末尾有 pow(col, 2.2)（手写线性化），uniform 里要给「显示值^(1/2.2)」的预提亮色，
   // 否则会被压暗发深蓝。下面数值已按最终显示效果（浅天蓝→乳白天际）反推好，不要再按普通 hex 调深。
   var C = {
-    dayTop: new THREE.Color(0xa8d7f8), dayMid: new THREE.Color(0xd2ecfd), dayHor: new THREE.Color(0xf5fbff), daySun: new THREE.Color(0xfff0d4), dayFog: new THREE.Color(0xebf6fd),
-    duskTop: new THREE.Color(0x8f98d2), duskMid: new THREE.Color(0xc79fd4), duskHor: new THREE.Color(0xffd4ac), duskSun: new THREE.Color(0xffd0a2), duskFog: new THREE.Color(0xffc7a6),
+    dayTop: new THREE.Color(0x2f7fd6), dayMid: new THREE.Color(0x74b9ec), dayHor: new THREE.Color(0xcbe6f8), daySun: new THREE.Color(0xfff2d8), dayFog: new THREE.Color(0xcfe4f5),
+    duskTop: new THREE.Color(0x5b6ab0), duskMid: new THREE.Color(0x9d7ac0), duskHor: new THREE.Color(0xffc48f), duskSun: new THREE.Color(0xffcb96), duskFog: new THREE.Color(0xe8b696),
     nightTop: new THREE.Color(0x0a1122), nightMid: new THREE.Color(0x122036), nightHor: new THREE.Color(0x1d3048), nightSun: new THREE.Color(0xa9bce4), nightFog: new THREE.Color(0x101c2c),
-    greyTop: new THREE.Color(0xb4c0c9), greyMid: new THREE.Color(0xccd5db), greyHor: new THREE.Color(0xe6ebef), greyFog: new THREE.Color(0xe2e9ee),
-    stormTop: new THREE.Color(0x8791a0), stormMid: new THREE.Color(0xa2abb6), stormHor: new THREE.Color(0xbfc7cf), stormFog: new THREE.Color(0xb9c2ca),
+    greyTop: new THREE.Color(0x9aa8b4), greyMid: new THREE.Color(0xb6c2cb), greyHor: new THREE.Color(0xd2dbe2), greyFog: new THREE.Color(0xc9d4dc),
+    stormTop: new THREE.Color(0x6f7a8a), stormMid: new THREE.Color(0x8b95a2), stormHor: new THREE.Color(0xa8b2bc), stormFog: new THREE.Color(0x9ea8b3),
     top: new THREE.Color(), mid: new THREE.Color(), hor: new THREE.Color(), sun: new THREE.Color(), fog: new THREE.Color(),
     ground: new THREE.Color(0x5b6168)
   };
-  var CLOUD_SCALE = 1.35;  // 云层投影倍率（JS 与 GLSL 必须一致）；调小 = 云团更大更连贯
+  var CLOUD_SCALE = 0.92;  // 云层投影倍率（JS 与 GLSL 必须一致）；调小 = 云团更大更连贯
 
   // ---------- 程序化云（与天穹 GLSL 完全同式，CPU 端算「太阳方向云量」） ----------
   function fract(x) { return x - Math.floor(x); }
@@ -151,34 +151,34 @@
         '  if (hf > 0.002) {',
         '    vec2 wind = vec2(uTime * 0.0042, uTime * 0.0016);',
         // 两层不同高度的云用不同投影倍率，产生真实视差，不再是贴在天穹上的单层平面
-        '    vec2 p1 = dir.xz / (yy + 0.16) * 1.35 + wind;',
-        '    vec2 p2 = dir.xz / (yy + 0.34) * 0.86 + wind * 0.6 + vec2(4.3, -2.7);',
+        '    vec2 p1 = dir.xz / (yy + 0.16) * 0.92 + wind;',
+        '    vec2 p2 = dir.xz / (yy + 0.34) * 0.62 + wind * 0.6 + vec2(4.3, -2.7);',
         '    float v1 = cloudBase(p1);',
         '    float v2 = (uLite > 0.5) ? 0.0 : fbm2(p2 * 1.05);',
         // R36 超高：第三层超厚积云（更低的投影高度 + 更低频的团块），云体又厚又大、有层次
         '    float m3 = 0.0;',
         '    if (uUltra > 0.5) {',
-        '      vec2 p3 = dir.xz / (yy + 0.095) * 0.58 + wind * 0.45 + vec2(-6.2, 3.4);',
-        '      float v3 = fbm3(p3 * 0.68);',
-        '      m3 = smoothstep(0.52 - uCloud * 0.30, 0.78 - uCloud * 0.18, v3) * 0.52;',
+        '      vec2 p3 = dir.xz / (yy + 0.095) * 0.42 + wind * 0.45 + vec2(-6.2, 3.4);',
+        '      float v3 = fbm3(p3 * 0.62);',
+        '      m3 = smoothstep(0.545 - uCloud * 0.26, 0.665 - uCloud * 0.15, v3) * 0.58;',
         '    }',
-        '    float covAmt = clamp(uCloud * 1.08 + 0.04, 0.0, 1.0);',
-        '    float thr = 0.70 - covAmt * 0.44 - uUltra * 0.09;',
-        // 宽过渡取代旧 0.13 的窄阈值，消掉剪纸一样的硬边
-        '    float m1 = smoothstep(thr - 0.12, thr + 0.22, v1);',
-        '    float m2 = smoothstep(thr + 0.02, thr + 0.26, v2) * 0.42;',
-        '    float cm = clamp(m1 * 0.84 + m2 * 0.42 + m3, 0.0, 1.0) * hf;',
+        // R68：云要「大块、厚、边缘立」——覆盖率抬高，阈值过渡收窄，靠自阴影而不是靠灰雾堆体积
+        '    float covAmt = clamp(uCloud * 1.02 + 0.26, 0.0, 1.0);',
+        '    float thr = 0.60 - covAmt * 0.34 - uUltra * 0.05;',
+        '    float m1 = smoothstep(thr - 0.055, thr + 0.125, v1);',
+        '    float m2 = smoothstep(thr + 0.01, thr + 0.19, v2) * 0.34;',
+        '    float cm = clamp(m1 * 0.88 + m2 * 0.34 + m3, 0.0, 1.0) * hf;',
         // 朝太阳方向采一次廉价密度近似做自阴影：厚云背光面灰蓝、受光边缘发亮（不再整份 cloudBase，省 10 次/像素）
         '    float shade = 0.72;',
         '    if (uDiff > 0.75) {',
         '      float vs = fbm2((p1 + su.xz * 0.42) * 1.1) * 1.05;',
         '      if (uUltra > 0.5) vs = fbm3((p1 + su.xz * 0.62) * 0.84) * 1.06;',
-        '      shade = clamp(0.78 + (v1 - vs) * 2.0, 0.45, 1.0);',
-        '      if (uUltra > 0.5) shade = clamp(0.78 + (v1 - vs) * 2.4, 0.42, 1.0);',
+        '      shade = clamp(0.74 + (v1 - vs) * 3.1, 0.28, 1.0);',
+        '      if (uUltra > 0.5) shade = clamp(0.72 + (v1 - vs) * 3.6, 0.24, 1.02);',
         '    }',
         '    float dens = clamp((v1 - thr) / max(0.12, 1.0 - thr), 0.0, 1.0);',
-        // R58：用户定稿——云要白白亮亮，不再灰压压；暗部也抬到亮灰蓝，只有最厚云底略暗
-        '    vec3 cl = mix(vec3(0.84, 0.90, 0.97), vec3(1.0, 0.995, 0.985), clamp(0.35 + shade * 0.75 + (1.0 - dens) * 0.18, 0.0, 1.0));',
+        // R68：云体白亮但要压出体积——厚云底偏冷灰蓝，受光顶纯白，中间带一点米黄反光
+        '    vec3 cl = mix(vec3(0.58, 0.66, 0.80), vec3(1.0, 0.995, 0.98), clamp(0.10 + shade * 0.95 + dens * 0.10, 0.0, 1.0));',
         '    cl = mix(cl, vec3(0.80, 0.85, 0.92), uOvercast * 0.35);',
         '    cl = mix(cl, uSunColor, 0.10 * sunCut);',
         '    float rim = (1.0 - smoothstep(thr + 0.02, thr + 0.22, v1)) * smoothstep(thr - 0.06, thr + 0.06, v1) * pow(sd, 4.0);',
@@ -191,7 +191,7 @@
         '      vec2 pc = mat2(0.82, -0.57, 0.57, 0.82) * (p1 * 0.72) + vec2(uTime * 0.0021, 0.0);',
         '      float ci = smoothstep(0.42, 0.88, fbm2(pc * 1.35 + vec2(0.0, pc.x * 0.22)));',
         '      vec3 ciCol = mix(vec3(1.0, 0.995, 0.98), uSunColor, 0.25 * uSunVis) * mix(0.55, 1.0, clamp(uSunVis + 0.28, 0.0, 1.0));',
-        '      col = mix(col, ciCol, ci * 0.13 * smoothstep(0.03, 0.30, yy) * (1.0 - uOvercast * 0.3) * (1.0 - cm * 0.7));',
+        '      col = mix(col, ciCol, ci * 0.07 * smoothstep(0.03, 0.30, yy) * (1.0 - uOvercast * 0.3) * (1.0 - cm * 0.7));',
         '    }',
         '  }',
         // 星空
@@ -448,7 +448,7 @@
 
     // 雾 + 视距：近处只覆薄薄一层，超过「视距」设置后基本糊成天色，再远直接被相机远裁面剔除不渲染
     var vd = U.clamp((XF.engine && XF.engine.settings && XF.engine.settings.viewDist) || 720, 220, 2400);
-    var fogD = 1.5 / vd + c.fog * 0.00075 + c.rain * 0.00028 + c.cloud * 0.00007 + night * 0.00012;
+    var fogD = 1.22 / vd + c.fog * 0.00075 + c.rain * 0.00028 + c.cloud * 0.00006 + night * 0.00012;
     // 清晨 5:00–9:30 薄雾加厚（雾片 + 雾密度），晨曦下呈现层层光雾
     var mornWin = U.smooth((c.minutes - 295) / 70) * (1 - U.smooth((c.minutes - 470) / 105));
     var mornAmt = mornWin * (0.55 + 0.45 * day) * (1 - overcast * 0.45);
@@ -489,9 +489,9 @@
       var sy = Math.max(st.sunDir.y, 0) + 0.16;
       var sux = st.sunDir.x / sy * CLOUD_SCALE + u.uTime.value * 0.0042;
       var suy = st.sunDir.z / sy * CLOUD_SCALE + u.uTime.value * 0.0016;
-      var covAmt = U.clamp(cloudAmt * 1.08 + 0.04, 0, 1);
-      var thr = 0.70 - covAmt * 0.44;
-      cloudSun = smoothstepF(thr, thr + 0.22, cloudVal(sux, suy)) * smoothstepF(0, 0.06, st.sunDir.y + 0.02);
+      var covAmt = U.clamp(cloudAmt * 1.02 + 0.26, 0, 1);
+      var thr = 0.60 - covAmt * 0.34 - (XF.engine && XF.engine.quality === 'ultra' ? 0.05 : 0);
+      cloudSun = smoothstepF(thr - 0.055, thr + 0.125, cloudVal(sux, suy)) * smoothstepF(0, 0.06, st.sunDir.y + 0.02);
     }
     st.cloudSun = cloudSun;
     u.uCloudSun.value = cloudSun;
@@ -501,8 +501,8 @@
     if (S.cloudSeaMat) { S.cloudSeaMat.uniforms.uTime.value += dt; S.cloudSeaMat.uniforms.uHor.value.copy(C.hor); }
 
     // 光照（太阳被云遮住时直射光同步减弱，云移开恢复）
-    var sunI = (0.12 + 1.14 * day) * (1 - overcast * 0.52 - storm * 0.25 - cloudSun * 0.40) * (1 - c.fog * 0.35);
-    st.sunIntensity = Math.max(0.08, sunI);
+    var sunI = (0.05 + 1.21 * day) * (1 - overcast * 0.52 - storm * 0.25 - cloudSun * 0.40) * (1 - c.fog * 0.35);
+    st.sunIntensity = Math.max(0.05, sunI);
     var px = playerPos ? playerPos.x : 0, pz = playerPos ? playerPos.z : 0, py = playerPos ? playerPos.y : 0;
     // 阴影相机跟随玩家高度（云上中转站在 y≈320，固定在 y=0 会导致高处完全没有阴影）
     // R42：光锥锚点按阴影贴图纹素大小对齐（约 0.2m 一格），玩家走动时阴影不抖、不漂移；
@@ -520,10 +520,10 @@
     S.moon.position.set(px - st.sunDir.x * 150, py + Math.abs(st.sunDir.y) * 160 + 60, pz - st.sunDir.z * 120);
     S.moon.target.position.set(px, py, pz);
     S.moon.target.updateMatrixWorld();
-    S.moon.intensity = night * 0.36 * (1 - overcast * 0.5);
+    S.moon.intensity = night * 0.19 * (1 - overcast * 0.5);
     S.hemi.color.copy(C.top).lerp(C.hor, 0.5);
     S.hemi.groundColor.copy(C.ground).lerp(C.fog, 0.35 * night);
-    S.hemi.intensity = 0.20 + day * 0.31 + overcast * 0.12 + dusk * 0.05 + night * 0.10 * (1 - overcast * 0.4);
+    S.hemi.intensity = 0.12 + day * 0.39 + overcast * 0.12 + dusk * 0.05 + night * 0.05 * (1 - overcast * 0.4);
     S.hemi.color.r += night * 0.05; S.hemi.color.g += night * 0.06; S.hemi.color.b += night * 0.10;
     // R36 天空补光（反方向冷光，只在高/超高画质有强度）
     if (S.fill) {
@@ -562,7 +562,7 @@
       }
     }
     // R42：曝光与后处理共用（engine 合成 shader 读取它走完整 ACES）；全 ACES 比旧 25% 混合压暗一档，基础曝光提到 1.0
-    XF.engine.renderer.toneMappingExposure = (S.inSkyCity ? 0.80 : 0.82) + dusk * 0.10 + night * 0.14;
+    XF.engine.renderer.toneMappingExposure = (S.inSkyCity ? 0.70 : 0.72) + dusk * 0.10 + night * 0.14;
 
     // 雨
     var rainOn = c.rain > 0.06;

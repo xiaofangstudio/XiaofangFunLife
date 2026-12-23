@@ -41,7 +41,9 @@
   // ================= R33 双塔地铁站体 =================
   // 用户定稿：两根房间大小的柱体，柱内中间电梯、旁边楼梯；
   // 电梯 A：地面 ↔ 1F 站厅（询问中心/购票中心/闸机）；电梯 B：1F ↔ 2F 站台（两梯不连通）；
-  // 楼梯同段可爬。碰撞 rot 一律与 three.js rotation.y 同向（此前 -ang 是镜像，踩上就掉）。
+  // 楼梯同段可爬。R63 修正：obb 碰撞 rot 必须取 -rotation.y（props.js addObb 约定、player.js
+  // resolveXZ/supportHeight 按 R(rot) 提局部坐标，视觉旋转 ang 时只有传 -ang 才与视觉盒子重合）。
+  // 此前传 +ang，碰撞盒整体镜像——楼梯台阶碰撞落在视觉台阶的镜像位置，表现为"楼梯没碰撞/封死/踩站台掉下去"。
   T.elevators = [];
   function buildTowers(sd, idx, ang, px, pz, scene) {
     var sa = Math.sin(ang), ca = Math.cos(ang);
@@ -57,7 +59,7 @@
     function twWorld(base, tx, tz) { return [base[0] + tx * ca + tz * sa, base[1] - tx * sa + tz * ca]; }
     function col(base, tx, tz, w, d, y0, y1, tag) {
       var wp = twWorld(base, tx, tz);
-      XF.world.addObb(wp[0], wp[1], w, d, ang, y0, y1, tag);
+      XF.world.addObb(wp[0], wp[1], w, d, -ang, y0, y1, tag);
     }
 
     // ---------- 一层站厅（连接两塔，y 6.0..6.2 地板，玻璃侧墙）----------
@@ -93,7 +95,7 @@
       scene.add(flapG);
       sd.gateFlapG = flapG;
       var gw = sd.l2w(0, -4.5);
-      sd.gateCol = { type: 'obb', x: gw[0], z: gw[1], w: 4.4, d: 1.4, rot: ang, minY: 6.0, maxY: 7.4, tag: 'railgate', minX: gw[0] - 4, maxX: gw[0] + 4, minZ: gw[1] - 4, maxZ: gw[1] + 4 };
+      sd.gateCol = { type: 'obb', x: gw[0], z: gw[1], w: 4.4, d: 1.4, rot: -ang, minY: 6.0, maxY: 7.4, tag: 'railgate', minX: gw[0] - 4, maxX: gw[0] + 4, minZ: gw[1] - 4, maxZ: gw[1] + 4 };
       XF.world.colliders.push(sd.gateCol);
       sd.gateOpen = false;
       sd.gateGate = { x: gw[0], z: gw[1] };
@@ -107,10 +109,10 @@
       }
       var hm = new THREE.Mesh(U.mergeGeoms(hb.map(function (gg2) { return gg2; })), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.12 }));
       hm.name = 'metro_hall'; scene.add(hm);
-      XF.world.addObb(px, pz, 8.4, 18.8, ang, 5.95, 6.2, 'hall_floor');
+      XF.world.addObb(px, pz, 8.4, 18.8, -ang, 5.95, 6.2, 'hall_floor');
       [-4.2, 4.2].forEach(function (hx) {
         var hw = sd.l2w(hx, 0);
-        XF.world.addObb(hw[0], hw[1], 0.2, 18.8, ang, 6.2, 8.6, 'hall_glass');
+        XF.world.addObb(hw[0], hw[1], 0.2, 18.8, -ang, 6.2, 8.6, 'hall_glass');
       });
       // 站厅交互：询问中心 + 购票中心（真的能买交通卡）
       if (XF.game && XF.game.registerInteractable) {
@@ -151,7 +153,7 @@
       var base = [px + tzL * sa, pz + tzL * ca];
       var tg = new THREE.Group(); tg.position.set(base[0], 0, base[1]); tg.rotation.y = ang;
       var g2 = [];
-      var TOP = tw.groundDoor ? 11.7 : 13.9;                   // A 塔顶到甲板底，B 塔顶出站台 1.6m 当围栏
+      var TOP = tw.groundDoor ? 12.3 : 15.2;                   // A 塔顶与甲板面齐平；B 塔二层出站口留 2.9m 净高
       var H1 = L1, H2 = 12.3;
       // 竖向壁柱凹槽（立面节奏）
       [-2.4, 0, 2.4].forEach(function (px2) { g2.push(colorBox(0.5, TOP, 0.14, px2, TOP / 2, tw.sgn * 3.62, [0.82, 0.87, 0.9])); });
@@ -161,21 +163,27 @@
         // A 塔 +z 墙：地面门 x ±1.2
         [-2.325, 2.325].forEach(function (wx2) { g2.push(colorBox(2.25, 2.4, 0.3, wx2, 1.2, zP, [0.89, 0.92, 0.95])); col(base, wx2, zP, 2.25, 0.3, 0, 2.4, 'twall'); });
         g2.push(colorBox(7.2, TOP - 2.4, 0.3, 0, 2.4 + (TOP - 2.4) / 2, zP, [0.89, 0.92, 0.95]));
-        // A 塔 -z 墙：1F 门
+        // A 塔 -z 墙（朝站厅）：1F 留两个真正敞开的门洞——中间电梯（±1.1）+ 左侧楼梯（-2.9..-1.5）
         g2.push(colorBox(7.2, 6.2, 0.3, 0, 3.1, zN, [0.89, 0.92, 0.95])); col(base, 0, zN, 7.2, 0.3, 0, 6.2, 'twall');
-        [-2.4, 2.4].forEach(function (wx2) { g2.push(colorBox(2.4, 2.4, 0.3, wx2, 7.4, zN, [0.89, 0.92, 0.95])); col(base, wx2, zN, 2.4, 0.3, 6.2, 8.6, 'twall'); });
+        [[-3.25, 0.7], [-1.3, 0.4], [2.35, 2.5]].forEach(function (wp2) {
+          g2.push(colorBox(wp2[1], 2.4, 0.3, wp2[0], 7.4, zN, [0.89, 0.92, 0.95])); col(base, wp2[0], zN, wp2[1], 0.3, 6.2, 8.6, 'twall');
+        });
         g2.push(colorBox(7.2, TOP - 8.6, 0.3, 0, 8.6 + (TOP - 8.6) / 2, zN, [0.89, 0.92, 0.95]));
-        // 塔顶封板（甲板洞口补齐）
-        g2.push(colorBox(7.2, 0.6, 7.2, 0, 11.4, 0, [0.87, 0.9, 0.93]));
+        // 塔顶封板：与站台甲板顶面 12.3 齐平，可直接从甲板走到塔顶
+        g2.push(colorBox(7.2, 0.6, 7.2, 0, TOP - 0.3, 0, [0.87, 0.9, 0.93]));
       } else {
         // B 塔 +z 墙：1F 门 + 站台门（对着站台方向）
         g2.push(colorBox(7.2, 6.2, 0.3, 0, 3.1, zP, [0.89, 0.92, 0.95])); col(base, 0, zP, 7.2, 0.3, 0, 6.2, 'twall');
-        [-2.4, 2.4].forEach(function (wx2) { g2.push(colorBox(2.4, 2.4, 0.3, wx2, 7.4, zP, [0.89, 0.92, 0.95])); col(base, wx2, zP, 2.4, 0.3, 6.2, 8.6, 'twall'); });
+        // 1F 朝站厅一侧：中间电梯门洞（±1.1）+ 右侧楼梯入口（1.5..2.9）都留开
+        [[-2.35, 2.5], [1.3, 0.4], [3.25, 0.7]].forEach(function (wp2) {
+          g2.push(colorBox(wp2[1], 2.4, 0.3, wp2[0], 7.4, zP, [0.89, 0.92, 0.95])); col(base, wp2[0], zP, wp2[1], 0.3, 6.2, 8.6, 'twall');
+        });
         g2.push(colorBox(7.2, 3.7, 0.3, 0, 8.6 + 1.85, zP, [0.89, 0.92, 0.95])); col(base, 0, zP, 7.2, 0.3, 8.6, 12.3, 'twall');
-        [-2.4, 2.4].forEach(function (wx2) { g2.push(colorBox(2.4, 1.6, 0.3, wx2, 13.1, zP, [0.89, 0.92, 0.95])); col(base, wx2, zP, 2.4, 0.3, 12.3, 13.9, 'twall'); });
-        // B 塔 -z 墙：站台门
+        [-2.4, 2.4].forEach(function (wx2) { g2.push(colorBox(2.4, TOP - 12.3, 0.3, wx2, 12.3 + (TOP - 12.3) / 2, zP, [0.89, 0.92, 0.95])); col(base, wx2, zP, 2.4, 0.3, 12.3, TOP, 'twall'); });
+        // B 塔 -z 墙：站台门 + 2F 电梯/楼梯出口（楼梯与电梯上方整段敞开，净高 TOP-12.3）
         g2.push(colorBox(7.2, 12.3, 0.3, 0, 6.15, zN, [0.89, 0.92, 0.95])); col(base, 0, zN, 7.2, 0.3, 0, 12.3, 'twall');
-        [-2.4, 2.4].forEach(function (wx2) { g2.push(colorBox(2.4, 1.6, 0.3, wx2, 13.1, zN, [0.89, 0.92, 0.95])); col(base, wx2, zN, 2.4, 0.3, 12.3, 13.9, 'twall'); });
+        g2.push(colorBox(2.4, TOP - 12.3, 0.3, -2.4, 12.3 + (TOP - 12.3) / 2, zN, [0.89, 0.92, 0.95])); col(base, -2.4, zN, 2.4, 0.3, 12.3, TOP, 'twall');
+        // 电梯出口段（x -1.2..1.2）与楼梯出口段（x 1.2..3.6）保持敞开
       }
       // ±x 实墙
       [-3.45, 3.45].forEach(function (wx2) {
@@ -183,8 +191,27 @@
         col(base, wx2, 0, 0.3, 6.6, 0, TOP, 'twall');
       });
       // 1F 楼板（井道留洞：中段 2.6×2.6）
-      [-2.3, 2.3].forEach(function (sx2) { g2.push(colorBox(2.0, 0.2, 6.9, sx2, 6.1, 0, [0.86, 0.9, 0.93])); col(base, sx2, 0, 2.0, 6.9, 5.95, 6.2, 'hall_floor'); });
+      // R61：A 塔楼梯顶部（x -2.2, z -3.14）上方必须开洞，否则爬上去被楼板封死
+      if (tw.groundDoor) {
+        g2.push(colorBox(2.0, 0.2, 6.9, 2.3, 6.1, 0, [0.86, 0.9, 0.93])); col(base, 2.3, 0, 2.0, 6.9, 5.95, 6.2, 'hall_floor');
+        // 左侧楼板只铺到楼梯口前方（z -2.95..3.45），楼梯顶 0.35m 开口露出踏步
+        g2.push(colorBox(2.0, 0.2, 6.4, -2.3, 6.1, 0.25, [0.86, 0.9, 0.93])); col(base, -2.3, 0.25, 2.0, 6.4, 5.95, 6.2, 'hall_floor');
+        // 楼梯口与 1F 站厅之间的过渡平台（补齐塔体与站厅 0.3m 的缝，正对站厅门洞）
+        g2.push(colorBox(4.2, 0.2, 0.78, -1.0, 6.1, -3.24, [0.86, 0.9, 0.93])); col(base, -1.0, -3.24, 4.2, 0.78, 5.95, 6.2, 'hall_floor');
+      } else {
+        [-2.3, 2.3].forEach(function (sx2) { g2.push(colorBox(2.0, 0.2, 6.9, sx2, 6.1, 0, [0.86, 0.9, 0.93])); col(base, sx2, 0, 2.0, 6.9, 5.95, 6.2, 'hall_floor'); });
+      }
       [-2.4, 2.4].forEach(function (sz2) { g2.push(colorBox(2.6, 0.2, 2.2, 0, 6.1, sz2, [0.86, 0.9, 0.93])); col(base, 0, sz2, 2.6, 2.2, 5.95, 6.2, 'hall_floor'); });
+      // R63：电梯门前平台与 B 塔 2F 楼板（每块可见地板都配真实碰撞，井道保持真正的空洞）
+      if (tw.groundDoor) {
+        g2.push(colorBox(2.7, 0.2, 2.25, 0, 6.1, -2.27, [0.86, 0.9, 0.93])); col(base, 0, -2.27, 2.7, 2.25, 5.95, 6.2, 'hall_floor');
+        col(base, 0, 0, 7.2, 7.2, TOP - 0.6, TOP, 'floor2');   // 塔顶与甲板齐平，可站立有碰撞
+      } else {
+        g2.push(colorBox(2.7, 0.2, 2.25, 0, 6.1, 2.27, [0.86, 0.9, 0.93])); col(base, 0, 2.27, 2.7, 2.25, 5.95, 6.2, 'hall_floor');
+        // 2F：电梯与楼梯出口楼板，绕开中间 2.7×2.7 的井道（轿厢地板自带碰撞补齐井道口）
+        [-2.475, 2.475].forEach(function (fx2) { g2.push(colorBox(2.25, 0.2, 7.2, fx2, 12.2, 0, [0.86, 0.9, 0.93])); col(base, fx2, 0, 2.25, 7.2, 12.1, 12.3, 'floor2'); });
+        [-2.475, 2.475].forEach(function (fz2) { g2.push(colorBox(2.7, 0.2, 2.25, 0, 12.2, fz2, [0.86, 0.9, 0.93])); col(base, 0, fz2, 2.7, 2.25, 12.1, 12.3, 'floor2'); });
+      }
       // 门头雨棚 + 站名
       var canZ = tw.groundDoor ? 3.9 : (tw.sgn > 0 ? 3.9 : 3.9);
       var can = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.16, 1.8), trimMat); can.position.set(0, tw.groundDoor ? 2.7 : 8.9, tw.sgn * 3.9); tg.add(can);
@@ -205,7 +232,7 @@
           gg2.translate(sxSide, topY - sr / 2, zz);
           gs.push(gg2);
           var wp = twWorld(base, sxSide, zz);
-          XF.world.addObb(wp[0], wp[1], 1.32, rn + 0.05, ang, topY - sr - 0.02, topY, 'stair');
+          XF.world.addObb(wp[0], wp[1], 1.32, rn + 0.05, -ang, topY - sr - 0.02, topY, 'stair');
         }
         var sm = new THREE.Mesh(U.mergeGeoms(gs), new THREE.MeshStandardMaterial({ color: 0xdde5eb, roughness: 0.6 }));
         tg.add(sm);
@@ -228,8 +255,7 @@
         var shH = shTop - shBot, shC = (shTop + shBot) / 2;
         // 井道玻璃（±x 与 -z 整面；+z 为两根柱 + 门洞）
         [-1.35, 1.35].forEach(function (sx2) { var gl2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, shH, 2.7), glassMat); gl2.position.set(sx2, shC, 0); tg.add(gl2); col(base, sx2, 0, 0.12, 2.7, shBot, shTop, 'shaft'); });
-        var glN = new THREE.Mesh(new THREE.BoxGeometry(2.7, shH, 0.06), glassMat); glN.position.set(0, shC, -1.35); tg.add(glN);
-        col(base, 0, -1.35, 2.7, 0.12, shBot, shTop, 'shaft');
+        // R63：-z（出梯方向）不再封玻璃——此前玻璃墙连碰撞一起挡在轿厢门口，门开了也走不出去
         [-1.0, 1.0].forEach(function (sx2) { var cp2 = new THREE.Mesh(new THREE.BoxGeometry(0.7, shH, 0.06), glassMat); cp2.position.set(sx2, shC, 1.35); tg.add(cp2); col(base, sx2, 1.35, 0.7, 0.12, shBot, shTop, 'shaft'); });
         // 轿厢（原点=地板顶面；A 塔两侧都有门，B 塔只 +z）
         var car = new THREE.Group(); car.position.set(0, y0, 0); tg.add(car);
@@ -237,16 +263,16 @@
         var cf2 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.12, 2.5), carMat); cf2.position.y = -0.06; car.add(cf2);
         var cc2 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.1, 2.5), carMat); cc2.position.y = 2.42; car.add(cc2);
         [[-1.22, 0, 0], [1.22, 0, 0]].forEach(function (w2) { var wl2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.4, 2.5), carMat); wl2.position.set(w2[0], 1.2, w2[2]); car.add(wl2); });
-        var backW = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.4, 0.08), carMat); backW.position.set(0, 1.2, -1.22); car.add(backW);
-        var lgt2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.05, 0.4), glowMat); lgt2.position.set(0, 2.36, 0); car.add(lgt2);
-        // 操纵面板（-z 内壁）
-        var panel = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.8, 0.06), new THREE.MeshStandardMaterial({ color: 0x2a3b45, roughness: 0.4, metalness: 0.5 }));
-        panel.position.set(0.85, 1.25, -1.14); car.add(panel);
-        // 滑门（±z 各两扇；B 塔只有 +z）
+                var lgt2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.05, 0.4), glowMat); lgt2.position.set(0, 2.36, 0); car.add(lgt2);
+        // R61：轿厢两端都是门洞（不再用 backW 封死 -z 侧；1F 站厅 / 2F 站台均从 -z 或 +z 出梯）
+        // 操纵面板（+x 内壁）：深色面板 + 发光楼层按钮
+        var panel = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.72, 0.5), new THREE.MeshStandardMaterial({ color: 0x2a3b45, roughness: 0.4, metalness: 0.5 }));
+        panel.position.set(1.19, 1.3, -0.25); car.add(panel);
+        var pbtn = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.2), new THREE.MeshBasicMaterial({ color: 0xffd36a, toneMapped: false })); pbtn.position.set(1.16, 1.36, 0.02); car.add(pbtn);
+        // 滑门（两端 ±z 各两扇）
         var doorMat = new THREE.MeshStandardMaterial({ color: 0xc3d3da, roughness: 0.22, metalness: 0.55 });
         var sides = {};
         ['p', 'n'].forEach(function (sdName) {
-          if (sdName === 'n' && !tw.groundDoor) return;      // B 塔无 -z 门
           var zD = sdName === 'p' ? 1.22 : -1.22;
           var dL2 = new THREE.Mesh(new THREE.BoxGeometry(0.66, 2.3, 0.07), doorMat); dL2.position.set(-0.33, 1.18, zD); car.add(dL2);
           var dR2 = new THREE.Mesh(new THREE.BoxGeometry(0.66, 2.3, 0.07), doorMat); dR2.position.set(0.33, 1.18, zD); car.add(dR2);
@@ -255,27 +281,68 @@
         var e = { car: car, sides: sides, y0: y0, y1: y1, y: y0, from: y0, target: y0, state: 'idle', t: 0, openSide: tw.groundDoor ? 'p' : 'p', base: base, tower: tw.groundDoor ? 'A' : 'B', idx: idx };
         // 轿厢地板碰撞（跟随移动）：不然玩家在轿厢里没有立足面，开门就掉井道
         var fw = twWorld(base, 0, 0);
-        e.floorCol = { type: 'obb', x: fw[0], z: fw[1], w: 2.5, d: 2.5, rot: ang, minY: y0 - 0.14, maxY: y0 + 0.02, tag: 'liftfloor', minX: fw[0] - 2, maxX: fw[0] + 2, minZ: fw[1] - 2, maxZ: fw[1] + 2 };
+        e.floorCol = { type: 'obb', x: fw[0], z: fw[1], w: 2.5, d: 2.5, rot: -ang, minY: y0 - 0.14, maxY: y0 + 0.02, tag: 'liftfloor', minX: fw[0] - 2, maxX: fw[0] + 2, minZ: fw[1] - 2, maxZ: fw[1] + 2 };
         XF.world.colliders.push(e.floorCol);
         T.elevators.push(e);
-        // 楼层面板交互（每层一个；走进轿厢按 E 选层）
+        // R61：真实电梯逻辑 —— 门外按按钮呼梯/开门 → 走进轿厢 → 按轿厢面板选层 → 关门运行 → 到层开门
+        var flNames = [tw.groundDoor ? '地面' : '1F 站厅', tw.groundDoor ? '1F 站厅' : '2F 站台'];
+        var flYs = [y0, y1];
+        e.floors = flYs; e.atFloor = 0; e.openSide = 'p'; e.rider = false; e.wasRider = false; e.movingForCall = false;
+        e.sideOf = function (fi) { return fi === 0 ? 'p' : 'n'; }; // 0 层从 +z 进，1 层从 -z 出（A 塔 1F/ B 塔 2F 均朝站厅/站台）
+        e.floorIndexAt = function (yy) { return Math.abs(yy - y0) < Math.abs(yy - y1) ? 0 : 1; };
+        e.call = function (fi) {
+          var H = XF.ui.hud;
+          if (e.state === 'moving' || e.state === 'closing') { if (H) H.toast('电梯正在运行，请稍候'); return; }
+          if (e.state === 'opening') { if (H) H.toast('电梯正在开门，请稍候'); return; }
+          if (e.state === 'waiting') {
+            if (e.atFloor === fi) { if (H) H.toast('电梯门已打开，请走进轿厢'); return; }
+            // 轿厢停在另一层：先关门，再把轿厢呼到本层
+            e.movingForCall = true; e.rider = false; e.wasRider = false; e.atFloor = fi; e.openSide = e.sideOf(fi);
+            e.from = e.y; e.target = flYs[fi]; e.state = 'closing'; e.t = 0;
+            if (XF.audio && XF.audio.ready) XF.audio.sfx('door');
+            if (H) H.toast('已呼梯：轿厢正在' + (flYs[fi] > e.y ? '上行' : '下行') + '到 ' + flNames[fi] + '，请稍候', 2200);
+            return;
+          }
+          if (Math.abs(e.y - flYs[fi]) < 0.25) {
+            e.atFloor = fi; e.openSide = e.sideOf(fi); e.state = 'opening'; e.t = 0; e.movingForCall = false; e.rider = false; e.wasRider = false;
+            if (XF.audio && XF.audio.ready) XF.audio.sfx('door');
+            if (H) H.toast('叮——电梯门打开，请走进轿厢再按面板选层', 2200);
+          } else {
+            // 从另一层把轿厢呼过来：先关门 → 运行到本层 → 开门等待
+            e.movingForCall = true; e.rider = false; e.wasRider = false; e.atFloor = fi; e.openSide = e.sideOf(fi);
+            e.from = e.y; e.target = flYs[fi]; e.state = 'moving'; e.t = 0; e.moveDur = 0.65 + 0.42 * Math.abs(e.target - e.from);
+            if (H) H.toast('已呼梯：轿厢正在' + (flYs[fi] > e.y ? '上行' : '下行') + '到 ' + flNames[fi] + '，请稍候', 2200);
+          }
+        };
+        e.go = function (fi, fromFi) {
+          var H = XF.ui.hud, P2 = XF.player;
+          if (e.state !== 'waiting' || e.atFloor !== fromFi) { if (H) H.toast('电梯门没开——先到门外按呼梯按钮'); return; }
+          var dx = P2 ? P2.x - fw[0] : 99, dz = P2 ? P2.z - fw[1] : 99;
+          if (!P2 || !isFinite(dx) || !isFinite(dz) || Math.abs(dx) > 1.12 || Math.abs(dz) > 1.12 || Math.abs(P2.y - (e.y + 0.03)) > 1.2) { if (H) H.toast('请先走进轿厢，站到里面再按面板'); return; }
+          var tgt = flYs[fi];
+          if (Math.abs(tgt - e.y) < 0.1) { if (H) H.toast('已经在这一层了'); return; }
+          e.from = e.y; e.target = tgt; e.destFloor = fi; e.openSide = e.sideOf(fi);
+          e.rider = true; e.wasRider = true; e.movingForCall = false; e.offX = dx; e.offZ = dz;
+          e.state = 'closing'; e.t = 0;
+          P2.inputLocked = true; P2.vx = P2.vz = 0;
+          if (XF.audio && XF.audio.ready) XF.audio.sfx('door');
+          if (H) H.toast('轿厢门关闭 · 电梯' + (tgt > e.from ? '上行' : '下行') + '至 ' + flNames[fi], 1800);
+        };
+        // ① 每层门外呼梯按钮（在轿厢门外两侧，而不是井道正中）
         if (XF.game && XF.game.registerInteractable) {
-          [[y0, tw.groundDoor ? '地面' : '1F 站厅'], [y1, tw.groundDoor ? '1F 站厅' : '2F 站台']].forEach(function (fl, fi) {
-            var wp = twWorld(base, 0, 0);
+          [0, 1].forEach(function (fi) {
+            var side = fi === 0 ? 1 : -1; // +z / -z
+            var cpos = twWorld(base, 1.35, side * 2.35);
             XF.game.registerInteractable({
-              id: 'lift_' + idx + '_' + e.tower + '_' + fi, x: wp[0], z: wp[1], y: fl[0] + 1.0, r: 2.1,
-              label: '电梯 ' + e.tower + ' · ' + fl[1] + '（E 选层）',
-              action: function () {
-                if (e.state !== 'idle') { if (XF.ui.hud) XF.ui.hud.toast('电梯运行中，稍等'); return; }
-                var P2 = XF.player;
-                if (!P2 || Math.abs(P2.y - (e.y + 0.1)) > 1.4 || Math.hypot(P2.x - wp[0], P2.z - wp[1]) > 2.4) { if (XF.ui.hud) XF.ui.hud.toast('先走进轿厢再按面板'); return; }
-                var tgt = (fi === 0) ? e.y1 : e.y0;
-                if (Math.abs(tgt - e.y) < 0.1) { if (XF.ui.hud) XF.ui.hud.toast('已经在这层了'); return; }
-                e.from = e.y; e.target = tgt; e.state = 'closing'; e.t = 0;
-                if (P2) { P2.inputLocked = true; P2.vx = P2.vz = 0; }
-                if (XF.audio && XF.audio.ready) XF.audio.sfx('door');
-                if (XF.ui.hud) XF.ui.hud.toast('电梯' + (tgt > e.from ? '上行' : '下行') + ' · ' + (e.tower === 'A' ? (tgt > 0 ? '1F 站厅' : '地面') : (tgt > 7 ? '2F 站台' : '1F 站厅')), 1800);
-              }
+              id: 'liftcall_' + idx + '_' + e.tower + '_' + fi, x: cpos[0], z: cpos[1], y: flYs[fi] + 1.15, r: 2.2,
+              label: '电梯 ' + e.tower + ' · ' + flNames[fi] + ' · 按按钮呼梯',
+              action: function () { e.call(fi); }
+            });
+            // ② 轿厢内操纵面板（只有走进轿厢、门开着才生效）
+            XF.game.registerInteractable({
+              id: 'liftcar_' + idx + '_' + e.tower + '_' + fi, x: fw[0], z: fw[1], y: flYs[fi] + 1.25, r: 1.75,
+              label: '轿厢面板 · 去 ' + flNames[1 - fi] + '（先进入轿厢）',
+              action: function () { e.go(1 - fi, fi); }
             });
           });
         }
@@ -307,34 +374,57 @@
     });
     T.stations.sort(function (a, b) { return a.s - b.s; });
     T.stations.forEach(function (s, i) { s.idx = i; });
-    // ---------- 轨道梁（TubeGeometry）+ 发光缝隙 ----------
-    var beamGeo = new THREE.TubeGeometry(curve, 520, 0.62, 8, true);
+    // ---------- 双线轨道梁（TubeGeometry）+ 发光缝隙 ----------
+    // R63：下行线在站台反方向外移 5.0m，独立成环；对向列车各走各的梁，不再共用一根梁迎面相撞
+    var SEP = T.SEP = 5.0;
+    var ptsB = [];
+    for (var bi2 = 0; bi2 < 240; bi2++) {
+      var ub = bi2 / 240, pb0 = curve.getPointAt(ub), tb0 = curve.getTangentAt(ub), ab0 = Math.atan2(tb0.x, tb0.z);
+      ptsB.push(new THREE.Vector3(pb0.x - Math.cos(ab0) * SEP, T.BEAM_Y, pb0.z + Math.sin(ab0) * SEP));
+    }
+    var curveB = T.curveB = new THREE.CatmullRomCurve3(ptsB, true, 'catmullrom', 0.35);
+    curveB.arcLengthDivisions = 800;
+    T.lengthB = curveB.getLength();
     var beamMat = new THREE.MeshStandardMaterial({ color: 0xa8b3bc, roughness: 0.32, metalness: 0.8 });
-    var beam = new THREE.Mesh(beamGeo, beamMat);
-    beam.castShadow = true; beam.name = 'ring_beam';
-    scene.add(beam);
-    // 发光缝隙（梁底一条亮线）
-    var glowPts = [];
-    for (var g = 0; g <= 520; g++) { var p = curve.getPointAt(g / 520); glowPts.push(new THREE.Vector3(p.x, p.y - 0.68, p.z)); }
-    var glowCurve = new THREE.CatmullRomCurve3(glowPts, true);
-    var glow = new THREE.Mesh(new THREE.TubeGeometry(glowCurve, 520, 0.1, 4, true), new THREE.MeshBasicMaterial({ color: 0x66e4ff }));
-    scene.add(glow);
-    // ---------- 支撑柱（每隔 ~34m）----------
+    var glowMat = new THREE.MeshBasicMaterial({ color: 0x66e4ff });
+    [curve, curveB].forEach(function (cv2, ci2) {
+      var beamGeo = new THREE.TubeGeometry(cv2, 520, 0.62, 8, true);
+      var beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.castShadow = true; beam.name = ci2 ? 'ring_beam_down' : 'ring_beam_up';
+      scene.add(beam);
+      var glowPts = [];
+      for (var g = 0; g <= 520; g++) { var p = cv2.getPointAt(g / 520); glowPts.push(new THREE.Vector3(p.x, p.y - 0.68, p.z)); }
+      var glowCurve = new THREE.CatmullRomCurve3(glowPts, true);
+      var glow = new THREE.Mesh(new THREE.TubeGeometry(glowCurve, 520, 0.1, 4, true), glowMat);
+      scene.add(glow);
+    });
+    // ---------- 支撑柱（单根中柱 + 顶部横担向左右挑出吊挂两根永磁管，列车从吊架之间净空通过）----------
     var pillarsB = new XF.world.Builder();
     var nPil = Math.round(T.length / 34);
     for (var pi = 0; pi < nPil; pi++) {
       var u = pi / nPil;
-      var pp = curve.getPointAt(u);
-      // 跳过站台正中
+      var pp = curve.getPointAt(u), tp = curve.getTangentAt(u), ap = Math.atan2(tp.x, tp.z);
       var nearStation = false;
       for (var si = 0; si < T.stations.length; si++) {
         if (Math.abs(T.stations[si].s - u * T.length) < 12) { nearStation = true; break; }
       }
       if (nearStation) continue;
-      pillarsB.cyl(0.42, 0.52, T.BEAM_Y - 0.9, 8, pp.x, (T.BEAM_Y - 0.9) / 2, pp.z);
-      pillarsB.box(0.9, 0.5, 0.9, pp.x, T.BEAM_Y - 0.85, pp.z);
-      // 柱底护栏墩
-      pillarsB.cyl(0.9, 1.0, 0.5, 8, pp.x, 0.25, pp.z);
+      var ca2 = Math.cos(ap), sa2 = Math.sin(ap);
+      // 中柱落点在两条轨道正中（距上行线法向 -SEP/2）
+      var pxp = pp.x - ca2 * SEP / 2, pzp = pp.z + sa2 * SEP / 2;
+      var pb = function (lx, y, w, h, d, lz) { pillarsB.box(w, h, d, pxp + ca2 * lx + sa2 * (lz || 0), y, pzp - sa2 * lx + ca2 * (lz || 0), ap); };
+      pillarsB.cyl(0.42, 0.5, T.BEAM_Y + 2.05, 10, pxp, (T.BEAM_Y + 2.05) / 2, pzp);
+      pillarsB.cyl(0.95, 1.05, 0.5, 10, pxp, 0.25, pzp);
+      // 顶部横担：从中柱向两侧挑出，左右各覆盖一根管梁
+      pb(-SEP / 2, T.BEAM_Y + 1.95, 9.2, 0.45, 0.55, 0);
+      // 两根管梁各由前后两根吊杆吊挂，吊杆落在管梁两侧（车体宽 ±1.55，吊杆在 ±1.75 净空外）
+      [0, -SEP].forEach(function (tcx) {
+        [-1.75, 1.75].forEach(function (hx) {
+          pb(tcx + hx, T.BEAM_Y + 1.02, 0.14, 1.5, 0.14, 0);
+          pb(tcx + hx * 0.64, T.BEAM_Y + 0.31, 1.26, 0.16, 0.18, 0);   // 抱梁夹臂
+        });
+      });
+      XF.world.addCircle(pxp, pzp, 0.95, 0, 2.5, 'rail_column');
     }
     var pillarMesh = pillarsB.mesh(new THREE.MeshStandardMaterial({ color: 0x9aa4ac, roughness: 0.42, metalness: 0.65 }), true, false);
     pillarMesh.name = 'ring_pillars';
@@ -446,18 +536,19 @@
         sd.psdOpen = false;
         // 全沿封闭碰撞：关门时挡住站台边缘（开门时降下 maxY 放行）
         var pe = sd.l2w(-4.15, 0);
-        sd.psdCol = { type: 'obb', x: pe[0], z: pe[1], w: 0.6, d: 40, rot: ang, minY: 12.3, maxY: 13.9, tag: 'psd', minX: pe[0] - 20, maxX: pe[0] + 20, minZ: pe[1] - 20, maxZ: pe[1] + 20 };
+        sd.psdCol = { type: 'obb', x: pe[0], z: pe[1], w: 0.6, d: 40, rot: -ang, minY: 12.3, maxY: 13.9, tag: 'psd', minX: pe[0] - 20, maxX: pe[0] + 20, minZ: pe[1] - 20, maxZ: pe[1] + 20 };
         XF.world.colliders.push(sd.psdCol);
       })();
       scene.add(plat);
       sd.platGroup = plat;
       sd.platY = T.PLAT_Y;
-      // 站台碰撞（40m 长甲板，可站立行走）
+      // 站台碰撞（分段登记：甲板中段 + 两端 + 塔侧窄条；塔内 B 塔二层楼板/井道口单独处理，不再铺一层隐形大板）
       sd.platColliderIndex = XF.world.colliders.length;
-      XF.world.colliders.push({
-        type: 'obb', x: px, z: pz, w: 8.4, d: 40, rot: ang, tag: 'platform',
-        minY: T.PLAT_Y - 0.6, maxY: T.PLAT_Y, y0: T.PLAT_Y - 0.6, y1: T.PLAT_Y,
-        minX: px - 20, maxX: px + 20, minZ: pz - 20, maxZ: pz + 20
+      var platCols = [[0, 0, 8.4, 18.8], [0, 18.3, 8.4, 3.4], [0, -18.3, 8.4, 3.4],
+        [-3.9, 13, 0.6, 7.2], [3.9, 13, 0.6, 7.2], [-3.9, -13, 0.6, 7.2], [3.9, -13, 0.6, 7.2]];
+      platCols.forEach(function (pc) {
+        var pw = sd.l2w(pc[0], pc[1]);
+        XF.world.addObb(pw[0], pw[1], pc[2], pc[3], -ang, T.PLAT_Y - 0.6, T.PLAT_Y, 'platform');
       });
       // 平台下方：双塔即支撑，中段补两根 V 形柱 + 横梁（底下通透）
       var below = new THREE.Group(); below.position.set(px, 0, pz); below.rotation.y = ang;
@@ -498,10 +589,10 @@
             var etaNow = T.etaAt ? Math.round(T.etaAt(sd)) : -1;
             XF.ui.hud.stationPanel({
               title: sd.name + ' · 站台服务',
-              sub: '环岛线为单向环线，本站只有这一个方向；列车到站停稳约 30 秒，闸门与车门同步开启。',
+              sub: '环岛线为双线双向运行：本站台停靠上行方向列车，到站停稳约 30 秒，闸门与车门同步开启；对向列车走外侧下行线。',
               rows: [
-                { label: '下一班进站', desc: '环岛线 · 单向环行 · 下一站 ' + (nx2 ? nx2.name : ''), value: etaNow === 0 ? '已进站' : (etaNow > 0 ? '约 ' + etaNow + ' 秒' : '—'), active: true },
-                { label: '反方向 ← ' + (pv2 ? pv2.name : ''), desc: '需先坐过一站，再在对向站台换乘', value: '不可直达' },
+                { label: '下一班进站', desc: '环岛线上行 · 下一站 ' + (nx2 ? nx2.name : ''), value: etaNow === 0 ? '已进站' : (etaNow > 0 ? '约 ' + etaNow + ' 秒' : '—'), active: true },
+                { label: '反方向 ← ' + (pv2 ? pv2.name : ''), desc: '下行线在外侧独立轨道通过，本站台不上下客', value: '不停靠' },
                 { label: '服务中心', desc: '问询 / 失物招领 / 无障碍引导', value: '1F 站厅', onClick: function () { XF.ui.hud.closeStationPanel(); XF.ui.hud.toast('服务中心在 1F 站厅，售票机和闸机都在那边'); } }
               ]
             });
@@ -606,6 +697,11 @@
       for (var q3 = 0; q3 < T.stations.length; q3++) { var dd3 = T.stations[q3].s - sM; if (dd3 >= 0.8) { next = q3; break; } }
       T.fleet.push({ cars: makeCars(), st: { s: s0, speed: 0, dwell: 0, next: next, doorsOpen: 0 } });
     }
+    // 下行线对向列车（独立曲线、不停站，双向同时运行互不穿模）
+    T.fleetB = [];
+    for (var kb = 0; kb < 2; kb++) {
+      T.fleetB.push({ cars: makeCars(), st: { s: kb * T.lengthB / 2, speed: 16, dwell: 0, next: 0, doorsOpen: 0 } });
+    }
     T.cars = T.fleet[0].cars;
     T.trainState = T.fleet[0].st;
     T.ridingTrain = null;
@@ -664,6 +760,23 @@
         m.rotation.y = Math.atan2(tan.x, tan.z);
       }
     });
+    // 下行线：逆时针沿 curveB 行驶（参数递减，车头朝 -切线，尾车排在 s 递增方向）
+    if (T.fleetB && T.curveB) {
+      var LB = T.lengthB;
+      T.fleetB.forEach(function (tr) {
+        var st = tr.st;
+        st.speed = 16; st.s -= st.speed * dt;
+        for (var c = 0; c < tr.cars.length; c++) {
+          var s = st.s + c * CAR_GAP;
+          var u = ((s / LB) % 1 + 1) % 1;
+          var p = T.curveB.getPointAt(u);
+          var tan = T.curveB.getTangentAt(u);
+          var m = tr.cars[c];
+          m.position.set(p.x, T.BEAM_Y - 3.0, p.z);
+          m.rotation.y = Math.atan2(-tan.x, -tan.z);
+        }
+      });
+    }
   };
   T.stationAt = function (s) {
     var L = T.length; s = ((s % L) + L) % L;
@@ -769,48 +882,57 @@
     var matGlass = std(0x73a9c7, 0.16, 0.62);
     var matGlassDark = std(0x315f7a, 0.12, 0.58);
     var matSilver = std(0xdbe6ec, 0.26, 0.82);
+    var brassMat0 = std(0xc9a45c, 0.32, 0.75);
     var matWarm = new THREE.MeshBasicMaterial({ color: 0xffe7b4 });
     var matGlow = new THREE.MeshBasicMaterial({ color: 0x8fe8ff });
     var matPlaza = std(0xc7d0d4, 0.82, 0.05);
     var matPlaza2 = std(0x9fb5c2, 0.6, 0.22);
 
-    // 1) 基座广场：双层圆形铺装 + 环形树池线
-    var plaza = new THREE.Mesh(new THREE.CylinderGeometry(34, 34.6, 0.3, 48), matPlaza); plaza.position.y = 0.15; plaza.receiveShadow = true; g.add(plaza);
-    var plaza2 = new THREE.Mesh(new THREE.CylinderGeometry(24, 24.6, 0.36, 40), matPlaza2); plaza2.position.y = 0.33; g.add(plaza2);
+    // 1) 基座广场：双层圆形铺装 + 环形树池线（R64：随塔身体量整体外扩）
+    var plaza = new THREE.Mesh(new THREE.CylinderGeometry(39, 39.6, 0.3, 56), matPlaza); plaza.position.y = 0.15; plaza.receiveShadow = true; g.add(plaza);
+    var plaza2 = new THREE.Mesh(new THREE.CylinderGeometry(29, 29.6, 0.36, 48), matPlaza2); plaza2.position.y = 0.33; g.add(plaza2);
     for (var pr = 0; pr < 4; pr++) {
-      var prm = new THREE.Mesh(new THREE.TorusGeometry(28 + pr * 1.4, 0.12, 4, 56), matGlow);
-      prm.rotation.x = Math.PI / 2; prm.position.y = 0.36; g.add(prm);
+      var prm = new THREE.Mesh(new THREE.TorusGeometry(33 + pr * 1.5, 0.14, 4, 64), matGlow);
+      prm.rotation.x = Math.PI / 2; prm.position.y = 0.38; g.add(prm);
     }
 
-    // 2) 裙楼（八边形玻璃大厅，高 13m）+ 正门闸口 + 雨棚
-    var podium = new THREE.Mesh(new THREE.CylinderGeometry(21.5, 24.5, 13, 8), matGlassDark);
-    podium.rotation.y = Math.PI / 8; podium.position.y = 7.4; podium.castShadow = true; g.add(podium);
-    var podiumCap = new THREE.Mesh(new THREE.CylinderGeometry(23.2, 23.2, 1.1, 8), matSilver);
-    podiumCap.rotation.y = Math.PI / 8; podiumCap.position.y = 14.3; g.add(podiumCap);
-    // 裙楼竖向银色肋条
+    // 2) 裙楼（八边形玻璃大厅，底半径 28.5、高 16m，比原来更敦实）+ 正门闸口 + 雨棚
+    var podium = new THREE.Mesh(new THREE.CylinderGeometry(25.2, 28.6, 15.6, 8), matGlassDark);
+    podium.rotation.y = Math.PI / 8; podium.position.y = 8.3; podium.castShadow = true; g.add(podium);
+    var podiumCap = new THREE.Mesh(new THREE.CylinderGeometry(27.2, 27.2, 1.3, 8), matSilver);
+    podiumCap.rotation.y = Math.PI / 8; podiumCap.position.y = 16.6; g.add(podiumCap);
+    // 裙楼竖向银色肋条 + 落地玻璃分格
     for (var pm = 0; pm < 8; pm++) {
       var pa = pm / 8 * Math.PI * 2 + Math.PI / 8;
-      var pil = new THREE.Mesh(new THREE.BoxGeometry(1.25, 12.6, 1.25), matSilver);
-      pil.position.set(Math.cos(pa) * 21.8, 7.6, Math.sin(pa) * 21.8); pil.rotation.y = -pa; g.add(pil);
+      var pil = new THREE.Mesh(new THREE.BoxGeometry(1.7, 15.4, 1.7), matSilver);
+      pil.position.set(Math.cos(pa) * 25.4, 8.5, Math.sin(pa) * 25.4); pil.rotation.y = -pa; g.add(pil);
+    }
+    for (var pw2 = 0; pw2 < 16; pw2++) {
+      var pwa = pw2 / 16 * Math.PI * 2 + Math.PI / 16;
+      if (Math.abs(Math.sin(pwa) - 0) < 0.25 && Math.sin(pwa) > 0) continue; // 正门位置让开
+      var pwin = new THREE.Mesh(new THREE.BoxGeometry(2.2, 10.5, 0.5), matGlass);
+      pwin.position.set(Math.cos(pwa) * 26.1, 8.2, Math.sin(pwa) * 26.1); pwin.lookAt(0, 8.2, 0); g.add(pwin);
     }
     // 正门玻璃幕墙 + 金黄色门楣
-    var doorGlass = new THREE.Mesh(new THREE.BoxGeometry(20, 10.4, 0.6), matGlass); doorGlass.position.set(0, 5.5, 19.9); g.add(doorGlass);
+    var doorGlass = new THREE.Mesh(new THREE.BoxGeometry(21, 12.2, 0.7), matGlass); doorGlass.position.set(0, 6.8, 25.2); g.add(doorGlass);
     var doorMull = new XF.world.Builder();
-    for (var dm = -2; dm <= 2; dm++) doorMull.box(0.4, 10.4, 0.7, dm * 4.4, 5.5, 20.0);
-    doorMull.box(21, 0.5, 0.7, 0, 10.7, 20.0); doorMull.box(21, 0.5, 0.7, 0, 0.4, 20.0);
-    g.add(doorMull.mesh(matSilver, false, false));
-    var canopy = new THREE.Mesh(new THREE.BoxGeometry(26, 0.75, 9), matSilver); canopy.position.set(0, 13.4, 22.5); g.add(canopy);
-    var canopyEdge = new THREE.Mesh(new THREE.BoxGeometry(26.3, 0.22, 9.3), new THREE.MeshBasicMaterial({ color: 0xffe2a0 })); canopyEdge.position.set(0, 13.0, 22.5); g.add(canopyEdge);
-    [-11.5, 11.5].forEach(function (cx) { var col = new THREE.Mesh(new THREE.BoxGeometry(1.1, 12.6, 1.1), matSilver); col.position.set(cx, 6.4, 26.2); g.add(col); });
-    var esign = new THREE.Mesh(new THREE.PlaneGeometry(15, 2.4), new THREE.MeshBasicMaterial({ map: M.textTexture('方岛之眼 · 观光层 255m', { w: 768, h: 128, bg: '#eef8fc', fg: '#0d5d7a', size: 50 }), toneMapped: false }));
-    esign.position.set(0, 12.1, 27.05); g.add(esign);
+    for (var dm = -3; dm <= 3; dm++) doorMull.box(0.5, 12.2, 0.85, dm * 3.3, 6.8, 25.3);
+    doorMull.box(22, 0.6, 0.85, 0, 12.9, 25.3); doorMull.box(22, 0.6, 0.85, 0, 0.5, 25.3);
+    // 正门上方金色雨檐 + 两侧入口灯柱
+    doorMull.box(22.6, 0.55, 1.0, 0, 13.25, 25.45);
+    g.add(doorMull.mesh(std(0x46545f, 0.36, 0.55), false, false));
+    var canopy = new THREE.Mesh(new THREE.BoxGeometry(32, 0.85, 10), matSilver); canopy.position.set(0, 15.6, 29.5); g.add(canopy);
+    var canopyEdge = new THREE.Mesh(new THREE.BoxGeometry(32.3, 0.24, 10.3), new THREE.MeshBasicMaterial({ color: 0xffe2a0 })); canopyEdge.position.set(0, 15.15, 29.5); g.add(canopyEdge);
+    [-14.5, 14.5].forEach(function (cx) { var col = new THREE.Mesh(new THREE.BoxGeometry(1.25, 15.2, 1.25), matSilver); col.position.set(cx, 7.6, 33.4); g.add(col); });
+    var esign = new THREE.Mesh(new THREE.PlaneGeometry(17, 1.15), new THREE.MeshBasicMaterial({ map: M.textTexture('方岛之眼 · 观光层 255m', { w: 1024, h: 140, bg: '#eef8fc', fg: '#0d5d7a', size: 58 }), toneMapped: false }));
+    esign.position.set(0, 15.64, 34.58); g.add(esign);
 
-    // 3) 塔身：八边形收分玻璃幕墙（底宽 30m → 顶宽 18m，282m 高）
-    var TOWER_BOTTOM = 13.6, TOWER_TOP = 282;
+    // 3) 塔身：八边形收分玻璃幕墙（R64 加粗：底半径 22m、顶半径 14.2m，282m 高，不再细成一根竹竿）
+    var TOWER_BOTTOM = 15.4, TOWER_TOP = 282;
     var SEGS = 28, SH = (TOWER_TOP - TOWER_BOTTOM) / SEGS;
     function radAt(y) {
       var t = Math.max(0, Math.min(1, (y - TOWER_BOTTOM) / (TOWER_TOP - TOWER_BOTTOM)));
-      return 15.0 * Math.pow(1 - t * 0.39, 0.86);   // 15.0 → 9.15，下粗上细、收分略带弧度
+      return 22.0 * Math.pow(1 - t * 0.355, 0.9);   // 22.0 → 14.2，下粗上细、收分略带弧度
     }
     for (var si = 0; si < SEGS; si++) {
       var y0 = TOWER_BOTTOM + si * SH, y1 = y0 + SH;
@@ -829,8 +951,20 @@
         var rr = radAt(yy) + 0.18;
         pts.push(new THREE.Vector3(Math.cos(ca) * rr, yy, Math.sin(ca) * rr));
       }
-      var tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, (cr % 2 === 0) ? 0.62 : 0.36, 6, false), matSilver);
+      var tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, (cr % 2 === 0) ? 0.95 : 0.55, 6, false), matSilver);
       g.add(tube);
+    }
+    // 四根巨柱（平安标志性的粗竖向线条，贴在斜向主立面上）
+    for (var gc = 0; gc < 4; gc++) {
+      var ga = gc / 4 * Math.PI * 2 + Math.PI / 4;
+      var gpts = [];
+      for (var gt = 0; gt <= 16; gt++) {
+        var gy = TOWER_BOTTOM + (TOWER_TOP - TOWER_BOTTOM) * gt / 16;
+        var gr = radAt(gy) + 0.5;
+        gpts.push(new THREE.Vector3(Math.cos(ga) * gr, gy, Math.sin(ga) * gr));
+      }
+      var gcol = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(gpts), 28, 1.25, 8, false), matSilver);
+      gcol.castShadow = true; g.add(gcol);
     }
     // 塔身横向暖光带（每 4 层一圈，只亮前 3/4 高度，物理上是设备层/灯带）
     for (var lv = 4; lv < SEGS; lv += 4) {
@@ -840,53 +974,56 @@
       lrng.position.y = ly; g.add(lrng);
     }
 
-    // 4) 高空观光层（254m，收在塔身顶部附近，宽 29m；不是半腰的巨型甜甜圈）
+    // 4) 高空观光层（254m，收在塔身顶部附近，随加粗后的塔身外扩到 ~22m 半径）
     var ringY = 254;
-    var ringBase = new THREE.Mesh(new THREE.CylinderGeometry(15.6, 13.4, 1.1, 24), matSilver); ringBase.position.y = ringY - 4.2; g.add(ringBase);
-    var ringGlass = new THREE.Mesh(new THREE.CylinderGeometry(14.6, 14.9, 7.2, 24, 1, true), matGlassDark); ringGlass.position.y = ringY; g.add(ringGlass);
-    for (var rw = 0; rw < 24; rw++) {
-      var rwa = rw / 24 * Math.PI * 2;
-      var win = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.7, 0.25), matWarm);
-      win.position.set(Math.cos(rwa) * 14.85, ringY + 0.5, Math.sin(rwa) * 14.85); win.lookAt(0, ringY + 0.5, 0); g.add(win);
+    var ringBase = new THREE.Mesh(new THREE.CylinderGeometry(22.2, 19.8, 1.3, 24), matSilver); ringBase.position.y = ringY - 4.2; g.add(ringBase);
+    var ringGlass = new THREE.Mesh(new THREE.CylinderGeometry(21.0, 21.4, 7.2, 24, 1, true), matGlassDark); ringGlass.position.y = ringY; g.add(ringGlass);
+    for (var rw = 0; rw < 28; rw++) {
+      var rwa = rw / 28 * Math.PI * 2;
+      var win = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.9, 0.28), matWarm);
+      win.position.set(Math.cos(rwa) * 21.4, ringY + 0.5, Math.sin(rwa) * 21.4); win.lookAt(0, ringY + 0.5, 0); g.add(win);
     }
-    var ringTop = new THREE.Mesh(new THREE.CylinderGeometry(16.4, 14.2, 1.2, 24), matSilver); ringTop.position.y = ringY + 4.3; g.add(ringTop);
-    var ringGlow = new THREE.Mesh(new THREE.TorusGeometry(16.55, 0.25, 6, 48), matGlow); ringGlow.rotation.x = Math.PI / 2; ringGlow.position.y = ringY + 4.9; g.add(ringGlow);
+    var ringTop = new THREE.Mesh(new THREE.CylinderGeometry(23.0, 20.8, 1.4, 24), matSilver); ringTop.position.y = ringY + 4.3; g.add(ringTop);
+    var ringGlow = new THREE.Mesh(new THREE.TorusGeometry(23.15, 0.28, 6, 56), matGlow); ringGlow.rotation.x = Math.PI / 2; ringGlow.position.y = ringY + 4.95; g.add(ringGlow);
     T.eyeRingGlow = ringGlow;
-    var ringSky = new THREE.Mesh(new THREE.TorusGeometry(14.9, 0.18, 5, 40), matGlow); ringSky.rotation.x = Math.PI / 2; ringSky.position.y = ringY - 4.1; g.add(ringSky);
+    var ringSky = new THREE.Mesh(new THREE.TorusGeometry(21.3, 0.2, 5, 48), matGlow); ringSky.rotation.x = Math.PI / 2; ringSky.position.y = ringY - 4.1; g.add(ringSky);
 
-    // 5) 塔冠：收分八边形冠体 + 8 片竖向鳍 + 尖顶 + 航空障碍灯（对应平安顶部）
-    var crown = new THREE.Mesh(new THREE.CylinderGeometry(7.0, 9.15, 18, 8, 1, true), matGlassDark); crown.position.y = TOWER_TOP + 9; g.add(crown);
+    // 5) 塔冠：收分八边形冠体 + 8 片竖向鳍 + 尖顶 + 航空障碍灯（对应平安顶部，随塔身加粗）
+    var crown = new THREE.Mesh(new THREE.CylinderGeometry(10.5, 14.2, 21, 8, 1, true), matGlassDark); crown.position.y = TOWER_TOP + 10.5; g.add(crown);
     for (var fn = 0; fn < 8; fn++) {
       var fa = fn / 8 * Math.PI * 2;
-      var fin = new THREE.Mesh(new THREE.BoxGeometry(1.15, 23, 1.7), matSilver);
-      var fr = 7.2 + (fn % 2) * 1.2;
-      fin.position.set(Math.cos(fa) * fr, TOWER_TOP + 10.5, Math.sin(fa) * fr); fin.rotation.y = -fa; fin.rotation.z = 0.05 * Math.cos(fa); g.add(fin);
+      var fin = new THREE.Mesh(new THREE.BoxGeometry(1.7, 27, 2.4), matSilver);
+      var fr = 10.8 + (fn % 2) * 1.7;
+      fin.position.set(Math.cos(fa) * fr, TOWER_TOP + 12, Math.sin(fa) * fr); fin.rotation.y = -fa; fin.rotation.z = 0.05 * Math.cos(fa); g.add(fin);
     }
-    var cap = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 7.0, 4.6, 8), matSilver); cap.position.y = TOWER_TOP + 20.2; g.add(cap);
-    var spire = new THREE.Mesh(new THREE.ConeGeometry(2.4, 22, 8), matSilver); spire.position.y = TOWER_TOP + 33.4; g.add(spire);
-    var beacon = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff6a6a })); beacon.position.y = TOWER_TOP + 44.6; g.add(beacon);
+    var cap = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 10.5, 5.2, 8), matSilver); cap.position.y = TOWER_TOP + 23.5; g.add(cap);
+    var spire = new THREE.Mesh(new THREE.ConeGeometry(3.5, 25, 8), matSilver); spire.position.y = TOWER_TOP + 38.0; g.add(spire);
+    var beacon = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff6a6a })); beacon.position.y = TOWER_TOP + 50.8; g.add(beacon);
     T.eyeBeacon = beacon;
 
     // 6) 裙楼两侧：纪念品店门头 + VIP 侧门（保留原有交互点位的物理位置）
     var brassMat = new THREE.MeshStandardMaterial({ color: 0xc9a45c, roughness: 0.32, metalness: 0.75 });
-    var vipDoor = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.4, 0.25), std(0x546b78, 0.3, 0.7)); vipDoor.position.set(11.2, 1.9, 20.85); g.add(vipDoor);
-    [[-1.5, 1.9], [1.5, 1.9]].forEach(function (fp) { var fpM = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.8, 0.3), brassMat); fpM.position.set(11.2 + fp[0], fp[1], 20.9); g.add(fpM); });
-    var topM = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.26, 0.3), brassMat); topM.position.set(11.2, 3.85, 20.9); g.add(topM);
-    var shopAwn = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.3, 1.7), std(0xead9bd, 0.7)); shopAwn.position.set(-11.4, 3.4, 21.1); g.add(shopAwn);
-    var shopSign = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.1), new THREE.MeshBasicMaterial({ map: M.textTexture('纪念品 · 方岛之眼', { w: 512, h: 128, bg: '#fff6e6', fg: '#8a5a2b', size: 52 }), toneMapped: false }));
-    shopSign.position.set(-11.4, 4.25, 21.95); g.add(shopSign);
+    var vipDoor = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.6, 0.3), std(0x546b78, 0.3, 0.7)); vipDoor.position.set(9.6, 2.0, 25.9); g.add(vipDoor);
+    [[-1.6, 2.0], [1.6, 2.0]].forEach(function (fp) { var fpM = new THREE.Mesh(new THREE.BoxGeometry(0.26, 4.0, 0.34), brassMat); fpM.position.set(9.6 + fp[0], fp[1], 25.95); g.add(fpM); });
+    var topM = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.28, 0.34), brassMat); topM.position.set(9.6, 4.05, 25.95); g.add(topM);
+    var shopAwn = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.34, 2.0), std(0xead9bd, 0.7)); shopAwn.position.set(-10.6, 4.3, 26.4); g.add(shopAwn);
+    var shopSign = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.3), new THREE.MeshBasicMaterial({ map: M.textTexture('纪念品 · 方岛之眼', { w: 512, h: 128, bg: '#fff6e6', fg: '#8a5a2b', size: 52 }), toneMapped: false }));
+    shopSign.position.set(-10.6, 5.3, 27.45); g.add(shopSign);
     // 导览立牌 + 排队护栏
-    var guide = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.8, 1.15), std(0x2f6b86, 0.5, 0.3)); guide.position.set(-5.6, 1.2, 24.2); g.add(guide);
-    var guideFace = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.4), new THREE.MeshBasicMaterial({ map: M.textTexture('导览 · 观光层 255m', { w: 384, h: 256, bg: '#eef8fc', fg: '#0d5d7a', size: 34 }), toneMapped: false }));
-    guideFace.position.set(-5.6, 1.25, 23.62); guideFace.rotation.y = Math.PI; g.add(guideFace);
+    var guide = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.9, 1.2), std(0x2f6b86, 0.5, 0.3)); guide.position.set(-5.6, 1.25, 32.0); g.add(guide);
+    var guideFace = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.45), new THREE.MeshBasicMaterial({ map: M.textTexture('导览 · 观光层 255m', { w: 384, h: 256, bg: '#eef8fc', fg: '#0d5d7a', size: 34 }), toneMapped: false }));
+    guideFace.position.set(-5.6, 1.3, 31.4); guideFace.rotation.y = Math.PI; g.add(guideFace);
     var railB = new XF.world.Builder();
-    for (var rx = -8.5; rx <= 8.5; rx += 1.7) railB.box(0.12, 1.05, 0.12, rx, 0.55, 24.6);
-    railB.box(17.4, 0.1, 0.12, 0, 1.05, 24.6);
+    for (var rx = -9.5; rx <= 9.5; rx += 1.9) { if (Math.abs(rx) < 2.4) continue; railB.box(0.12, 1.05, 0.12, rx, 0.55, 33.0); }
+    railB.box(7.5, 0.1, 0.12, -6.1, 1.05, 33.0); railB.box(7.5, 0.1, 0.12, 6.1, 1.05, 33.0);
     g.add(railB.mesh(matSilver, true, false));
     scene.add(g);
     T.eye = g;
-    XF.world.addCircle(EX, EZ, 17.2, -1, 330, 'eye_tower');
-    T.eyeEntrance = { x: EX, z: EZ + 26 };
+    XF.world.addCircle(EX, EZ, 29.4, -1, 330, 'eye_tower');
+    XF.world.addCircle(EX - 14.5, EZ + 33.4, 1.0, 0, 16, 'eye_pylon');
+    XF.world.addCircle(EX + 14.5, EZ + 33.4, 1.0, 0, 16, 'eye_pylon');
+    XF.world.addBox(EX - 5.6, EZ + 32.0, 0.6, 1.2, 0, 2.2, 'eye_guide');
+    T.eyeEntrance = { x: EX, z: EZ + 35.5 };
   };
 
   // ============================================================
@@ -1027,14 +1164,14 @@
         });
       });
       var pe = sd0.l2w(-5.55, 0);
-      sd0.psdCol = { type: 'obb', x: pe[0], z: pe[1], w: 0.6, d: PL, rot: ang0, minY: T.PLAT_Y, maxY: T.PLAT_Y + 1.6, tag: 'vacpsd', minX: pe[0] - 48, maxX: pe[0] + 48, minZ: pe[1] - 48, maxZ: pe[1] + 48 };
+      sd0.psdCol = { type: 'obb', x: pe[0], z: pe[1], w: 0.6, d: PL, rot: -ang0, minY: T.PLAT_Y, maxY: T.PLAT_Y + 1.6, tag: 'vacpsd', minX: pe[0] - 48, maxX: pe[0] + 48, minZ: pe[1] - 48, maxZ: pe[1] + 48 };
       XF.world.colliders.push(sd0.psdCol);
     })();
     scene.add(plat);
     sd0.platGroup = plat;
     // 平台碰撞（12×96 甲板可站立）
     XF.world.colliders.push({
-      type: 'obb', x: px0, z: pz0, w: 12, d: PL, rot: ang0, tag: 'platform',
+      type: 'obb', x: px0, z: pz0, w: 12, d: PL, rot: -ang0, tag: 'platform',
       minY: T.PLAT_Y - 0.6, maxY: T.PLAT_Y, y0: T.PLAT_Y - 0.6, y1: T.PLAT_Y,
       minX: px0 - 48, maxX: px0 + 48, minZ: pz0 - 48, maxZ: pz0 + 48
     });
@@ -2224,6 +2361,16 @@
         })(), toneMapped: false }));
         pf.position.set(2.44, 1.3, 2.63); pf.rotation.y = -0.25; car.add(pf);
         T.skyElevator = { car: car, dL: dL, dR: dR, x: EX, z: EZ, y: 0, target: 0, state: 'idle', t: 0 };
+        // R61：天空王国站电梯 —— 轿厢内操纵面板（两层各一个），必须先走进轿厢再选层
+        if (XF.game && XF.game.registerInteractable) {
+          [[1, 0, '2F 换乘夹层'], [2, 6.6, '1F 站厅层']].forEach(function (lf) {
+            XF.game.registerInteractable({
+              id: 'sky_lift_panel_' + lf[0], x: EX, z: EZ, y: lf[1] + 1.25, r: 2.35,
+              label: '电梯轿厢面板 · 去 ' + lf[2] + '（须站在轿厢内）',
+              action: function () { T.callElevator(lf[0] === 1 ? 2 : 1); }
+            });
+          });
+        }
         // 电梯口地面标识
         var eVest = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 2.6), new THREE.MeshStandardMaterial({ color: 0x1d6f8c, roughness: 0.8 }));
         eVest.rotation.x = -Math.PI / 2; eVest.position.set(EX, 0.02, EZ + 4.2); g.add(eVest);
@@ -2379,13 +2526,20 @@
   T.elevatorFloorY = function (floor) { return floor === 2 ? 6.6 : 0; };
   T.callElevator = function (floor) {
     var e = T.skyElevator;
-    if (!e || e.state !== 'idle' || XF.ui.dialogue.isOpen()) return false;
+    if (!e || XF.ui.dialogue.isOpen()) return false;
+    var P2 = XF.player, H = XF.ui.hud, S2 = T.SKY;
+    // R61：必须先走进轿厢并站在里面，电梯才会关门运行（不再把站厅外的玩家直接吸上去）
+    if (!P2 || Math.abs(P2.x - e.x) > 2.45 || Math.abs(P2.z - e.z) > 2.45 || Math.abs(P2.y - ((S2 ? S2.y : 0) + e.y + 0.02)) > 1.5) {
+      if (H) H.toast('请先走进电梯轿厢（一楼大厅东侧），站在轿厢里再按面板选层');
+      return false;
+    }
+    if (e.state !== 'idle') { if (H) H.toast('电梯正在运行，请稍候'); return false; }
     e.from = e.y; e.target = T.elevatorFloorY(floor);
-    if (Math.abs(e.target - e.from) < 0.05) { if (XF.ui.hud) XF.ui.hud.toast('已经在这一层了'); return false; }
+    if (Math.abs(e.target - e.from) < 0.05) { if (H) H.toast('已经在这一层了'); return false; }
     e.state = 'closing'; e.t = 0;
-    if (XF.player) { XF.player.inputLocked = true; XF.player.vx = XF.player.vz = 0; }
+    P2.inputLocked = true; P2.vx = P2.vz = 0;
     if (XF.audio && XF.audio.ready) XF.audio.sfx('door');
-    if (XF.ui.hud) XF.ui.hud.toast(floor === 2 ? '电梯上行 · 2F 换乘夹层' : '电梯下行 · 1F 站厅层', 1800);
+    if (H) H.toast('轿厢门关闭 · 电梯' + (floor === 2 ? '上行 · 2F 换乘夹层' : '下行 · 1F 站厅层'), 1800);
     return true;
   };
   T.updateElevator = function (dt) {
@@ -2518,30 +2672,48 @@
     var P = XF.player;
     T.elevators.forEach(function (e) {
       if (e.floorCol) { e.floorCol.minY = e.y - 0.14; e.floorCol.maxY = e.y + 0.02; }
-      if (e.state === 'idle') return;
-      e.t += dt;
-      var k;
-      if (e.state === 'closing' || e.state === 'opening') {
-        k = Math.min(1, e.t / 0.9);
-        var slide = (e.state === 'closing' ? (1 - k) : k) * 1.04;
-        for (var sn in e.sides) {
-          var closing = e.state === 'closing';
-          var active = closing ? true : (sn === e.openSide);
-          e.sides[sn].forEach(function (lf) {
-            lf.m.position.x = lf.bx + (active ? lf.dir * slide : 0);
+      var k, sn, lf, active = e.openSide || 'p';
+      function applyDoors(openK) {
+        for (var sn2 in e.sides) {
+          var act = (sn2 === active);
+          e.sides[sn2].forEach(function (d2) {
+            d2.m.position.x = d2.bx + (act ? d2.dir * openK * 1.04 : 0);
           });
         }
+      }
+      if (e.state === 'waiting' || e.state === 'idle') { applyDoors(e.state === 'waiting' ? 1 : 0); return; }
+      e.t += dt;
+      if (e.state === 'opening') {
+        k = Math.min(1, e.t / 0.9); applyDoors(k);
         if (k >= 1) {
-          if (e.state === 'closing') { e.state = 'moving'; e.t = 0; e.moveDur = 0.55 + 0.52 * Math.abs(e.target - e.from); }
-          else { e.state = 'idle'; if (P) { P.inputLocked = false; P.y = e.y + 0.02; P.vy = 0; P.onGround = true; } if (XF.audio && XF.audio.ready) XF.audio.sfx('chime'); }
+          e.state = 'waiting'; e.t = 0;
+          if (e.wasRider && P) { P.inputLocked = false; P.y = e.y + 0.02; P.vy = 0; P.onGround = true; e.wasRider = false; e.rider = false; }
+          if (XF.audio && XF.audio.ready) XF.audio.sfx('chime');
+        }
+      } else if (e.state === 'closing') {
+        k = Math.min(1, e.t / 0.9); applyDoors(1 - k);
+        if (k >= 1) {
+          e.from = e.y; e.state = 'moving'; e.t = 0;
+          e.moveDur = 0.65 + 0.42 * Math.abs(e.target - e.from);
+          if (!e.movingForCall && P) { e.rider = true; if (!e._riderSet) { e.offX = P.x - e.floorCol.x; e.offZ = P.z - e.floorCol.z; e._riderSet = true; } P.inputLocked = true; }
         }
       } else if (e.state === 'moving') {
         k = Math.min(1, e.t / (e.moveDur || 2.4));
         var ee = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
         e.y = e.from + (e.target - e.from) * ee;
         e.car.position.y = e.y;
-        if (P) { P.y = e.y + 0.02; P.vy = 0; P.onGround = true; }
-        if (k >= 1) { e.state = 'opening'; e.t = 0; if (XF.audio && XF.audio.ready) XF.audio.sfx('door'); }
+        if (e.floorCol) { e.floorCol.minY = e.y - 0.14; e.floorCol.maxY = e.y + 0.02; }
+        // 只带轿厢里的乘客移动；站在门外的玩家不会被拽进井道
+        if (e.rider && !e.movingForCall && P) {
+          P.x = e.floorCol.x + (e.offX || 0); P.z = e.floorCol.z + (e.offZ || 0);
+          P.y = e.y + 0.02; P.vy = 0; P.onGround = true;
+        }
+        if (k >= 1) {
+          e.y = e.target; e.car.position.y = e.y;
+          e.state = 'opening'; e.t = 0; e.atFloor = e.floorIndexAt(e.y);
+          if (XF.audio && XF.audio.ready) XF.audio.sfx('door');
+          e.movingForCall = false; e._riderSet = false;
+        }
       }
     });
   };

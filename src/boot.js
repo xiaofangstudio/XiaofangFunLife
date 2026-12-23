@@ -1057,7 +1057,11 @@
     var act = sp._spotAct || sp.action;
     if (A.ready) A.sfx('ui');
     switch (act) {
-      case 'exit': IW.exit(); break;
+      case 'exit': {
+        var cdef = IW.current;
+        if (cdef && cdef._door && !cdef._door.open) { IW.doorToggle(cdef); break; }
+        IW.exit(); break;
+      }
       // R17：商场观光电梯 —— 弹出楼层选择面板
       case 'mall_lift': openLiftPanel(); break;
       // 小方家 17 号已改为真实同场景建筑：楼梯直接走、不再传送
@@ -1376,6 +1380,11 @@
     var just = I.just;
     for (var _k in just) if (just[_k]) { G._lastJust = _k; break; }
     if (mode === 'title') {
+      // R63：设置/存档面板在标题界面打开时不抢键盘——Esc 关面板，Enter 不再误触"新游戏"
+      if (XF.ui.settings && XF.ui.settings.vis) {
+        if (just['Escape']) XF.ui.settings.close();
+        return;
+      }
       // 标题界面：Enter 新游戏
       if (just['Enter'] && !$('title').classList.contains('hidden')) { $('btnNew').click(); }
       return;

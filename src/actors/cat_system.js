@@ -569,6 +569,8 @@
         rec.hidden = false; g.visible = true; c.pose = opt.pose || 'sit'; c.noGround = true;
         break;
     }
+    // 蹲在花墙上的姿势不贴地：否则 supportHeight 会把猫一路拉到地面、卡进花坛里闪烁
+    if (c.sub === 'wall') c.noGround = true;
     if (prev === 'train' && mode !== 'train') { /* 已下车 */ }
     if (mode !== 'carried' && mode !== 'train' && mode !== 'bag' && mode !== 'desk' && c.actor) c.actor.pose = c.pose || 'stand';
     return c;
@@ -733,7 +735,7 @@
     if (document.getElementById('cs-style')) return;
     var st = document.createElement('style'); st.id = 'cs-style';
     st.textContent = [
-      '#cs-mask{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(10,38,54,.30);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);}',
+      '#cs-mask{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;background:rgba(10,38,54,.30);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);pointer-events:auto !important;cursor:default;}',
       '#cs-mask.cs-hide{display:none;}',
       '.cs-card{width:min(470px,92vw);max-height:86vh;overflow:auto;background:linear-gradient(160deg,rgba(255,255,255,.95),rgba(232,247,255,.93));border:1px solid rgba(255,255,255,.95);border-radius:24px;box-shadow:0 20px 56px rgba(8,46,74,.30);padding:14px 16px 12px;color:#154b62;box-sizing:border-box;font-family:inherit;}',
       '.cs-card::-webkit-scrollbar{width:5px;} .cs-card::-webkit-scrollbar-thumb{background:rgba(24,120,160,.35);border-radius:99px;}',
@@ -870,12 +872,17 @@
   };
   function lockForPanel(on) {
     var P = XF.player;
-    if (on) { if (XF.input && XF.input.releaseLock) XF.input.releaseLock(); if (P) { P.vx = 0; P.vz = 0; } }
-    else {
+    if (on) {
+      if (CS._prevLocked === undefined) CS._prevLocked = P ? !!P.inputLocked : false;
+      if (XF.input && XF.input.releaseLock) XF.input.releaseLock();
+      if (P) { P.vx = 0; P.vz = 0; P.inputLocked = true; }
+      if (XF.input && XF.input.keys) { for (var k0 in XF.input.keys) XF.input.keys[k0] = false; }
+    } else {
       // 关闭面板时清掉按键状态，避免被面板吞掉的 keyup 造成“粘键”
       if (XF.input && XF.input.keys) { for (var k in XF.input.keys) XF.input.keys[k] = false; }
       if (XF.input && XF.input.just) XF.input.just = {};
-      if (P) { P.camSnap = true; }
+      if (P) { P.inputLocked = !!CS._prevLocked; P.camSnap = true; }
+      CS._prevLocked = undefined;
     }
   }
   function closePanel() {
@@ -934,11 +941,15 @@
         body.innerHTML = '<div style="padding:10px 12px 16px">' + CS.order.map(function (id) {
           var c = CS.cats[id]; if (!c) return '';
           return '<div class="cs-cat ' + (c.variant === 'grey' ? 'cs-grey' : 'cs-orange') + '">' + catCardHTMLInner(c) +
-            (c.mode === 'bag' ? '<button class="cs-row" data-phone-release="' + id + '"><span class="cs-ico">🐾</span><span>放' + c.name + '出来</span></button>' : '') +
+            '<button class="cs-row" data-phone-more="' + id + '" style="pointer-events:auto"><span class="cs-ico">🐾</span><span>打开' + c.name + '的互动面板</span><small>喂食 · 抚摸 · 抱起</small></button>' +
+            (c.mode === 'bag' ? '<button class="cs-row" data-phone-release="' + id + '" style="pointer-events:auto"><span class="cs-ico">🎒</span><span>放' + c.name + '出来</span></button>' : '') +
             '</div>';
-        }).join('') + '<div class="cs-phone-note">小提示：靠近猫咪按 E 互动；H 键打开猫咪档案；把猫装进背包（B）也可以随时放出。</div></div>';
+        }).join('') + '<div class="cs-phone-note">回到游戏里靠近猫咪按 <b>E</b> 打开更多互动；也可以点上面的按钮直接打开互动面板；H 键随时打开猫咪档案。</div></div>';
         body.querySelectorAll('[data-phone-release]').forEach(function (b) {
-          b.addEventListener('click', function () { var c = CS.cats[b.getAttribute('data-phone-release')]; if (c) CS.act.releaseBag(c); CS.openOverview(); });
+          b.addEventListener('click', function (e) { e.stopPropagation(); var c = CS.cats[b.getAttribute('data-phone-release')]; if (c) CS.act.releaseBag(c); CS.openMenu(c); });
+        });
+        body.querySelectorAll('[data-phone-more]').forEach(function (b) {
+          b.addEventListener('click', function (e) { e.stopPropagation(); var c = CS.cats[b.getAttribute('data-phone-more')]; if (c) CS.openMenu(c); });
         });
       };
     }
@@ -1154,13 +1165,16 @@
         c.idleT -= dt;
         var hour = C ? C.minutes / 60 : 12;
         if (c.idleT <= 0) {
-          if ((isNight() || Math.random() < 0.22) && c.sub !== 'upstairs') {
-            CS.setMode(c, inHomeArea(c) ? 'sleep' : 'sit', { time: 16 + Math.random() * 14 });
+          // R66：家猫大部分时间都在窝着睡，不再长时间钉在一处发呆
+          if (inHomeArea(c) && (isNight() || Math.random() < 0.66) && c.sub !== 'upstairs') {
+            CS.setMode(c, 'sleep', { time: 32 + Math.random() * 28, sub: c.sub });
+          } else if ((isNight() || Math.random() < 0.22) && c.sub !== 'upstairs') {
+            CS.setMode(c, inHomeArea(c) ? 'sleep' : 'sit', { time: 16 + Math.random() * 14, sub: c.sub });
           } else if (c.sub === 'upstairs') {
-            if (Math.random() < 0.45) { CS.setMode(c, 'sleep', { time: 12 + Math.random() * 8 }); }
+            if (Math.random() < 0.45) { CS.setMode(c, 'sleep', { time: 12 + Math.random() * 8, sub: c.sub }); }
             else { gotoDownstairs(c); }
           } else if (inHomeArea(c) && isNight()) {
-            CS.setMode(c, 'sleep', { time: 22 + Math.random() * 16 });
+            CS.setMode(c, 'sleep', { time: 22 + Math.random() * 16, sub: c.sub });
           } else CS.setMode(c, 'wander', { idle: 0.3 });
         }
         break;
@@ -1172,7 +1186,8 @@
         c.idleT -= dt;
         if (c.idleT <= 0) {
           if (c.sub === 'upstairs') gotoDownstairs(c);
-          else if (isNight() && Math.random() < 0.65) c.idleT = 16 + Math.random() * 15;
+          else if (inHomeArea(c) && Math.random() < 0.62) c.idleT = 26 + Math.random() * 30;
+          else if (isNight() && Math.random() < 0.65) c.idleT = 20 + Math.random() * 22;
           else {
             c.actor.purr();
             CS.setMode(c, 'wander', { idle: 1.2 + Math.random() * 2 });

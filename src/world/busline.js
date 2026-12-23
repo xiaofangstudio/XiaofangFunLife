@@ -42,6 +42,7 @@
         if (dd < best) { best = dd; st.s = seg.s0 + t; st.side = (seg.dz > 0.5 ? 1 : (seg.dz < -0.5 ? -1 : (seg.dx > 0.5 ? -1 : 1))); }
       }
     });
+    B.loopLen = loopLen; // R66：供手机「方岛公交」App 实时计算车辆位置/到站时间
   }
   function pointAt(s) {
     s = ((s % loopLen) + loopLen) % loopLen;
@@ -63,7 +64,7 @@
     function sb(w, h, d, x, y, z, mat, cast) { var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); if (cast) m.castShadow = true; g.add(m); return m; }
     var white = new THREE.MeshStandardMaterial({ color: 0xf4f7f9, roughness: 0.62 });
     var green = new THREE.MeshStandardMaterial({ color: 0x2e8f68, roughness: 0.55 });
-    var glass = new THREE.MeshStandardMaterial({ color: 0xbfe6f7, roughness: 0.06, metalness: 0.25, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide });
+    var glass = XF.world.glass.mat('pane');
     var dark = new THREE.MeshStandardMaterial({ color: 0x23282d, roughness: 0.78 });
     var seatM = new THREE.MeshStandardMaterial({ color: 0x3f9e77, roughness: 0.6 });
     var steel = new THREE.MeshStandardMaterial({ color: 0xcbd6dd, roughness: 0.32, metalness: 0.78 });

@@ -265,21 +265,12 @@
 
   // ======================= 方岛积雪覆盖 + 密集飘雪（康岛永不启用） =======================
   function buildSnowCover() {
-    var sc = XF.engine.scene, roads = (XF.data && XF.data.roads) || [];
-    var grp = new THREE.Group(); grp.name = 'climate_snow_cover'; grp.visible = false;
-    var mat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.96, metalness: 0, emissive: 0x28323e, emissiveIntensity: 0.18, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    var geo = new THREE.BoxGeometry(1, 0.1, 1);
-    if (roads.length) {
-      var inst = new THREE.InstancedMesh(geo, mat, roads.length), d = new THREE.Object3D();
-      roads.forEach(function (r, i) {
-        var len = Math.abs(r.to - r.from) + 60, wid = 2 * (r.hw + 4.2 + 1.1) + 2.5;
-        if (r.dir === 'ew') { d.position.set((r.from + r.to) / 2, 0.13, r.pos); d.scale.set(len, 1, wid); }
-        else { d.position.set(r.pos, 0.13, (r.from + r.to) / 2); d.scale.set(wid, 1, len); }
-        d.rotation.set(0, 0, 0); d.updateMatrix(); inst.setMatrixAt(i, d.matrix);
-      });
-      inst.receiveShadow = true; grp.add(inst);
-    }
-    sc.add(grp); F.snowCover = grp;
+    // R61 修正：不再在整条马路上盖白色矩形雪层（会把黑色沥青、车道线、路缘全部遮成纯白）。
+    // 方岛道路由扫雪车清理，路面保持黑色；积雪交给 seasons.js 的地形/绿地/树冠覆雪与空中飘雪。
+    F.snowCover = null;
+    var sc = XF.engine.scene;
+    // R61 修正：道路上不再铺任何白色条——扫雪车清过的沥青/标线/路口全部保持黑色；
+    // 积雪全部交给 seasons.js 的地形顶点雪、绿篱/行道树落霜、屋顶雪盖，以及本文件的密集飘雪。
     // 密集雪花：围绕主角 1400 粒，比季节系统自带的更密更明显
     var N = 1400, pos = new Float32Array(N * 3), spd = new Float32Array(N), ph = new Float32Array(N);
     for (var i = 0; i < N; i++) {

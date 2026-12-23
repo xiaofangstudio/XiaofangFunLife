@@ -138,7 +138,9 @@
     rdm.querySelector('#rdmAgain').addEventListener('click', function () {
       rdm.classList.remove('on');
       var s = ST(); if (!s || !s.replay) return;
-      var cur = s.chapterIdx; s.replay = null; s._startInternal(cur, true);
+      // 保留回顾快照（snap）与 replay 状态，只重开本章，退出回顾仍能回到原进度
+      var cur = s.chapterIdx; if (s.replay) s.replay.chapterIdx = cur;
+      s._startInternal(cur, true);
     });
     T._rdm = rdm;
     // 5) 键盘：Esc 关，1–9 切卷，←/→ 选章，回车回顾

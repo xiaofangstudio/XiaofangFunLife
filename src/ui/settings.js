@@ -41,6 +41,34 @@
     status(msg || '已应用 · 已保存');
   }
 
+  // ---------- R67：实体渲染总开关（云主机 / 手机救急） ----------
+  // 独立于阴影/后期/材质：一键隐藏所有 NPC、社会车辆、空铁/公交、出租车与猫，
+  // 同时让 NPC.update 直接空转跳过，省掉上千个角色的骨骼与寻路 CPU。
+  S.applyEntities = function (on) {
+    var C = XF.core = XF.core || {};
+    C.entities = on;
+    var M = C._entVis || (C._entVis = new Map());
+    function reg(o) {
+      if (!o) return;
+      if (!on) { if (!M.has(o)) M.set(o, !!o.visible); o.visible = false; }
+      else if (M.has(o)) { o.visible = M.get(o); M.delete(o); }
+    }
+    try { ((XF.actors && XF.actors.npc && XF.actors.npc.all) || []).forEach(function (r) { reg(r.group); }); } catch (e) {}
+    try { ((XF.world && XF.world.traffic && XF.world.traffic.cars) || []).forEach(function (c) { reg(c.mesh); }); } catch (e) {}
+    try { ((XF.world && XF.world.busline && XF.world.busline.buses) || []).forEach(function (b) { reg(b.obj); }); } catch (e) {}
+    try { ((XF.world && XF.world.transit && XF.world.transit.fleet) || []).forEach(function (t) { (t.cars || []).forEach(reg); }); } catch (e) {}
+    try { ((XF.world && XF.world.transit && XF.world.transit.fleetB) || []).forEach(function (t) { (t.cars || []).forEach(reg); }); } catch (e) {}
+    try { if (XF.game && XF.game.taxi) reg(XF.game.taxi.car); } catch (e) {}
+    try { ((XF.catSystem && XF.catSystem.all) || []).forEach(function (c) { reg(c.group); }); } catch (e) {}
+  };
+  if (XF.engine && XF.engine.register) {
+    XF.engine.register(function () {
+      var E = XF.engine, st = E && E.settings;
+      if (st && st.entities === false && XF.core && XF.core.entities !== false) S.applyEntities(false);
+      else if (st && st.entities === false && E._frame % 90 === 0) S.applyEntities(false); // 兜住后建的对象
+    });
+  }
+
   // ---------- 界面设置：运行时立刻写入 html 属性，CSS 立即响应 ----------
   S.applyUI = function (saved) {
     var es = XF.engine && XF.engine.settings;
@@ -88,6 +116,7 @@
     s.viewDist = pr.software ? 300 : (pr.mobile ? 460 : (pr.weak ? 720 : 1400));
     s.horizon = true; s.horizonDist = 3200;
     s.textures = true; s.hiWater = true; s.rainbow = true; s.hex = true; s.shadows = !(pr.software || pr.mobile);
+    s.entities = true; if (S.applyEntities) S.applyEntities(true);
     s.uiHud = UI_DEFAULT.hud; s.uiMotion = UI_DEFAULT.motion; s.uiKeyHints = UI_DEFAULT.keyHints;
     s.uiDialogue = UI_DEFAULT.dialogue; s.uiStyle = UI_DEFAULT.style;
     // R59：核显轻薄本恢复默认 = 高画质（不是超高）——与引擎 weak 默认档一致
@@ -165,7 +194,7 @@
     var gRow = el('div', 'srow');
     var _gpuTxt = pr.software ? ('未检测到独显 · 软件 / 核显渲染（' + (pr.gpu || '未知') + '）· 默认自适应保帧，仍可手动开高') : (pr.mobile ? '移动端 · 默认均衡档，自动显示虚拟摇杆与触屏按钮' : ('显卡：' + (pr.gpu || '未知') + ' · 画质由你决定，掉帧时自动逐级保帧'));
     gRow.appendChild(el('div', 'lbl', '当前设备<small>' + _gpuTxt + '</small>')); p.appendChild(gRow);
-    srow(p, '画质预设', '超高 = 全量法线 / PBR + 阴影 + 光柱 + 强后期；均衡 = 中档特效保 30 帧；流畅 = 无独显轻薄本 / 低端核显。手动挡下选什么就是什么，绝不回弹', seg([{ t: '流畅', v: 'low' }, { t: '均衡', v: 'medium' }, { t: '高', v: 'high' }, { t: '超高', v: 'ultra' }], E.quality, function (v) { E.setQuality(v); save('画质已切换'); }));
+    srow(p, '画质预设', '极简 = 弱机/云主机救急一键档（阴影/后期/写实材质/高级水面全关 + 350m 视距）；流畅 = 无独显轻薄本；均衡 = 中档特效保 30 帧；高/超高 = 有独显再开。手动挡下选什么就是什么，绝不回弹', seg([{ t: '极简', v: 'potato' }, { t: '流畅', v: 'low' }, { t: '均衡', v: 'medium' }, { t: '高', v: 'high' }, { t: '超高', v: 'ultra' }], E.quality, function (v) { E.setQuality(v); save('画质已切换'); }));
     srow(p, '渲染清晰度', '内部渲染分辨率档位，均为调校值。手动挡下调低它是换流畅的首选手段（不动画质只降分辨率）；自动挡下保帧机制可能临时再压低', seg([{ t: '省电', v: 0.65 }, { t: '均衡', v: 0.82 }, { t: '清晰', v: 1.0 }], (st.resScale || 1) >= 0.93 ? 1.0 : ((st.resScale || 1) >= 0.74 ? 0.82 : 0.65), function (v) { st.resScale = v; syncBase(); E.resize(); save('清晰度已切换'); }));
     grp(p, '材质与场景');
     srow(p, 'PBR 写实贴图', '道路 / 人行道 / 路沿草带 / 泥土 / 墙面 / 屋面切换为写实材质；关闭退回纯色省显存', toggle(st.textures !== false, function (on) { st.textures = on; if (XF.pbr && XF.pbr.setEnabled) XF.pbr.setEnabled(on); else if (XF.world && XF.world.pbr && XF.world.pbr.setEnabled) XF.world.pbr.setEnabled(on); save('PBR 贴图已' + (on ? '开启' : '关闭')); }));
@@ -194,6 +223,7 @@
     srow(p, '视野 FOV', '近 / 标准 / 广角三档', seg([{ t: '近 55°', v: 55 }, { t: '标准 62°', v: 62 }, { t: '广 70°', v: 70 }], Math.abs((st.fov || 62) - 55) < 3 ? 55 : (Math.abs((st.fov || 62) - 70) < 3 ? 70 : 62), function (v) { st.fov = v; if (XF.player) XF.player.fovBase = v; save('视角已切换'); }));
     srow(p, '视距', '常规建筑可见距离；更远由地平线缓存接管', seg([{ t: '350m', v: 350 }, { t: '700m', v: 720 }, { t: '1400m', v: 1400 }, { t: '2000m', v: 2000 }], (st.viewDist || 720) <= 400 ? 350 : ((st.viewDist || 720) <= 900 ? 720 : ((st.viewDist || 720) <= 1550 ? 1400 : 2000)), function (v) { st.viewDist = v; syncBase(); save('视距已切换'); }));
     grp(p, '性能保护');
+    srow(p, '实体渲染（行人 / 车辆 / 猫）', '关掉后所有 NPC、社会车辆、空铁列车、公交、出租车与猫立即隐藏并停止行人更新，云主机 / 手机卡顿时一键救急；不影响建筑、地形和主角', toggle(st.entities !== false, function (on) { st.entities = on; S.applyEntities(on); save('实体渲染已' + (on ? '开启' : '关闭')); }));
     srow(p, '自动降档保 30 帧', '帧率不足时自动逐级降后期 / 分辨率 / 画质，回暖后自动升回；关掉则锁定当前档位。与页首「画质模式」是同一个设置', toggle(st.autoPerf !== false, function (on) { st.autoPerf = on; if (E._perf) { E._perf.acc = 0; E._perf.n = 0; E._perf.good = 0; E._perf.cool = 0; E._perf.level = 0; } if (E._perfApply) E._perfApply(0); save('自动降档已' + (on ? '开启' : '关闭')); }));
     srow(p, '遮挡剔除', '被墙完全挡住的静态模型不渲染', toggle(st.occ !== false, function (on) { st.occ = on; if (XF.core.culling) XF.core.culling.setOcc(on); save('遮挡剔除已' + (on ? '开启' : '关闭')); }));
     if (XF.cache) {

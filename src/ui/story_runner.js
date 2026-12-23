@@ -176,7 +176,7 @@
     ST._scene = scene;
     var G0 = G();
     if (G0) {
-      G0.registerInteractable({ id: 'home_door', x: -560, z: 991.8, r: 2.6, label: '栖霞17号 · 小方的家', action: function () { toast('玄关的灯亮着，屋里飘来妈妈煮茶的香气。'); } });
+      // R61：删掉压在正门上的假 home_door 交互（只弹 toast 会抢走最近交互，导致按 E 永远开不了小方家大门）
       G0.registerInteractable({ id: 'home_yard', x: -556, z: 1010, r: 2.8, label: '后院 · 大榕树与泳池', action: function () { toast('后院草坪上，大榕树投下晃动的光斑。'); } });
     }
     // 通用店铺门（R10 能力保留：所有街边店铺可进入）
@@ -556,7 +556,11 @@
     }
     if (ch.start) teleportTo(ch.start);
     if (HUD()) HUD().banner(ch.num + ' · ' + ch.title, ch.sub);
-    if (isReplay && XF.ui.storyTree) XF.ui.storyTree.showReplayBar(idx);
+    if (isReplay) {
+      // 剧情树打开时锁了玩家输入，回顾开始必须把移动权还给玩家（否则看着像整局卡死）
+      var P0 = P(); if (P0) { P0.inputLocked = false; P0.vx = 0; P0.vz = 0; }
+      if (XF.ui.storyTree) XF.ui.storyTree.showReplayBar(idx);
+    }
     this.beginObjective();
   };
   ST.startChapter = function (idx, isReplay) {
@@ -815,6 +819,7 @@
     }
     if (I && I.current && I.exit) { try { I.exit(true); } catch (e) { } }
     if (P0 && s.pos) { P0.teleport(s.pos.x, s.pos.y, s.pos.z, s.pos.ry, true); if (P0.pitch !== undefined) P0.pitch = s.pos.pitch; }
+    if (P0) { P0.inputLocked = false; P0.vx = 0; P0.vz = 0; }
     if (XF.ui.storyTree) XF.ui.storyTree.hideReplayBar();
     if (s.freeRoam) { this.freeRoamMode(true); return; }
     this.active = true; this.freeRoam = false; this.busy = false;

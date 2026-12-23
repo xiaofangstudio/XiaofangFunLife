@@ -20,8 +20,12 @@
   var XF = (window.XF = window.XF || {});
   XF.cache = (function () {
     var CAP = 1024 * 1024 * 1024;        // IndexedDB 持久层硬上限（用户要求绝不超）
-    var RAM_CAP = 64 * 1024 * 1024;      // R59c：启动预载进 JS 堆的字节上限（按最近使用优先）
-    var RAM_HOT = 128 * 1024 * 1024;     // R59c：会话内驻留内存的字节上限（超出按 LRU 逐出字节）
+    // R63：按设备内存自适应——navigator.deviceMemory 只有Chrome给（约值GB）。云主机/小内存机（≤4GB）
+    // 堆里再塞 64+128MB 纹理字节就是压垮骆驼的稻草（用户云主机实测报内存不足），砍到 24/64MB。
+    var _devMem = 8;
+    try { _devMem = Number(navigator.deviceMemory) || 8; } catch (eM) { }
+    var RAM_CAP = (_devMem <= 4 ? 24 : 64) * 1024 * 1024;      // R59c：启动预载进 JS 堆的字节上限（按最近使用优先）
+    var RAM_HOT = (_devMem <= 4 ? 64 : 128) * 1024 * 1024;     // R59c：会话内驻留内存的字节上限（超出按 LRU 逐出字节）
     var DB = 'xf_cache_v1', STORE = 'entries', STORE_ANY = 'any';
     var dbp = null, mem = {}, memAny = {}, total = 0, ramBytes = 0, ready = false;
 
