@@ -23,15 +23,44 @@
   // 注意：天穹 shader 末尾有 pow(col, 2.2)（手写线性化），uniform 里要给「显示值^(1/2.2)」的预提亮色，
   // 否则会被压暗发深蓝。下面数值已按最终显示效果（浅天蓝→乳白天际）反推好，不要再按普通 hex 调深。
   var C = {
-    dayTop: new THREE.Color(0x2f7fd6), dayMid: new THREE.Color(0x74b9ec), dayHor: new THREE.Color(0xcbe6f8), daySun: new THREE.Color(0xfff2d8), dayFog: new THREE.Color(0xcfe4f5),
-    duskTop: new THREE.Color(0x5b6ab0), duskMid: new THREE.Color(0x9d7ac0), duskHor: new THREE.Color(0xffc48f), duskSun: new THREE.Color(0xffcb96), duskFog: new THREE.Color(0xe8b696),
+    // R72：透亮晴空——天顶更深更纯的蓝，天际保持乳白，蓝天与白云之间拉开对比，不再一片灰白雾纱
+    dayTop: new THREE.Color(0x84c4f4), dayMid: new THREE.Color(0xc2e5fb), dayHor: new THREE.Color(0xf4fbff), daySun: new THREE.Color(0xfff0d4), dayFog: new THREE.Color(0xe8f4fc),
+    duskTop: new THREE.Color(0x8f98d2), duskMid: new THREE.Color(0xc79fd4), duskHor: new THREE.Color(0xffd4ac), duskSun: new THREE.Color(0xffd0a2), duskFog: new THREE.Color(0xffc7a6),
+    // R69：四季白昼色板（春薄云偏青 / 夏积云厚高对比 / 秋暖金高层云 / 冬低角度冷光）
+    springTop: new THREE.Color(0x87c9eb), springMid: new THREE.Color(0xcbeaf7), springHor: new THREE.Color(0xf2fbf2), springFog: new THREE.Color(0xe5f3f0),
+    summerTop: new THREE.Color(0x6bb5f2), summerMid: new THREE.Color(0xbfe3fc), summerHor: new THREE.Color(0xf0faff), summerFog: new THREE.Color(0xe0f1fb),
+    autumnTop: new THREE.Color(0x91bce3), autumnMid: new THREE.Color(0xd3e3f0), autumnHor: new THREE.Color(0xfbf0dc), autumnFog: new THREE.Color(0xf2e6d3),
+    winterTop: new THREE.Color(0xa3c6e6), winterMid: new THREE.Color(0xd5e5f2), winterHor: new THREE.Color(0xf4f8fc), winterFog: new THREE.Color(0xe6eef5),
+    // 日出 / 晚霞双色板（晚霞：粉紫天顶 + 橙红天际；日出：冷蓝 + 粉金）
+    riseTop: new THREE.Color(0x7e9fd6), riseMid: new THREE.Color(0xefc3c4), riseHor: new THREE.Color(0xffd9ae), riseSun: new THREE.Color(0xffe0b4), riseFog: new THREE.Color(0xffe2c4),
+    setTop: new THREE.Color(0x5f6fb4), setMid: new THREE.Color(0xd190b8), setHor: new THREE.Color(0xffa96e), setSun: new THREE.Color(0xffb77e), setFog: new THREE.Color(0xf4b78c),
     nightTop: new THREE.Color(0x0a1122), nightMid: new THREE.Color(0x122036), nightHor: new THREE.Color(0x1d3048), nightSun: new THREE.Color(0xa9bce4), nightFog: new THREE.Color(0x101c2c),
-    greyTop: new THREE.Color(0x9aa8b4), greyMid: new THREE.Color(0xb6c2cb), greyHor: new THREE.Color(0xd2dbe2), greyFog: new THREE.Color(0xc9d4dc),
-    stormTop: new THREE.Color(0x6f7a8a), stormMid: new THREE.Color(0x8b95a2), stormHor: new THREE.Color(0xa8b2bc), stormFog: new THREE.Color(0x9ea8b3),
+    greyTop: new THREE.Color(0x9aa6b0), greyMid: new THREE.Color(0xb6c0c8), greyHor: new THREE.Color(0xd2d9df), greyFog: new THREE.Color(0xced6dc),
+    stormTop: new THREE.Color(0x4c5564), stormMid: new THREE.Color(0x5f6876), stormHor: new THREE.Color(0x7a8490), stormFog: new THREE.Color(0x747e88),
     top: new THREE.Color(), mid: new THREE.Color(), hor: new THREE.Color(), sun: new THREE.Color(), fog: new THREE.Color(),
+    cloudDusk: new THREE.Color(0xff9a5a),
     ground: new THREE.Color(0x5b6168)
   };
-  var CLOUD_SCALE = 0.92;  // 云层投影倍率（JS 与 GLSL 必须一致）；调小 = 云团更大更连贯
+  // R70：日出 / 日落多套色板——按日期种子轮换，不再是每天同一张晚霞
+  var RISE_PRESETS = [
+    { top: 0x7e9fd6, mid: 0xefc3c4, hor: 0xffd9ae, sun: 0xffe0b4, fog: 0xffe2c4, cloud: 0xffc890 }, // 粉金晨光
+    { top: 0x5c6fa8, mid: 0xd89a78, hor: 0xff9a4a, sun: 0xff9440, fog: 0xf5b07a, cloud: 0xff7a30 }, // 赤金朝阳
+    { top: 0x8a8ec8, mid: 0xe0b0c8, hor: 0xffc0c8, sun: 0xffd0c0, fog: 0xffd2c4, cloud: 0xff9aa0 }, // 粉紫朝霞
+    { top: 0x86a8cc, mid: 0xd8e0e2, hor: 0xf6ead2, sun: 0xfff0d4, fog: 0xecf0f0, cloud: 0xffd0a0 }  // 清冷晨光
+  ];
+  var SET_PRESETS = [
+    { top: 0x5f6fb4, mid: 0xd190b8, hor: 0xffa96e, sun: 0xffb77e, fog: 0xf4b78c, cloud: 0xff9a5a }, // 金橙晚霞
+    { top: 0x4a3f7a, mid: 0xc05a66, hor: 0xff7a3c, sun: 0xff9a4a, fog: 0xf0a070, cloud: 0xff5a22 }, // 火烧云
+    { top: 0x5a4f9a, mid: 0x9a6ec0, hor: 0xf0a8c8, sun: 0xffc0d0, fog: 0xe8b0c8, cloud: 0xff8fb0 }, // 紫霞
+    { top: 0x6f7fb0, mid: 0xb8a0c8, hor: 0xffc890, sun: 0xffd09a, fog: 0xf2c6a0, cloud: 0xffa25a }  // 金粉余晖
+  ];
+  (function () {
+    function conv(list) {
+      list.forEach(function (p) { for (var k in p) p[k] = new THREE.Color(p[k]); });
+    }
+    conv(RISE_PRESETS); conv(SET_PRESETS);
+  })();
+  var CLOUD_SCALE = 0.95;  // 云层投影倍率（JS 与 GLSL 必须一致）；调小 = 云团更大更连贯
 
   // ---------- 程序化云（与天穹 GLSL 完全同式，CPU 端算「太阳方向云量」） ----------
   function fract(x) { return x - Math.floor(x); }
@@ -51,15 +80,17 @@
   function fbm3(x, y) { var s = 0, a = 0.52; for (var i = 0; i < 3; i++) { s += a * vnoise(x, y); x = x * 2.03 + 3.1; y = y * 2.03 + 1.7; a *= 0.5; } return s; }
   function fbm2(x, y) { var s = 0, a = 0.6; for (var i = 0; i < 2; i++) { s += a * vnoise(x, y); x = x * 2.11 + 1.3; y = y * 2.11 + 7.7; a *= 0.5; } return s; }
   function cloudVal(x, y) {
-    // 与 GLSL cloudBase 同式：单倍频域扭曲 + 3 层 fBm（和 GPU 端保持同一套开销档）
-    var wx = vnoise(x * 0.55, y * 0.55) - 0.5;
-    var wy = vnoise(x * 0.55 + 7.1, y * 0.55 + 3.3) - 0.5;
-    var qx = x + wx * 0.75, qy = y + wy * 0.75;
-    var f = fbm3(qx * 1.1, qy * 1.1);
-    var d = fbm2(qx * 3.4 + 5.0, qy * 3.4 + 2.0);
-    var b = fbm2(qx * 0.31 + 5.0, qy * 0.31 + 9.0);
-    return f * 0.78 + d * 0.22 + (b - 0.5) * 0.16;
+    // 与 GLSL cloudBase 同式：单倍频域扭曲 + 基础形 + 细节层 + 大尺度偏置（和 GPU 端保持同一套开销档）
+    var wx = vnoise(x * 0.5, y * 0.5) - 0.5;
+    var wy = vnoise(x * 0.5 + 7.1, y * 0.5 + 3.3) - 0.5;
+    var qx = x + wx * 0.8, qy = y + wy * 0.8;
+    var f = fbm3(qx * 1.05, qy * 1.05);
+    var d = fbm2(qx * 3.1 + 5.0, qy * 3.1 + 2.0);
+    var b = fbm2(qx * 0.33 + 5.0, qy * 0.33 + 9.0);
+    return f * 0.74 + d * 0.26 + (b - 0.5) * 0.14;
   }
+  // R73：太阳周围 16 方位云隙开度（1=缝/晴空，0=被云挡死），CPU 每帧按视角基向量算一圈，供后处理丁达尔光柱用
+  S.gapMask = new Float32Array(16); for (var _gi = 0; _gi < 16; _gi++) S.gapMask[_gi] = 1;
   function smoothstepF(a, b, x) { var t = U.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
 
   S.init = function (scene) {
@@ -73,12 +104,15 @@
         uSunColor: { value: new THREE.Color(0xfff6e2) }, uSunDir: { value: new THREE.Vector3(0.4, 0.7, 0.3) },
         uMoonDir: { value: new THREE.Vector3(-0.4, -0.7, -0.3) },
         uTime: { value: 0 }, uCloud: { value: 0.2 }, uOvercast: { value: 0 }, uNight: { value: 0 }, uDusk: { value: 0 },
-        uSunVis: { value: 1 }, uDiff: { value: 1 }, uCloudSun: { value: 0 }, uUltra: { value: 0 }, uLite: { value: 0 }
+        uSunVis: { value: 1 }, uDiff: { value: 1 }, uCloudSun: { value: 0 }, uUltra: { value: 0 }, uLite: { value: 0 },
+        uRain: { value: 0 }, uStorm: { value: 0 }, uSnow: { value: 0 }, uRainbow: { value: 0 },
+        uDuskCol: { value: new THREE.Color(0xff9a5a) }
       },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * p; }',
       fragmentShader: [
         'uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHor; uniform vec3 uSunColor; uniform vec3 uSunDir; uniform vec3 uMoonDir;',
         'uniform float uTime; uniform float uCloud; uniform float uOvercast; uniform float uNight; uniform float uDusk; uniform float uSunVis; uniform float uDiff; uniform float uCloudSun; uniform float uUltra; uniform float uLite;',
+        'uniform float uRain; uniform float uStorm; uniform float uSnow; uniform float uRainbow; uniform vec3 uDuskCol;',
         'varying vec3 vDir;',
         // sin-free hash（与 sky.js 里 CPU 端 hash2 完全同式，用于实时算「太阳方向云量」）
         'float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }',
@@ -87,17 +121,19 @@
         'float fbm4(vec2 p){ float s = 0.0, a = 0.52; for(int i=0;i<4;i++){ s += a*noise(p); p = p*2.03 + vec2(3.1,1.7); a *= 0.5; } return s; }',
         'float fbm3(vec2 p){ float s = 0.0, a = 0.52; for(int i=0;i<3;i++){ s += a*noise(p); p = p*2.03 + vec2(3.1,1.7); a *= 0.5; } return s; }',
         'float fbm2(vec2 p){ float s = 0.0, a = 0.6; for(int i=0;i<2;i++){ s += a*noise(p); p = p*2.11 + vec2(1.3,7.7); a *= 0.5; } return s; }',
-        // 域扭曲后的云密度场：R29 性能档——单倍频扭曲 + fbm3 上限，每像素噪声采样次数砍半以上
+        // 域扭曲后的云密度场：基础形 fbm + 高频细节层 fbm（细节权重加大到 0.26 → 云体有絮状结构，不是光滑团块）
         'float cloudBase(vec2 p){',
-        '  if (uLite > 0.5) return noise(p * 1.35) * 0.82 + noise(p * 3.9 + vec2(2.3, 5.1)) * 0.20 + 0.04;',
-        '  vec2 w = vec2(noise(p * 0.55), noise(p * 0.55 + vec2(7.1, 3.3))) - 0.5;',
-        '  vec2 q = p + w * 0.75;',
-        '  float f = (uDiff > 0.25) ? (uUltra > 0.5 ? fbm4(q * 1.1) : fbm3(q * 1.1)) : fbm2(q * 1.1);',
-        '  float d = (uUltra > 0.5) ? (fbm3(q * 3.4 + vec2(5.0, 2.0)) * 0.6 + fbm2(q * 7.1 + vec2(1.7, 4.2)) * 0.4) : ((uDiff > 0.25) ? fbm2(q * 3.4 + vec2(5.0, 2.0)) : 0.5);',
-        '  float b = fbm2(q * 0.31 + vec2(5.0, 9.0));',
-        '  return f * 0.78 + d * 0.22 + (b - 0.5) * 0.16;',
+        '  if (uLite > 0.5) return (noise(p * 1.35) * 0.82 + noise(p * 3.9 + vec2(2.3, 5.1)) * 0.20) * 0.9 + 0.02;',
+        '  vec2 w = vec2(noise(p * 0.5), noise(p * 0.5 + vec2(7.1, 3.3))) - 0.5;',
+        '  vec2 q = p + w * 0.8;',
+        '  float f = (uDiff > 0.25) ? (uUltra > 0.5 ? fbm4(q * 1.05) : fbm3(q * 1.05)) : fbm2(q * 1.05);',
+        '  float d = (uUltra > 0.5) ? (fbm3(q * 3.1 + vec2(5.0, 2.0)) * 0.55 + fbm2(q * 6.5 + vec2(1.7, 4.2)) * 0.45) : ((uDiff > 0.25) ? fbm2(q * 3.1 + vec2(5.0, 2.0)) : 0.5);',
+        '  float b = fbm2(q * 0.33 + vec2(5.0, 9.0));',
+        '  return f * 0.74 + d * 0.26 + (b - 0.5) * 0.14;',
         '}',
         'float hexSDF(vec2 p, float s){ p = abs(p); return max(dot(p, vec2(0.8660254, 0.5)), p.y) - s; }',
+        // 光谱色：h 从 0.78(紫) → 0.0(红)
+        'vec3 rbhue(float h){ vec3 p = abs(fract(vec3(h) + vec3(0.0, 0.6667, 0.3333)) * 6.0 - 3.0); return clamp(p - 1.0, 0.0, 1.0); }',
         'void main(){',
         '  vec3 dir = normalize(vDir);',
         '  float yy = dir.y;',
@@ -150,49 +186,85 @@
         '  float hf = smoothstep(0.0, 0.16, yy);',
         '  if (hf > 0.002) {',
         '    vec2 wind = vec2(uTime * 0.0042, uTime * 0.0016);',
-        // 两层不同高度的云用不同投影倍率，产生真实视差，不再是贴在天穹上的单层平面
-        '    vec2 p1 = dir.xz / (yy + 0.16) * 0.92 + wind;',
-        '    vec2 p2 = dir.xz / (yy + 0.34) * 0.62 + wind * 0.6 + vec2(4.3, -2.7);',
-        '    float v1 = cloudBase(p1);',
-        '    float v2 = (uLite > 0.5) ? 0.0 : fbm2(p2 * 1.05);',
-        // R36 超高：第三层超厚积云（更低的投影高度 + 更低频的团块），云体又厚又大、有层次
+        // R73：自然积云——基础形 + 高频细节层 + 云缘微侵蚀出絮状毛边 + 朝太阳自阴影；云芯厚实、边缘毛茸，不再是模糊白团
+        '    vec2 p1 = dir.xz / (yy + 0.16) * 0.95 + wind;',
+        '    vec2 p2 = dir.xz / (yy + 0.34) * 1.45 + wind * 0.6 + vec2(4.3, -2.7);',
+        '    float covAmt = clamp(uCloud * 1.05 + 0.02, 0.0, 1.0);',
+        '    float thr = 0.66 - covAmt * 0.36 - uUltra * 0.02;',
+        '    float v1 = (cloudBase(p1) - 0.46) * 2.3 + 0.5;',
+        // 边缘微侵蚀：高频噪声只在云边过渡带生效，把边缘咬成絮状毛边（云芯不受影响）
+        '    float micro = noise(p1 * 14.0 + vec2(3.7, 1.1)) * 0.6 + noise(p1 * 29.0 + vec2(9.1, 5.3)) * 0.4;',
+        '    float edgeBand = smoothstep(thr - 0.07, thr + 0.10, v1) * (1.0 - smoothstep(thr + 0.10, thr + 0.32, v1));',
+        '    float dv = v1 + (micro - 0.5) * 0.17 * edgeBand;',
+        '    float dens = smoothstep(thr - 0.012, thr + 0.075, dv);',
+        '    float wisp = smoothstep(thr - 0.10, thr + 0.02, dv) * (1.0 - dens);',
+        '    float thick = clamp((dv - thr) / 0.42, 0.0, 1.0);',
+        // 第二层：中低空碎积云，给天空加纵深
+        '    float v2 = (uLite > 0.5) ? 0.0 : ((fbm2(p2 * 1.25) - 0.46) * 2.1 + 0.5);',
+        '    float m2 = smoothstep(thr + 0.06, thr + 0.30, v2) * 0.34;',
+        // 超高：第三层超厚积云核（只加厚云芯，不铺满整片天）
         '    float m3 = 0.0;',
         '    if (uUltra > 0.5) {',
         '      vec2 p3 = dir.xz / (yy + 0.095) * 0.42 + wind * 0.45 + vec2(-6.2, 3.4);',
-        '      float v3 = fbm3(p3 * 0.62);',
-        '      m3 = smoothstep(0.545 - uCloud * 0.26, 0.665 - uCloud * 0.15, v3) * 0.58;',
+        '      float v3 = (fbm3(p3 * 0.62) - 0.46) * 2.3 + 0.5;',
+        '      m3 = smoothstep(thr + 0.14, thr + 0.34, v3) * 0.42 * thick;',
         '    }',
-        // R68：云要「大块、厚、边缘立」——覆盖率抬高，阈值过渡收窄，靠自阴影而不是靠灰雾堆体积
-        '    float covAmt = clamp(uCloud * 1.02 + 0.26, 0.0, 1.0);',
-        '    float thr = 0.60 - covAmt * 0.34 - uUltra * 0.05;',
-        '    float m1 = smoothstep(thr - 0.055, thr + 0.125, v1);',
-        '    float m2 = smoothstep(thr + 0.01, thr + 0.19, v2) * 0.34;',
-        '    float cm = clamp(m1 * 0.88 + m2 * 0.34 + m3, 0.0, 1.0) * hf;',
-        // 朝太阳方向采一次廉价密度近似做自阴影：厚云背光面灰蓝、受光边缘发亮（不再整份 cloudBase，省 10 次/像素）
-        '    float shade = 0.72;',
-        '    if (uDiff > 0.75) {',
-        '      float vs = fbm2((p1 + su.xz * 0.42) * 1.1) * 1.05;',
-        '      if (uUltra > 0.5) vs = fbm3((p1 + su.xz * 0.62) * 0.84) * 1.06;',
-        '      shade = clamp(0.74 + (v1 - vs) * 3.1, 0.28, 1.0);',
-        '      if (uUltra > 0.5) shade = clamp(0.72 + (v1 - vs) * 3.6, 0.24, 1.02);',
+        '    float alpha = clamp(dens + wisp * 0.30 + m2 * 0.42 + m3, 0.0, 1.0) * hf;',
+        // 朝太阳方向自阴影：受光面暖白、背光面/厚云底冷灰蓝，云体有体积
+        '    float shade = 0.66;',
+        '    if (uDiff > 0.25) {',
+        '      float vs = (fbm2((p1 + su.xz * 0.34) * 1.05) - 0.46) * 2.6 + 0.5;',
+        '      if (uUltra > 0.5) vs = (cloudBase((p1 + su.xz * 0.34) * 1.02) - 0.46) * 2.3 + 0.5;',
+        '      shade = clamp(0.62 + (v1 - vs) * 1.35 + (1.0 - thick) * 0.14, 0.34, 1.0);',
         '    }',
-        '    float dens = clamp((v1 - thr) / max(0.12, 1.0 - thr), 0.0, 1.0);',
-        // R68：云体白亮但要压出体积——厚云底偏冷灰蓝，受光顶纯白，中间带一点米黄反光
-        '    vec3 cl = mix(vec3(0.58, 0.66, 0.80), vec3(1.0, 0.995, 0.98), clamp(0.10 + shade * 0.95 + dens * 0.10, 0.0, 1.0));',
-        '    cl = mix(cl, vec3(0.80, 0.85, 0.92), uOvercast * 0.35);',
-        '    cl = mix(cl, uSunColor, 0.10 * sunCut);',
-        '    float rim = (1.0 - smoothstep(thr + 0.02, thr + 0.22, v1)) * smoothstep(thr - 0.06, thr + 0.06, v1) * pow(sd, 4.0);',
-        '    cl += uSunColor * rim * 0.65 * uSunVis * (1.0 - clamp(uCloudSun, 0.0, 1.0) * 0.5);',
-        '    cl = mix(cl, vec3(1.0, 0.86, 0.74), uDusk * 0.42);',
+        '    vec3 clShd = mix(vec3(0.50, 0.59, 0.75), vec3(0.64, 0.72, 0.84), uOvercast);',
+        '    float litF = clamp(0.14 + shade * 0.90 + (1.0 - thick) * 0.06, 0.0, 1.0);',
+        '    vec3 cl = mix(clShd, vec3(1.0, 0.985, 0.962), litF);',
+        '    cl = mix(cl, uSunColor, 0.12 * sunCut * pow(sd, 2.0));',
+        '    cl = mix(cl, vec3(0.78, 0.83, 0.90) * (0.85 + 0.25 * litF), uOvercast * 0.40);',
+        // R70：按天气换云相——雨云/雷雨云压暗压沉（云底深灰蓝、云顶仍亮），雪云发白低反差
+        '    float wetCloud = clamp(uRain * 0.95 + uStorm * 0.72, 0.0, 1.0);',
+        '    cl = mix(cl, vec3(0.20, 0.24, 0.32) + vec3(0.10, 0.12, 0.16) * litF, wetCloud * (0.62 + 0.30 * thick));',
+        '    cl = mix(cl, vec3(0.88, 0.91, 0.95), clamp(uSnow * 0.55, 0.0, 1.0) * (1.0 - wetCloud * 0.5));',
+        // 逆光银边：云缘被太阳从背后打亮
+        '    float rim = wisp * 1.15 * pow(sd, 3.0);',
+        '    cl += uSunColor * rim * 0.42 * uSunVis * (1.0 - clamp(uCloudSun, 0.0, 1.0) * 0.4);',
+        // R70：逆光火烧云——太阳被云挡在背后时，太阳附近那片云从背后被打透：边缘橙黄发亮、厚云芯深红
+        '    float nearSun = exp(-(1.0 - dn) * 4.5);',
+        '    float fireAmt = clamp(uCloudSun * 1.35, 0.0, 1.0) * nearSun;',
+        '    float fireDusk = clamp(uDusk * 1.7 + 0.30, 0.0, 1.0);',
+        '    float fEdge = clamp(pow(1.0 - thick, 1.3) * 0.85 + pow(sd, 8.0) * 0.35, 0.0, 1.0);',
+        '    vec3 fireCol = mix(vec3(0.72, 0.13, 0.03), vec3(1.0, 0.62, 0.24), fEdge);',
+        '    cl = mix(cl, fireCol, clamp(fireAmt * fireDusk * (0.78 + 0.18 * fEdge), 0.0, 0.95));',
+        // 日出/日落：低角度太阳把整片云自后向前染色（按当天色板轮换），保留明暗层次不抹平
+        '    cl = mix(cl, uDuskCol * (0.60 + 0.45 * litF), uDusk * (0.30 + 0.38 * pow(sd, 1.5)));',
         '    cl *= mix(0.66, 1.0, clamp(uSunVis + 0.28, 0.0, 1.0));',
-        '    col = mix(col, cl, cm * (0.84 + 0.16 * uOvercast));',
+        '    col = mix(col, cl, alpha * (0.86 + 0.14 * uOvercast));',
         // 高层卷云改成低对比薄纱，和积云层连续过渡，不再是一条条贴上去的白带
         '    if (yy > 0.03 && uLite < 0.5) {',
         '      vec2 pc = mat2(0.82, -0.57, 0.57, 0.82) * (p1 * 0.72) + vec2(uTime * 0.0021, 0.0);',
         '      float ci = smoothstep(0.42, 0.88, fbm2(pc * 1.35 + vec2(0.0, pc.x * 0.22)));',
         '      vec3 ciCol = mix(vec3(1.0, 0.995, 0.98), uSunColor, 0.25 * uSunVis) * mix(0.55, 1.0, clamp(uSunVis + 0.28, 0.0, 1.0));',
-        '      col = mix(col, ciCol, ci * 0.07 * smoothstep(0.03, 0.30, yy) * (1.0 - uOvercast * 0.3) * (1.0 - cm * 0.7));',
+        '      col = mix(col, ciCol, ci * 0.075 * smoothstep(0.03, 0.30, yy) * (1.0 - uOvercast * 0.3) * (1.0 - alpha * 0.7));',
         '    }',
+        '  }',
+        // R70：雨后彩虹——以反日点为中心的 42° 主虹（内紫→外红）+ 51° 副虹（外紫→内红，更淡），由 uRainbow 控制淡入淡出
+        '  if (uRainbow > 0.004) {',
+        '    float ad = dot(dir, -su);',
+        '    float rang = acos(clamp(ad, -1.0, 1.0));',
+        '    float hfade = smoothstep(0.012, 0.15, yy);',
+        '    float d1 = (rang - 0.733) / 0.036;',
+        '    float b1 = exp(-d1 * d1 * 1.9);',
+        '    float p1 = clamp(d1 * 0.62 + 0.5, 0.0, 1.0);',
+        '    vec3 rb1 = rbhue(mix(0.78, 0.0, p1));',
+        '    float d2 = (rang - 0.890) / 0.042;',
+        '    float b2 = exp(-d2 * d2 * 1.9) * 0.32;',
+        '    float p2 = clamp(d2 * 0.62 + 0.5, 0.0, 1.0);',
+        '    vec3 rb2 = rbhue(mix(0.0, 0.78, p2));',
+        '    float rbm = uRainbow * hfade * (0.62 + 0.38 * clamp(uSunVis, 0.0, 1.0));',
+        // 直接加色在明亮天空上会被冲淡成粉白；用替换混合保住外红内紫的光谱饱和
+        '    col = mix(col, rb1 * 0.92, clamp(b1 * rbm, 0.0, 1.0) * 0.80);',
+        '    col = mix(col, rb2 * 0.92, clamp(b2 * rbm, 0.0, 1.0) * 0.66);',
         '  }',
         // 星空
         '  if (uNight > 0.02 && dir.y > 0.0 && uLite < 0.5) {',
@@ -429,13 +501,44 @@
     var overcast = U.clamp(c.cloud * 1.1, 0, 1);
     var storm = U.clamp(c.storm, 0, 1);
 
-    // 颜色：夜 → 昼 → 黄昏
-    C.top.copy(C.nightTop).lerp(C.dayTop, day);
-    C.mid.copy(C.nightMid).lerp(C.dayMid, day);
-    C.hor.copy(C.nightHor).lerp(C.dayHor, day);
+    // R69：四季白昼色板 + 日出/晚霞双色板 + 每日随机（日期为种子：同一天稳定、换天不同）
+    var morning = c.minutes < 720;
+    var season = 'summer';
+    try { season = c.season ? c.season() : 'summer'; } catch (eS) { }
+    var dseed = (c.year || 2026) * 372 + (c.month || 1) * 31 + (c.day || 1);
+    if (S._daySeed !== dseed) {
+      S._daySeed = dseed;
+      var dh1 = Math.sin(dseed * 12.9898) * 43758.5453; dh1 -= Math.floor(dh1);
+      var dh2 = Math.sin(dseed * 78.233) * 12345.678; dh2 -= Math.floor(dh2);
+      var dh3 = Math.sin(dseed * 39.346) * 54321.123; dh3 -= Math.floor(dh3);
+      S._dayVar = {
+        hue: dh1, cloudBias: dh2, warm: dh3,
+        riseIdx: Math.floor(dh2 * 997) % RISE_PRESETS.length,
+        setIdx: Math.floor(dh3 * 997) % SET_PRESETS.length
+      };
+    }
+    var dv = S._dayVar;
+    // 颜色：夜 → 昼（当季色板）→ 日出/晚霞
+    C.top.copy(C.nightTop).lerp(C[season + 'Top'] || C.dayTop, day);
+    C.mid.copy(C.nightMid).lerp(C[season + 'Mid'] || C.dayMid, day);
+    C.hor.copy(C.nightHor).lerp(C[season + 'Hor'] || C.dayHor, day);
     C.sun.copy(C.nightSun).lerp(C.daySun, day);
-    C.fog.copy(C.nightFog).lerp(C.dayFog, day);
-    C.top.lerp(C.duskTop, dusk * 0.8); C.mid.lerp(C.duskMid, dusk * 0.8); C.hor.lerp(C.duskHor, dusk * 0.85); C.sun.lerp(C.duskSun, dusk * 0.85); C.fog.lerp(C.duskFog, dusk * 0.7);
+    C.fog.copy(C.nightFog).lerp(C[season + 'Fog'] || C.dayFog, day);
+    // 每日随机色偏（轻微，不破坏「透亮」）
+    C.top.offsetHSL((dv.hue - 0.5) * 0.020, 0, 0);
+    C.mid.offsetHSL((dv.hue - 0.5) * 0.015, 0, (dv.warm - 0.5) * 0.012);
+    C.hor.r = Math.min(1, C.hor.r + (dv.warm - 0.5) * 0.035);
+    var duskAmt = dusk * (0.82 + (dv.warm - 0.5) * 0.14);
+    // R70：按日期轮换的日出/日落色板（金橙 / 火烧云 / 紫霞 / 金粉 / 粉金 / 赤金 / 清冷…）
+    if (morning) {
+      var rp = RISE_PRESETS[dv.riseIdx % RISE_PRESETS.length];
+      C.top.lerp(rp.top, duskAmt * 0.78); C.mid.lerp(rp.mid, duskAmt * 0.86); C.hor.lerp(rp.hor, duskAmt * 0.90);
+      C.sun.lerp(rp.sun, duskAmt * 0.88); C.fog.lerp(rp.fog, duskAmt * 0.78); C.cloudDusk.copy(rp.cloud);
+    } else {
+      var sp = SET_PRESETS[dv.setIdx % SET_PRESETS.length];
+      C.top.lerp(sp.top, duskAmt * 0.82); C.mid.lerp(sp.mid, duskAmt * 0.88); C.hor.lerp(sp.hor, duskAmt * 0.92);
+      C.sun.lerp(sp.sun, duskAmt * 0.90); C.fog.lerp(sp.fog, duskAmt * 0.82); C.cloudDusk.copy(sp.cloud);
+    }
     // 阴天/雨天
     var grey = U.clamp(overcast * 0.78 + c.rain * 0.25, 0, 0.92) * (0.25 + 0.75 * day);
     C.top.lerp(C.greyTop, grey * 0.85); C.mid.lerp(C.greyMid, grey * 0.85); C.hor.lerp(C.greyHor, grey * 0.85); C.fog.lerp(C.greyFog, grey * 0.85);
@@ -444,11 +547,11 @@
     st.topColor.copy(C.top); st.midColor.copy(C.mid); st.horizonColor.copy(C.hor); st.sunColor.copy(C.sun); st.fogColor.copy(C.fog);
     st.day = day; st.night = night; st.dusk = dusk;
     // 镜头光斑 / 丁达尔可见度：白天 × 天气（阴云/雨/雾会压掉太阳） × 太阳高度
-    st.sunVis = day * U.clamp(1 - overcast * 0.85 - c.rain * 0.55 - storm * 0.5 - c.fog * 0.35, 0, 1) * U.smooth((sunY - 0.015) / 0.09);
+    st.sunVis = day * U.clamp(1 - overcast * 0.85 - c.rain * 0.55 - storm * 0.5 - c.fog * 0.35, 0, 1) * U.smooth((sunY + 0.035) / 0.13);
 
     // 雾 + 视距：近处只覆薄薄一层，超过「视距」设置后基本糊成天色，再远直接被相机远裁面剔除不渲染
     var vd = U.clamp((XF.engine && XF.engine.settings && XF.engine.settings.viewDist) || 720, 220, 2400);
-    var fogD = 1.22 / vd + c.fog * 0.00075 + c.rain * 0.00028 + c.cloud * 0.00006 + night * 0.00012;
+    var fogD = 1.5 / vd + c.fog * 0.00075 + c.rain * 0.00028 + c.cloud * 0.00007 + night * 0.00012;
     // 清晨 5:00–9:30 薄雾加厚（雾片 + 雾密度），晨曦下呈现层层光雾
     var mornWin = U.smooth((c.minutes - 295) / 70) * (1 - U.smooth((c.minutes - 470) / 105));
     var mornAmt = mornWin * (0.55 + 0.45 * day) * (1 - overcast * 0.45);
@@ -466,8 +569,11 @@
     scFog.color.copy(C.fog); scFog.density = fogD;
     if (S._vd !== vd) {
       S._vd = vd;
-      if (camera) { camera.far = vd + 140; camera.updateProjectionMatrix(); }
-      if (S.dome) S.dome.scale.setScalar(Math.min(1, (vd + 90) / 4200));
+      // R72：far 余量从 +140 加宽到 +260、穹顶半径从 vd+90 提到 vd+160——
+      // 旧参数余量只有 50m，传送/高速移动时穹顶滞后一帧就会被 far 面裁出
+      // 一个圆形黑洞（远景天空正中一个纯黑圆盘，且随相机角度移动）
+      if (camera) { camera.far = vd + 260; camera.updateProjectionMatrix(); }
+      if (S.dome) S.dome.scale.setScalar(Math.min(1, (vd + 160) / 4200));
     }
 
     // 天穹 uniforms
@@ -476,12 +582,17 @@
     u.uSunDir.value.copy(st.sunDir);
     u.uMoonDir.value.set(-st.sunDir.x * 0.6, Math.abs(st.sunDir.y) * 0.8 + 0.15, -st.sunDir.z * 0.6).normalize();
     u.uTime.value += dt;
-    var cloudAmt = U.clamp(c.cloud + c.rain * 0.3, 0, 1.2);
+    var cloudAmt = U.clamp(c.cloud + c.rain * 0.3 + (dv.cloudBias - 0.5) * 0.16, 0, 1.2);
     u.uCloud.value = cloudAmt;
     u.uOvercast.value = U.clamp(overcast + storm * 0.4, 0, 1);
     u.uNight.value = night * (1 - U.clamp(dusk * 1.2, 0, 1));
     u.uDusk.value = dusk;
     u.uSunVis.value = U.clamp(0.25 + day * 0.95, 0, 1.2) * (1 - overcast * 0.55);
+    // R70：天气云相（雨云/雷雨压暗、雪云发白）+ 当日晚霞云色
+    u.uRain.value = U.clamp(c.rain || 0, 0, 1);
+    u.uStorm.value = U.clamp(c.storm || 0, 0, 1);
+    u.uSnow.value = U.clamp(c.snow || 0, 0, 1);
+    u.uDuskCol.value.copy(C.cloudDusk).lerp(C.sun, 0.25);
     // ---- 实时「太阳方向云量」：用和天穹同一套 cloudVal 在 CPU 端算（每帧一次，开销可忽略） ----
     // 云飘过太阳 → 太阳本体/光晕/云隙光/镜头光斑/丁达尔光柱一起被遮住；云移开立刻恢复
     var cloudSun = 0;
@@ -489,12 +600,38 @@
       var sy = Math.max(st.sunDir.y, 0) + 0.16;
       var sux = st.sunDir.x / sy * CLOUD_SCALE + u.uTime.value * 0.0042;
       var suy = st.sunDir.z / sy * CLOUD_SCALE + u.uTime.value * 0.0016;
-      var covAmt = U.clamp(cloudAmt * 1.02 + 0.26, 0, 1);
-      var thr = 0.60 - covAmt * 0.34 - (XF.engine && XF.engine.quality === 'ultra' ? 0.05 : 0);
-      cloudSun = smoothstepF(thr - 0.055, thr + 0.125, cloudVal(sux, suy)) * smoothstepF(0, 0.06, st.sunDir.y + 0.02);
+      var covAmt = U.clamp(cloudAmt * 1.05 + 0.02, 0, 1);
+      var thr = 0.66 - covAmt * 0.36 - (S._q === 'ultra' ? 0.02 : 0);
+      var cs = (cloudVal(sux, suy) - 0.46) * 2.3 + 0.5;
+      cloudSun = smoothstepF(thr - 0.012, thr + 0.075, cs) * smoothstepF(0, 0.06, st.sunDir.y + 0.02);
     }
     st.cloudSun = cloudSun;
     u.uCloudSun.value = cloudSun;
+    // R73：太阳周围 16 方位云隙开度（相机 right/up 平面绕太阳一圈）——后处理丁达尔光柱按这个缝出束
+    (function () {
+      var C0 = U.clamp(cloudAmt * 1.05 + 0.02, 0, 1);
+      var thrG = 0.66 - C0 * 0.36 - (S._q === 'ultra' ? 0.02 : 0);
+      var sdv = st.sunDir, tw = u.uTime.value;
+      var e = camera && camera.matrixWorld ? camera.matrixWorld.elements : null;
+      var rX = e ? e[0] : 1, rY = e ? e[1] : 0, rZ = e ? e[2] : 0;
+      var uX = e ? e[4] : 0, uY = e ? e[5] : 1, uZ = e ? e[6] : 0;
+      var cR = Math.cos(0.075), sR = Math.sin(0.075);
+      for (var k = 0; k < 16; k++) {
+        var th = k / 16 * Math.PI * 2, ct = Math.cos(th), stn = Math.sin(th);
+        var ox = rX * ct + uX * stn, oy = rY * ct + uY * stn, oz = rZ * ct + uZ * stn;
+        var dx = sdv.x * cR + ox * sR, dy = sdv.y * cR + oy * sR, dz = sdv.z * cR + oz * sR;
+        var sy2 = Math.max(dy, 0.02) + 0.16;
+        var gv = (cloudVal(dx / sy2 * CLOUD_SCALE + tw * 0.0042, dz / sy2 * CLOUD_SCALE + tw * 0.0016) - 0.46) * 2.3 + 0.5;
+        var gdens = smoothstepF(thrG - 0.012, thrG + 0.075, gv);
+        S.gapMask[k] = (1 - gdens) * smoothstepF(-0.04, 0.04, dy);
+      }
+    })();
+    // R70：雨后彩虹——雨停后地面还湿着（c.wet 缓慢回落）、太阳露头且不太高时，天穹出现 42° 主虹 + 51° 副虹
+    var wet = U.clamp(c.wet || 0, 0, 1);
+    var rbAmt = U.smooth((wet - 0.10) / 0.5) * U.clamp(1 - (c.rain || 0) * 1.3, 0, 1) * U.clamp(1 - storm * 0.8, 0, 1)
+      * U.clamp(day * 1.2, 0, 1) * (1 - U.smooth((sunY - 0.48) / 0.24));
+    st.rainbow = rbAmt;
+    u.uRainbow.value = rbAmt;
     S.dome.position.copy(camera.position);
     // 云海跟着相机水平走（无近景参照物，观感不变），避免视距裁剪把它剔掉
     if (S.cloudSea && S.cloudSea.visible) { S.cloudSea.position.x = camera.position.x; S.cloudSea.position.z = camera.position.z; }
@@ -562,7 +699,7 @@
       }
     }
     // R42：曝光与后处理共用（engine 合成 shader 读取它走完整 ACES）；全 ACES 比旧 25% 混合压暗一档，基础曝光提到 1.0
-    XF.engine.renderer.toneMappingExposure = (S.inSkyCity ? 0.70 : 0.72) + dusk * 0.10 + night * 0.14;
+    XF.engine.renderer.toneMappingExposure = (S.inSkyCity ? 0.80 : 0.82) + dusk * 0.10 + night * 0.14;
 
     // 雨
     var rainOn = c.rain > 0.06;

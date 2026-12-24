@@ -434,6 +434,15 @@
     else if (pose === 'cool') { rx = -0.18; ry = Math.sin(t * 0.9) * 0.25; }
     else if (pose === 'shy') { rz = -0.1 + Math.sin(t * 1.8) * 0.03; py -= 0.03; }
     else if (pose === 'spin') { ry = this.poseT * 3.2; py += 0.05 + Math.sin(this.poseT * 5) * 0.04; }
+    // R69：骑电驴姿态——身体坐落到坐垫上（抬高到坐垫面）、略前倾、随车压弯侧倾
+    // R70：翘头时骑手随车后仰（ridePitch 由 rental/玩家控制器写入），松开回落
+    else if (pose === 'ride') {
+      var rp = this.ridePitch || 0;
+      rx = 0.22 + Math.min(0.10, sp * 0.008) - rp * 0.85;
+      rz = this.rideLean || 0;
+      py = baseY + 0.62 + Math.sin(t * 13) * 0.006 * Math.min(1, sp / 6) + rp * 0.10;
+      ry = 0;
+    }
     // R66：游泳姿态——身体放平趴在水面，随水波轻微起伏
     if (swim) {
       rx = -1.16;
@@ -445,6 +454,7 @@
     // 待机左右看：body.rotation.y 极小角度；spin/cool 已有自身朝向，不被覆盖
     var idleRy = Math.sin(t * 0.7) * 0.06 * (1 - mv);
     this.body.position.y = py;
+    this.body.position.z = XF.util.damp(this.body.position.z || 0, pose === 'ride' ? -0.22 : 0, 8, dt);
     // 前倾 / 倾斜
     this.body.rotation.x = XF.util.damp(this.body.rotation.x, rx, 8, dt);
     this.body.rotation.z = XF.util.damp(this.body.rotation.z, rz, 10, dt);

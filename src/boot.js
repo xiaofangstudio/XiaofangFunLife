@@ -1187,6 +1187,10 @@
     if (XF.world.interiors.list.base && !G.getInteractable('h17_secret_door')) {
       G.registerInteractable({ id: 'h17_secret_door', x: -569.5, z: 998.4, r: 2.4, label: '拉开楼梯下的暗门 · 秘密基地', action: function () { XF.world.interiors.enter('base'); } });
     }
+    // R70：方岛医院门诊 / 社区医疗中心 / 丰年惠市 B1 / 方岛书城 的入口交互点
+    if (XF.world.civicInt && XF.world.civicInt.attach) XF.world.civicInt.attach();
+    // R70：世界可交互补全（海底隧道 / 跨海大桥 / 方岛之眼观光层 / 云上街道…）+ 睡觉 / 小憩 / 洗澡
+    if (XF.lifeFill && XF.lifeFill.attach) XF.lifeFill.attach();
   }
 
   // ===================== NPC 生成 =====================
@@ -1212,6 +1216,22 @@
     N.spawn(scene, 'biduoboss', bd.x - 0.6, bd.z - 2.05, { y: 0.05, ry: -0.12, label: '比多饭老板' });
     N.spawn(scene, 'teacher', cr.x, cr.z - 3.6, { y: 0.05, ry: 0, label: '林老师' });
     N.spawn(scene, 'shopkeeper', dg.x + 3.4, dg.z + 2.3, { y: 0.05, ry: Math.PI, label: '手机店老板' });
+    // R70：三位在角色档案里有、但主世界从未落位的角色——苏明医生（东岸社区医疗中心门诊大厅）、王大爷（海鲜排档臭豆腐摊前）、小雅（社区公园）
+    var R70_TALK = {
+      doctor: { label: '和苏明医生说话', lines: [['苏明医生', '（抬头笑了笑）来复查，还是哪里不舒服？周三我全天在门诊。'], ['小方', '……我陪家里人来的。', 'thought'], ['苏明医生', '嗯。别怕，这里的每一台机器，都是用来帮人的。']] },
+      wang: { label: '和王大爷聊两句', lines: [['王大爷', '（乐呵呵地翻着油锅）刚炸好的臭豆腐，外焦里嫩，来一份不？'], ['小方', '闻着……好像没有想象中那么臭。'], ['王大爷', '嘿，香就行！']] },
+      xiaoya: { label: '和小雅说说话', lines: [['小雅', '（晃着手里的贴纸本）方琪呢？我们说好今天一起去公园玩的！'], ['小方', '她在家，估计正在挑裙子。'], ['小雅', '那我去找她！']] }
+    };
+    [['doctor', 1060.9, 218.3, 3.1, '苏明医生'], ['wang', 357.2, 1159.4, 0.4, '王大爷'], ['xiaoya', -838, 502, 1.0, '小雅']].forEach(function (q) {
+      var id = q[0], x = q[1], z = q[2], ry = q[3], lb = q[4];
+      N.spawn(scene, id, x, z, { y: groundY(x, z), ry: ry, wanderR: 0.6, label: lb });
+      var tk = R70_TALK[id];
+      G.registerInteractable({
+        id: 'npc_' + id, npcId: id, x: x, z: z, r: 2.7, label: tk.label,
+        getPos: function () { var rr = N.get(id); return rr ? { x: rr.x, z: rr.z, y: (rr.y || 0) + 0.6 } : null; },
+        action: function () { dialog(tk.lines.map(function (l) { return { name: l[0], role: '', text: l[1] }; })); }
+      });
+    });
     // 廿七（第 12 章出场）：蹲在小方家后院矮花墙上（x -548, 1014, 墙顶 y≈1.16）
     N.spawn(scene, 'cat_q', -548, 1014, { cat: true, label: '廿七', y: 1.16, ry: 2.4, hidden: true, noLabel: true });
     // 街上的路人（蓝白色系，按小说世界观的方岛居民）

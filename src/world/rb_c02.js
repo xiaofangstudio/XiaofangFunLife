@@ -70,6 +70,12 @@
               pick(rng, [0xc8b898, 0xc0b090, 0xd0c0a0]));
             api.box(0.07, 1.2, 0.07, w / 2 - 0.32, 0.6, -d / 2 + 0.34, 0x7a5a3a);
             api.collide(w / 2 - 1.0, -d / 2 + 1.5, 1.5, 2.3);
+            // R71：楼梯口交互点 —— 上二楼进入真实走廊（五（3）班教室 / 实验楼 / 图书馆翼楼 / 食堂翼楼连通）
+            api.spot('r71_stairs', 4.3, -1.3, 1.9, '上二楼 · 教学楼走廊', function () {
+              var IW = XF.world.interiors;
+              if (IW && IW.list.r71_school_corridor) IW.enter('r71_school_corridor');
+              else if (XF.ui && XF.ui.hud) XF.ui.hud.toast('二楼走廊正在整理中，请稍后再来');
+            });
             // 中部学生课桌两排（门厅课间休息用）
             for (var r2 = 0; r2 < 2; r2++) for (var c2 = 0; c2 < 3; c2++) {
               var dx = -1.8 + c2 * 1.8, dz = 0.6 + r2 * 1.7;

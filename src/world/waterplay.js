@@ -438,15 +438,29 @@
       // 座垫
       bx(root, 33, 0.06, 0.5, cx - 6, sh2, cz - 23.5 - s2 * 1.5, std(0x5b8fa8, 0.7));
     }
-    // 更衣室 / 售票（东南角小屋）
+    // 更衣室 / 售票（东南角小屋）—— R71：改为可推门进入的实体房间（门朝南，正对入口闸机）
     var house = std(0xf2efe6, 0.85);
-    bx(root, 16, 3.2, 10, cx + 28, deckTop, cz - 22, house);
-    bx(root, 16.6, 0.24, 10.6, cx + 28, deckTop + 3.2, cz - 22, std(0xd9d2c4, 0.7));
-    bx(root, 16.2, 1.1, 0.14, cx + 28, deckTop + 1.5, cz - 16.95, XF.world.glass.mat('pane'));
-    XF.world.addBox(cx + 28, cz - 22, 16, 10, 0, deckTop + 3.4, 'aquatic_house');
+    var hx0 = cx + 20, hx1 = cx + 36, hz0 = cz - 27, hz1 = cz - 17; // 16 × 10
+    var hh = 3.2, hxM = cx + 28, hzM = cz - 22;
+    var doorL = hxM - 1.4, doorR = hxM + 1.4, doorH = 2.35;
+    var paneMat2 = XF.world.glass.mat('pane');
+    bx(root, 16.6, 0.24, 10.6, hxM, deckTop + hh, hzM, std(0xd9d2c4, 0.7));
+    bx(root, 16, hh, 0.36, hxM, deckTop, hz0 + 0.18, house);
+    bx(root, 0.36, hh, 10, hx0 + 0.18, deckTop, hzM, house);
+    bx(root, 0.36, hh, 10, hx1 - 0.18, deckTop, hzM, house);
+    bx(root, doorL - hx0, hh, 0.36, (hx0 + doorL) / 2, deckTop, hz1 - 0.18, house);
+    bx(root, hx1 - doorR, hh, 0.36, (doorR + hx1) / 2, deckTop, hz1 - 0.18, house);
+    bx(root, doorR - doorL, hh - doorH, 0.36, hxM, deckTop + doorH, hz1 - 0.18, house);
+    bx(root, 5.4, 1.1, 0.08, (hx0 + doorL) / 2, deckTop + 1.55, hz1 - 0.02, paneMat2);
+    bx(root, 5.4, 1.1, 0.08, (doorR + hx1) / 2, deckTop + 1.55, hz1 - 0.02, paneMat2);
+    XF.world.addBox(hxM, hz0 + 0.18, 16, 0.36, deckTop, deckTop + hh, 'aquatic_house');
+    XF.world.addBox(hx0 + 0.18, hzM, 0.36, 10, deckTop, deckTop + hh, 'aquatic_house');
+    XF.world.addBox(hx1 - 0.18, hzM, 0.36, 10, deckTop, deckTop + hh, 'aquatic_house');
+    XF.world.addBox((hx0 + doorL) / 2, hz1 - 0.18, doorL - hx0, 0.36, deckTop, deckTop + hh, 'aquatic_house');
+    XF.world.addBox((doorR + hx1) / 2, hz1 - 0.18, hx1 - doorR, 0.36, deckTop, deckTop + hh, 'aquatic_house');
     var t1 = M.textTexture('更衣室 · 淋浴 · 寄存', { w: 512, h: 96, bg: '#1d4a5e', fg: '#eaf7ff', size: 46 });
-    var sm = new THREE.Mesh(new THREE.PlaneGeometry(12, 1.4), new THREE.MeshBasicMaterial({ map: t1, toneMapped: false }));
-    sm.position.set(cx + 28, deckTop + 2.6, cz - 16.88); root.add(sm);
+    var sm = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 0.8), new THREE.MeshBasicMaterial({ map: t1, toneMapped: false }));
+    sm.position.set(hxM, deckTop + 2.82, hz1 + 0.02); root.add(sm);
     // 遮阳棚（儿童池边）
     var pole = std(0xcfd6db, 0.4, 0.6);
     [[cx + 16, cz + 21], [cx + 32, cz + 21], [cx + 16, cz + 26], [cx + 32, cz + 26]].forEach(function (p) {
@@ -501,7 +515,7 @@
       for (var mi = 0; mi <= n; mi++) {
         var t = mi / n;
         var lx = alongX ? x0 + w * t : mx, lz = alongX ? mz : z0 + d * t;
-        bx(root, alongX ? 0.22 : d + 0.18, 5.5, alongX ? d + 0.18 : 0.22, lx, deckTop + 1.0, lz, steelMat);
+        bx(root, alongX ? 0.22 : w + 0.18, 5.5, alongX ? d + 0.18 : 0.22, lx, deckTop + 1.0, lz, steelMat);
       }
       XF.world.addBox(mx, mz, w, d, deckTop, wallTop, 'aquatic_hall');
     }
@@ -580,13 +594,16 @@
     // 更衣室内部（储物柜 / 淋浴隔断 / 长凳）—— 刷卡进来先换衣服
     var lockerMat = std(0x9fb2bd, 0.55, 0.35);
     for (var lk = 0; lk < 10; lk++) {
-      bx(root, 0.9, 1.9, 0.6, cx + 21.2 + lk * 0.95, deckTop, cz - 25.4, lockerMat);
+      bx(root, 0.9, 1.9, 0.55, hx0 + 2.2 + lk * 0.95, deckTop, hz0 + 0.72, lockerMat);
     }
-    for (var sh3 = 0; sh3 < 3; sh3++) {
-      bx(root, 0.12, 2.4, 2.6, cx + 22 + sh3 * 2.4, deckTop, cz - 18.4, std(0xd8e4e9, 0.3, 0.2));
-      bx(root, 1.0, 0.1, 0.4, cx + 22 + sh3 * 2.4, deckTop + 2.3, cz - 17.4, std(0xaebfc7, 0.4, 0.4));
+    for (var sh3 = 0; sh3 < 4; sh3++) {
+      var shz = hz0 + 1.5 + sh3 * 1.55;
+      bx(root, 2.2, 2.3, 0.09, hx1 - 1.6, deckTop, shz, std(0xd8e4e9, 0.3, 0.2));
+      bx(root, 0.14, 0.12, 0.34, hx1 - 0.85, deckTop + 2.02, shz + 0.775, std(0xaebfc7, 0.4, 0.4));
     }
-    bx(root, 8, 0.14, 1.1, cx + 24, deckTop + 0.45, cz - 20.6, std(0xbfa887, 0.8));
+    bx(root, 6, 0.12, 0.9, hxM - 1.9, deckTop + 0.42, hzM + 0.8, std(0xbfa887, 0.8));
+    bx(root, 0.16, 0.42, 0.7, hxM - 4.4, deckTop, hzM + 0.8, std(0x8f989e, 0.5, 0.4));
+    bx(root, 0.16, 0.42, 0.7, hxM + 0.6, deckTop, hzM + 0.8, std(0x8f989e, 0.5, 0.4));
     // 池边「浅水区 / 深水区」标识（儿童池 = 浅水区）
     var t4 = M.textTexture('浅水区 0.85m', { w: 512, h: 128, bg: '#1a6f8e', fg: '#ffffff', size: 56 });
     var sm4 = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), new THREE.MeshBasicMaterial({ map: t4, toneMapped: false }));
@@ -619,6 +636,39 @@
       XF.actors.npc.spawn(scene, 'wp_life_2', cx + 17, cz + 2, { actor: lg2, y: 2.94, noLabel: false, label: '救生员' });
     } catch (eL) { }
     W.aquatic = { x: cx, z: cz, main: main.body, kids: kids.body };
+    // 运行时挂载的场馆同样标记 noCull，避免远景剔除重建列表时把隐藏中的网格永久漏掉
+    root.traverse(function (o) { o.userData.noCull = true; });
+    // R71：场馆交互点 —— 刷卡闸机 / 更衣室 / 深水区 / 浅水区 / 看台
+    try {
+      var G = XF.game, toast = function (m) { if (XF.ui && XF.ui.hud) XF.ui.hud.toast(m); };
+      if (G && G.registerInteractable && G.getInteractable) {
+        var aqSpot = function (id, x, z, r, label, act) {
+          if (G.getInteractable(id)) return;
+          G.registerInteractable({ id: id, x: x, z: z, r: r, label: label, action: act });
+        };
+        aqSpot('r71_aq_gate', cx - 6, cz + 26.4, 2.3, '刷卡闸机 · 买票刷卡进场（15 元）', function () {
+          if (G.flag('r71_aq_ticket')) { toast('滴——泳卡已刷，闸门打开，请进（更衣室在池区东北角）'); return; }
+          if (!G.spend(15)) { toast('单次泳票 15 方币，余额不足——先去打份零工吧'); return; }
+          G.setFlag('r71_aq_ticket', true);
+          toast('滴——购票成功（15 方币），闸门打开。进来先去更衣室换泳衣');
+        });
+        aqSpot('r71_aq_change', hxM, hz1 + 1.0, 2.0, '更衣室 · 换泳衣 / 存包 / 淋浴', function () {
+          if (!G.flag('r71_aq_ticket')) { toast('还没买票呢——先到南门刷卡闸机购票进场（15 方币）'); return; }
+          G.setFlag('r71_aq_changed', true);
+          toast('换好泳衣、存好包：深水区 2.05m 八泳道，浅水区儿童池 0.72m，池边不锈钢扶梯可上下水');
+        });
+        aqSpot('r71_aq_deep', cx - 6, cz + 12.6, 2.2, '深水区 · 沿扶梯下水（2.05m · 八泳道）', function () {
+          toast('深水区 2.05m · 水温 26℃：沿不锈钢扶梯下水，水中按空格下潜，在扶梯边按空格上岸');
+        });
+        aqSpot('r71_aq_shallow', cx + 25, cz + 25.6, 2.2, '浅水区 · 儿童池（0.72m）', function () {
+          toast('浅水区儿童池 0.72m，遮阳棚下水温 28℃，适合小朋友练换气；家长请在池边看护');
+        });
+        aqSpot('r71_aq_stand', cx - 6, cz - 21.4, 2.2, '看台 · 坐下看一会儿泳训', function () {
+          G.setFlag('r71_aq_stand', true);
+          toast('坐在看台上看了一会儿泳训；救生员吹哨提醒：深水区请勿跳水，泳道内靠右游');
+        });
+      }
+    } catch (eAq) { }
   }
 
   // ---------- 康岛中央泳池：把平铺水面改成真坑（在 kangdao_main.js 里调用） ----------

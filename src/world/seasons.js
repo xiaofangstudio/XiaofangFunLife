@@ -376,14 +376,16 @@
     if (!foot.length) return;
     var cap = Math.min(foot.length, 7000);
     var geo = new THREE.BoxGeometry(1, 1, 1);
-    var mat = new THREE.MeshStandardMaterial({ color: 0xf3f8fd, roughness: 0.92, metalness: 0.0 });
+    // R69：原 0.24m 厚、几乎铺满整顶、近纯白 0xf3f8fd → 逆光远看是一大片白色尖刺。
+    // 收到檐口内 0.5m、厚 0.08m、亮度压一档，小棚屋不铺。
+    var mat = new THREE.MeshStandardMaterial({ color: 0xdde6ef, roughness: 0.95, metalness: 0.0 });
     var im = new THREE.InstancedMesh(geo, mat, cap);
     var o = new THREE.Object3D(), n = 0;
     for (var i = 0; i < foot.length && n < cap; i++) {
-      var f = foot[i]; if (!f || !(f.w > 3) || !(f.d > 3)) continue;
-      o.position.set(f.x, f.h + 0.55, f.z);
+      var f = foot[i]; if (!f || !(f.w > 4.5) || !(f.d > 4.5)) continue;
+      o.position.set(f.x, f.h + 0.05, f.z);
       o.rotation.set(0, 0, 0);
-      o.scale.set(f.w * 0.98, 0.24, f.d * 0.98);
+      o.scale.set(Math.max(1, f.w - 1.0), 0.08, Math.max(1, f.d - 1.0));
       o.updateMatrix(); im.setMatrixAt(n++, o.matrix);
     }
     im.count = n; im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; im.visible = false; im.renderOrder = 2;

@@ -310,6 +310,9 @@
       if (rd.mesh && rd.mesh.parent) rd.mesh.parent.remove(rd.mesh);
       R.riding = null;
       P.bike = null;
+      if (P.actor && P.actor.setPose) P.actor.setPose('idle');
+      if (P.actor) { P.actor.rideLean = 0; P.actor.ridePitch = 0; }
+      R.lean = 0; R._pyaw = undefined;
       var km = R.km;
       tip('已还车 · 本次骑行 ' + km.toFixed(2) + ' km');
       if (XF.game && XF.game.addMoney) XF.game.addMoney(-Math.max(1, Math.round(km * 0.5)), '共享电驴');
@@ -330,8 +333,9 @@
     else if (XF.engine.scene) XF.engine.scene.add(holder);
     R.riding = { from: st2, mesh: holder };
     P.bike = R.riding;
-    R.km = 0;
-    tip('扫码成功 · 小方电驴已解锁。<b>Shift</b> 全速（约 25m/s），到任意租还点按 <b>E</b> 还车');
+    R.km = 0; R.lean = 0; R._pyaw = undefined;
+    if (P.actor && P.actor.setPose) P.actor.setPose('ride');
+    tip('扫码成功 · 小方电驴已解锁。<b>Shift</b> 全速（约 25m/s），<b>空格</b> 翘头耍帅，到任意租还点按 <b>E</b> 还车');
   }
 
   var TIP = null;
@@ -352,10 +356,11 @@
     if (R.hud) return R.hud;
     var d = document.createElement('div');
     d.id = 'ebikeHud';
-    d.style.cssText = 'position:fixed;right:18px;bottom:84px;display:none;background:linear-gradient(160deg,rgba(10,52,62,.95),rgba(6,28,36,.95));border:1px solid rgba(110,230,240,.45);border-radius:14px;padding:10px 14px;color:#eafcff;font-family:"Microsoft YaHei",sans-serif;z-index:9000;min-width:132px;box-shadow:0 6px 20px rgba(0,0,0,.35)';
-    d.innerHTML = '<div style="font-size:11px;letter-spacing:1px;color:#8fe6ef">小方电驴</div>' +
-      '<div style="display:flex;align-items:baseline;gap:6px;margin-top:2px"><span id="ebSpeed" style="font-size:30px;font-weight:700;line-height:1">0</span><span style="font-size:12px;color:#9fd6dd">km/h</span></div>' +
-      '<div style="font-size:12px;color:#bfe9ee;margin-top:4px">里程 <b id="ebKm">0.00</b> km</div>';
+    // R69：HUD 统一浅色玻璃（原来这块是深青底，和其余浅色 UI 打架）
+    d.style.cssText = 'position:fixed;right:18px;bottom:84px;display:none;background:linear-gradient(160deg,rgba(250,253,255,.94),rgba(238,248,251,.95));border:1px solid rgba(47,196,201,.45);border-radius:14px;padding:10px 14px;color:#23404e;font-family:"Microsoft YaHei",sans-serif;z-index:9000;min-width:132px;box-shadow:0 6px 20px rgba(46,84,104,.18)';
+    d.innerHTML = '<div style="font-size:11px;letter-spacing:1px;color:#14798c">小方电驴</div>' +
+      '<div style="display:flex;align-items:baseline;gap:6px;margin-top:2px"><span id="ebSpeed" style="font-size:30px;font-weight:700;line-height:1;color:#23404e">0</span><span style="font-size:12px;color:#6b8394">km/h</span></div>' +
+      '<div style="font-size:12px;color:#6b8394;margin-top:4px">里程 <b id="ebKm">0.00</b> km</div>';
     document.body.appendChild(d);
     R.hud = d;
     return d;
@@ -372,6 +377,9 @@
         if (st) { hideBike(st, false); }
         if (R.riding.mesh && R.riding.mesh.parent) R.riding.mesh.parent.remove(R.riding.mesh);
         R.riding = null; P.bike = null;
+        if (P.actor && P.actor.setPose) P.actor.setPose('idle');
+        if (P.actor) { P.actor.rideLean = 0; P.actor.ridePitch = 0; }
+        R.lean = 0; R._pyaw = undefined;
         tip('扑通！电驴不能下水，已自动锁车');
       } else {
         var d2 = (P.vx * P.vx + P.vz * P.vz);
@@ -380,10 +388,28 @@
         var kmh = Math.sqrt(d2) * 3.6;
         h.querySelector('#ebSpeed').textContent = kmh.toFixed(0);
         h.querySelector('#ebKm').textContent = R.km.toFixed(2);
-        // 车身随速度轻微倾斜
+        // R69：压弯——按转向角速度 × 车速给出明显侧倾（±0.45 rad ≈ 26°），车身与骑手一起倾
+        // R72：NaN 防护——一旦 dt / 速度为非有限值，lean 会变 NaN 并污染整棵车身矩阵导致电驴凭空消失
+        var sp3 = Math.sqrt(d2);
+        var yawNow = Math.atan2(P.vx, P.vz);
+        if (!isFinite(yawNow)) yawNow = isFinite(P.vehYaw) ? P.vehYaw : 0;
+        if (R._pyaw === undefined || !isFinite(R._pyaw)) R._pyaw = yawNow;
+        var dyaw = yawNow - R._pyaw;
+        while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+        while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+        R._pyaw = yawNow;
+        var wTurn = (dt > 0.0001 && isFinite(dyaw)) ? dyaw / dt : 0;
+        var tgtLean = Math.max(-0.45, Math.min(0.45, -wTurn * sp3 * 0.12)) * (sp3 > 1 ? 1 : sp3);
+        if (!isFinite(tgtLean)) tgtLean = 0;
+        R.lean = (isFinite(R.lean) ? R.lean : 0) + (tgtLean - (isFinite(R.lean) ? R.lean : 0)) * Math.min(1, dt * 9);
+        if (!isFinite(R.lean)) R.lean = 0;
+        if (P.actor) { P.actor.rideLean = R.lean; P.actor.ridePitch = P.bikePitch || 0; }
         if (R.riding.mesh) {
-          R.riding.mesh.rotation.z = Math.max(-0.12, Math.min(0.12, -P.vx * 0.01));
-          R.riding.mesh.rotation.x = Math.sin(performance.now() * 0.004) * 0.008;
+          R.riding.mesh.rotation.z = R.lean;
+          // R70：空格翘头——前轮抬起（近似绕后轮轴心转），松开弹性落地；保留怠速微颤
+          var wp = P.bikePitch || 0;
+          R.riding.mesh.rotation.x = -wp + Math.sin(performance.now() * 0.004) * 0.008;
+          R.riding.mesh.position.y = -0.02 + Math.sin(wp) * 0.60;
         }
         if (XF.ui && XF.ui.hud && XF.ui.hud.setRide) { try { XF.ui.hud.setRide(kmh, R.km); } catch (e) { } }
       }

@@ -127,14 +127,15 @@
     var px = E.camera.position.x, pz = E.camera.position.z;
     var teleport = (F._px === undefined) ? false : (Math.abs(px - F._px) + Math.abs(pz - F._pz) > 600);
     if (!F.ready) { F.build(); F._px = px; F._pz = pz; return; }
+    // R72：世界是分帧搭起来的，前 240 帧每 15 帧重建一次（旧的每 60 帧在核显 3fps 下要等 20 秒）
     if (F._n < 1200) {
-      if (F._n % 60 === 0 || teleport) { F.build(); F._px = px; F._pz = pz; return; }
+      if (F._n % (F._n < 240 ? 15 : 60) === 0 || teleport) { F.build(); F._px = px; F._pz = pz; return; }
     } else if (teleport || (F._n % 180 === 0 && sc.children.length !== F._sceneKids)) {
       F.build(); F._px = px; F._pz = pz; return;
     }
-    if (F._n % 6 !== 0) return;
+    if (F._n % 4 !== 0) return;
     var cam = E.camera.position;
-    var cut = F.cutFor(), nearGuard = 220, hid = 0;
+    var cut = F.cutFor(), nearGuard = 140, hid = 0;
     var list = F.list;
     for (var i = 0; i < list.length; i++) {
       var e = list[i], o = e.o;

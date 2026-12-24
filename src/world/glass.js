@@ -14,14 +14,14 @@
 
   function reg(m) {
     var FX = XF.realismFX;
-    if (FX && FX.registerEnv) { FX.registerEnv(m, m.userData.gEnv || 2.2); return; }
+    if (FX && FX.registerEnv) { FX.registerEnv(m, m.userData.gEnv || 1.5); return; }
     G._q.push(m);
   }
   // 所有脚本加载完成后（realism_fx 已在末尾）补登记
   setTimeout(function () {
     for (var i = 0; i < G._q.length; i++) {
       var m = G._q[i], FX = XF.realismFX;
-      if (FX && FX.registerEnv) FX.registerEnv(m, m.userData.gEnv || 2.2);
+      if (FX && FX.registerEnv) FX.registerEnv(m, m.userData.gEnv || 1.5);
     }
     G._q.length = 0;
   }, 0);
@@ -38,10 +38,10 @@
       opacity: o.opacity === undefined ? 0.2 : o.opacity,
       side: THREE.DoubleSide,
       depthWrite: false,
-      envMapIntensity: o.env === undefined ? 2.4 : o.env
+      envMapIntensity: o.env === undefined ? 1.5 : o.env
     });
     m.userData.glass = true;
-    m.userData.gEnv = o.env === undefined ? 2.4 : o.env;
+    m.userData.gEnv = o.env === undefined ? 1.5 : o.env;
     m.userData.noMerge = false;
     m.renderOrder = o.renderOrder === undefined ? 4 : o.renderOrder;
     // Fresnel：正视透明、掠射反光（玻璃最有辨识度的物理表现）
@@ -71,10 +71,10 @@
   // frost：磨砂（卫生间、室内窗，仍是无色，靠粗糙度散开反射）
   // tint：极淡青（只允许一点点，用于水下观察窗）
   var DEF = {
-    pane: { minAlpha: 0.05, maxAlpha: 0.64, metalness: 0.34, roughness: 0.035, env: 2.5 },
-    thick: { minAlpha: 0.07, maxAlpha: 0.72, metalness: 0.36, roughness: 0.03, env: 2.7 },
-    frost: { minAlpha: 0.12, maxAlpha: 0.5, metalness: 0.1, roughness: 0.34, env: 1.2 },
-    tint: { color: 0xeaf7ff, minAlpha: 0.08, maxAlpha: 0.6, metalness: 0.3, roughness: 0.05, env: 2.2 }
+    pane: { minAlpha: 0.05, maxAlpha: 0.64, metalness: 0.22, roughness: 0.05, env: 1.5 },
+    thick: { minAlpha: 0.07, maxAlpha: 0.72, metalness: 0.24, roughness: 0.045, env: 1.6 },
+    frost: { minAlpha: 0.12, maxAlpha: 0.5, metalness: 0.08, roughness: 0.38, env: 0.85 },
+    tint: { color: 0xeaf7ff, minAlpha: 0.08, maxAlpha: 0.6, metalness: 0.2, roughness: 0.06, env: 1.35 }
   };
   G.mat = function (name, over) {
     name = name || 'pane';

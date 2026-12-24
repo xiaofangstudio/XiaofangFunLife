@@ -448,3 +448,36 @@ html[data-ui-style="flat"] body .settings-tabs {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+/* ===== R69：UI 统一浅色 —— 夜间不再整块切深色（解决「一会白一会深」的遮挡观感） ===== */
+body.night, html body.night {
+  --glass: rgba(252, 254, 255, 0.86);
+  --glass-2: rgba(244, 250, 252, 0.95);
+  --glass-hud: rgba(250, 253, 255, 0.80);
+  --glass-night: rgba(250, 253, 255, 0.86);
+  --glass-night-2: rgba(244, 250, 252, 0.95);
+  --ink: #23404e; --ink-sub: #6b8394;
+  --line: rgba(35, 64, 78, 0.14); --line-night: rgba(35, 64, 78, 0.14);
+  --shadow-night: 0 10px 32px rgba(46, 84, 104, 0.16);
+  color: #23404e;
+}
+html body.night .hud-chip, html body.night .quest-box, html body.night .keyhint,
+html body.night #interact, html body.night #keyTip, html body.night .hud-br .roundbtn {
+  background: rgba(250, 253, 255, 0.82) !important; color: #23404e !important;
+}
+html body.night .quest-box .qt, html body.night .quest-box .qd, html body.night .quest-box .qo { color: #23404e !important; }
+html body.night .quest-box .qh { color: #14798c !important; }
+html body.night .quest-box .qdist { color: #e8a63c !important; }
+html body.night #dialogue .box, html body.night .say { background: rgba(250, 253, 255, 0.95) !important; color: #23404e !important; }
+html body.night #dialogue .box .name { color: #14798c !important; }
+html body.night .toast { background: rgba(250, 253, 255, 0.95) !important; color: #23404e !important; }
+html body.night .opt { background: rgba(255, 255, 255, 0.74) !important; color: #23404e !important; }
+html body.night .opt:hover { background: #ffffff !important; }
+html body.night .modal-mask { background: rgba(30, 52, 66, 0.38) !important; }
+body.night .phone { background: linear-gradient(175deg, rgba(250, 253, 255, 0.95), rgba(240, 249, 252, 0.97)) !important; color: #23404e !important; box-shadow: 0 24px 60px rgba(46, 84, 104, 0.28), 0 0 0 6px rgba(255, 255, 255, 0.5) !important; }
+body.night .notch { background: #23404e !important; }
+body.night .duo-card, body.night .mhead, body.night .tag { color: #23404e !important; }
+body.night .btn { background: rgba(255, 255, 255, 0.82) !important; color: #23404e !important; }
+body.night .btn.primary { color: #08222c !important; }
+body.night .btn.danger { color: #c95050 !important; background: rgba(255, 235, 235, 0.72) !important; }
+body.night .hud-money, body.night .price { color: #c98a22 !important; }

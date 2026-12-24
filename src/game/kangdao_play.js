@@ -1871,6 +1871,15 @@
     spot('kd_cruise', 22, 318, 2.6, '🛳 康岛观光游轮 · 出海（40 元）', function () { if (!S.ride) cruiseRide(); });
     spot('kd_sandcastle', 100, 293.6, 3.2, '🏰 全岛最大的沙堡', flagOnce('kd_sandcastle', '一个插着小红旗的沙堡，有护城河和三个塔楼，是小朋友们的杰作！'));
     spot('kd_rentumb', 130, 270, 3.0, '⛱ 租伞区 · 租一把大遮阳伞', flagOnce('kd_umbrella', '租了一把大遮阳伞和两张躺椅，躺着听海浪声～', { price: 10 }));
+    // ---------- 康岛度假专线 · 码头（第 65 章 退房返程登船） ----------
+    spot('kd_ferry_wait', 210, 294.5, 3.0, '🎫 康岛度假专线 · 候船检票', function () { toast('检票口：康岛度假专线「海风号」开往方岛渔人码头。沿栈桥一直走到尽头登船。'); });
+    spot('kd_ferry_board', 210, 347, 3.4, '🚢 康岛度假专线 · 登船返程（开往方岛渔人码头）', function () {
+      if (S.ride) return;
+      quickFade('🚢 康岛度假专线 · 海风号', '康岛码头 → 方岛渔人码头', function () {
+        var gy = (XF.world.city && XF.world.city.groundHeight) ? XF.world.city.groundHeight(470, 1216) : 0.2;
+        XF.player.teleport(470, gy + 0.25, 1218, Math.PI, true);
+      }, '「海风号」鸣笛离港，康岛在身后一点点变小……靠岸：方岛渔人码头', 3.2);
+    });
     // ---------- 游乐园 ----------
     spot('kd_park_gate', 152.6, 42, 3.4, '🎪 康岛大马戏团 · 游乐园', flagOnce('kd_park_gate', '康岛大马戏团：摩天轮、过山车、冲天塔、旋转木马、旋转茶杯、海盗船……往里走！'));
     spot('kd_park_ticket', 168, 67.4, 3.0, '🎟 售票处 · 纪念品店', shop('kd_souvenir', '康岛大马戏团 · 售票处 / 纪念品店', '售票员', '「今天所有项目都开放！纪念品也有哦～」'));

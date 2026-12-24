@@ -634,6 +634,13 @@
   // R45 分档：0–350m 正常画质（近处 < ROOM_R 为精装窗内房间，70–350m 用缩量真实小房间）；350m 外交给遥远地平线纯色 LOD
   var CK = 76, HI_R = 350, DROP_R = 392, ROOM_R = 72;
   var _rebuildBudget = 0, _rebuildCount = 0;
+  // R72：核显 / 云主机 / 手机 / 低画质收紧高模与精装房半径（350m→210m、72m→42m），
+  // 远景交给低模与地平线 LOD，实景楼宇三角形负载直接砍半以上，近处观感不变。
+  function radiiFor() {
+    var E = XF.engine, pr = (E && E.profile) || {}, q = E && E.quality;
+    if (pr.weak || pr.mobile || pr.software || q === 'low' || q === 'potato') return { hi: 210, drop: 248, room: 42 };
+    return { hi: 350, drop: 392, room: 72 };
+  }
 
   function buildHi(ck, rich) {
     if (ck.hiBuilt && ck.hiRich === !!rich) return;
@@ -664,35 +671,49 @@
     if (ck.lo) ck.lo.visible = true;
   }
 
-  RB.update = function () {
+  RB.update = function (dt) {
     var cam = XF.engine && XF.engine.camera;
     if (!cam || !RB.chunkList.length) return;
+    // R70：整块扫描降频到 ~7Hz（块距离变化很慢，原来每帧扫 676 块 + 排序 + 可能整块建高模，
+    // 实测剖析占到 13ms/帧，是全场第一 CPU 大户）。建块前先查预算，别「先建后查」把单帧拖爆。
+    RB._scanT = (RB._scanT === undefined ? 0 : RB._scanT) - (dt || 0.016);
+    if (RB._scanT > 0) return;
+    RB._scanT = 0.14;
     var px = cam.position.x, pz = cam.position.z;
     var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
     var cand = [];
     // R34b：低模距离剔除——676 块 × 3985 个 mesh 常驻是家里 6fps 的主因。
     // 高模建好后 ck.lo 已隐藏；没建高模的远处低模也不用画（视距外）。留出 1.25 倍余量防转身露空。
     var LO_R = (XF.horizon && XF.horizon.near > 0) ? (XF.horizon.near + 12) : (Math.min(420, (XF.engine && XF.engine.settings && XF.engine.settings.viewDist) || 420) * 0.95);
+    var RD = radiiFor(), HI_R2 = RD.hi * RD.hi, DROP_R2 = RD.drop * RD.drop, ROOM_R2 = RD.room * RD.room;
+    var LO_R2 = LO_R * LO_R;
+    var ROOM_IN2 = (RD.room - 4) * (RD.room - 4), ROOM_OUT2 = (RD.room + 16) * (RD.room + 16);
     for (var i = 0; i < RB.chunkList.length; i++) {
       var ck = RB.chunkList[i];
       var dx = Math.max(0, Math.abs(px - ck.x) - ck.hw), dz = Math.max(0, Math.abs(pz - ck.z) - ck.hd);
-      var d = Math.sqrt(dx * dx + dz * dz);
-      var wantRich = d < ROOM_R;
+      var d = dx * dx + dz * dz;
+      var wantRich = d < ROOM_R2;
       // 近处/高模已建的低模交给 hi/lo 自己的可见性；只切远处低模
-      if (ck.lo && !ck.hiBuilt && ck.lo.visible !== (d < LO_R)) ck.lo.visible = d < LO_R;
-      if (d < HI_R) {
+      if (ck.lo && !ck.hiBuilt) {
+        var vis = d < LO_R2;
+        if (ck.lo.visible !== vis) ck.lo.visible = vis;
+      }
+      if (d < HI_R2) {
         if (!ck.hiBuilt) cand.push({ ck: ck, d: d, rich: wantRich });
-        else if (ck.hiRich !== wantRich && ((wantRich && d < ROOM_R - 4) || (!wantRich && d > ROOM_R + 16))) {
+        else if (ck.hiRich !== wantRich && ((wantRich && d < ROOM_IN2) || (!wantRich && d > ROOM_OUT2))) {
           // 进/出精装房半径：重建该块（带滞回，避免边界反复重建）；每帧最多重建 1 块
           if (_rebuildBudget < 1) { _rebuildBudget++; cand.push({ ck: ck, d: d, rich: wantRich, rebuild: true }); }
         }
       }
-      else if (d > DROP_R && ck.hiBuilt) disposeHi(ck);
+      else if (d > DROP_R2 && ck.hiBuilt) disposeHi(ck);
     }
     if (cand.length > 1) cand.sort(function (a, b) { return a.d - b.d; });
     for (var j = 0; j < cand.length; j++) {
       // 建块失败（例如分块过大 / 内存不足）不能每帧重试 —— 否则会变成「每帧一次巨额分配 + 抛异常」的死亡循环。
       // 失败就标记一下，这一块保持低模，等玩家走远再重置。
+      // R70：开新块前先查预算——超了就留到下个扫描窗口，绝不让一帧背上两块高模
+      var nowP = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      if (j > 0 && nowP - t0 > 7) break;
       try { buildHi(cand[j].ck, cand[j].rich); } catch (eB) {
         cand[j].ck.hiBuilt = true; cand[j].ck.hiFail = true; cand[j].ck.hiRich = cand[j].rich;
         try { console.warn('[realbld] chunk build failed', cand[j].ck.key, eB && eB.message); } catch (e2) { }

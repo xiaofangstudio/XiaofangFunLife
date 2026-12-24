@@ -25,27 +25,48 @@
     return false;
   }
 
-  // ---------- 招牌图集 ----------
-  var SIGN_COLS = 8, SIGN_ROWS = 32, SIGN_W = 512, SIGN_H = 128;
+  // ---------- 招牌图集（R72：多页图集，彻底消灭 3400+ 独立 CanvasTexture / draw call） ----------
+  // 旧版只有 8×32=256 格，全城 3400 多块门牌/店招溢出后每块都画一张独立贴图 + 独立 Mesh，
+  // 实测核显 ultra 下 tex 5336 / draw 13000+ / 3fps。改为 16×32=512 格/页、按需开页（2048×2048/页），
+  // 每页的招牌四边形合并成单个网格 → 3400 次 draw / 3400 张贴图压到 ~7 次 draw / ~7 张贴图。
+  // R72d：128×32/格、16×64=1024 格/页（2048×2048 仅 16MB/页），配合文字去重后总贴图内存降到 ~1/6，
+  // 避免云主机/核显因为数千张 512×320 独立贴图 OOM。
+  var SIGN_COLS = 16, SIGN_ROWS = 64, SIGN_W = 128, SIGN_H = 32;
+  var SIGN_PER_PAGE = SIGN_COLS * SIGN_ROWS, SIGN_MAX_PAGES = 10;
+  var signPages = [], signTextSlot = {};
   function makeSignAtlas() {
-    var cv = U.canvas(SIGN_COLS * SIGN_W, SIGN_ROWS * SIGN_H, function (ctx, w, h) {
-      ctx.fillStyle = '#0d1620'; ctx.fillRect(0, 0, w, h);
-    });
-    C.signCanvas = cv;
-    C.signAtlas = U.tex(cv, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping });
-    C.signAtlas.anisotropy = 8;
+    signPages = []; signTextSlot = {};
+    C.signCanvas = null; C.signAtlas = null;
     C.signCount = 0;
     C.shopFrontNames = [];
   }
+  function signPage(pi) {
+    var pg = signPages[pi];
+    if (pg) return pg;
+    var cv = U.canvas(SIGN_COLS * SIGN_W, SIGN_ROWS * SIGN_H, function (ctx, w, h) {
+      ctx.fillStyle = '#0d1620'; ctx.fillRect(0, 0, w, h);
+    }, false); // 每页必须是独立 canvas，不能命中按 draw 源码哈希的缓存
+    var tex = U.tex(cv, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping });
+    tex.anisotropy = 4;
+    pg = { cv: cv, tex: tex, quads: [] };
+    signPages[pi] = pg;
+    if (pi === 0) { C.signCanvas = cv; C.signAtlas = tex; }
+    return pg;
+  }
   function addSignToAtlas(text, kx) {
     kx = kx || 1;
-    if (C.signCount >= SIGN_COLS * SIGN_ROWS) {
-      // 满了就循环用旧的
-      return (U.hash(text) % (SIGN_COLS * SIGN_ROWS));
+    // R72c：相同文字 + 相同宽高比复用同一图集格，减少重复绘制与图集页数（云主机内存更省）
+    var tkey = text + '|' + Math.round(kx * 4);
+    if (signTextSlot[tkey] !== undefined) return signTextSlot[tkey];
+    if (C.signCount >= SIGN_PER_PAGE * SIGN_MAX_PAGES) {
+      return (U.hash(text) % (SIGN_PER_PAGE * SIGN_MAX_PAGES));
     }
     var idx = C.signCount++;
-    var ctx = C.signCanvas.getContext('2d');
-    var col = idx % SIGN_COLS, row = Math.floor(idx / SIGN_COLS);
+    signTextSlot[tkey] = idx;
+    var pg = signPage(Math.floor(idx / SIGN_PER_PAGE));
+    var loc = idx % SIGN_PER_PAGE;
+    var ctx = pg.cv.getContext('2d');
+    var col = loc % SIGN_COLS, row = Math.floor(loc / SIGN_COLS);
     var x = col * SIGN_W, y = row * SIGN_H;
     var r = U.rng(500 + U.hash(text) % 9999);
     var bgs = ['#12283a', '#3a1717', '#173a2a', '#3c2f10', '#261a3c', '#0d2c34', '#43220d', '#26282e', '#1a2f4a', '#4a2c14'];
@@ -54,27 +75,26 @@
     var g = ctx.createLinearGradient(x, y, x, y + SIGN_H);
     g.addColorStop(0, bg); g.addColorStop(1, '#0a121a');
     ctx.fillStyle = g; ctx.fillRect(x, y, SIGN_W, SIGN_H);
-    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 6; ctx.strokeRect(x + 4, y + 4, SIGN_W - 8, SIGN_H - 8);
+    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 1, y + 1, SIGN_W - 2, SIGN_H - 2);
     ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    var fs = 78;
+    var fs = 20;
     ctx.font = 'bold ' + fs + 'px "Microsoft YaHei", sans-serif';
-    var tw = ctx.measureText(text).width, avail = (SIGN_W - 52) * kx;
-    if (tw > avail) { fs = Math.max(22, Math.floor(fs * avail / tw)); ctx.font = 'bold ' + fs + 'px "Microsoft YaHei", sans-serif'; }
-    ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 8;
+    var tw = ctx.measureText(text).width, avail = (SIGN_W - 13) * kx;
+    if (tw > avail) { fs = Math.max(7, Math.floor(fs * avail / tw)); ctx.font = 'bold ' + fs + 'px "Microsoft YaHei", sans-serif'; }
+    ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 2;
     ctx.save();
-    ctx.translate(x + SIGN_W / 2, y + SIGN_H / 2 + 6);
+    ctx.translate(x + SIGN_W / 2, y + SIGN_H / 2 + 1.5);
     if (kx !== 1) ctx.scale(1 / kx, 1);
     ctx.fillText(text, 0, 0);
     ctx.restore();
     ctx.shadowBlur = 0;
-    // 小装饰点
     ctx.fillStyle = 'rgba(255,255,255,.5)';
-    ctx.fillRect(x + 22, y + 28, 10, 10); ctx.fillRect(x + SIGN_W - 32, y + 28, 10, 10);
-    C.signAtlas.needsUpdate = true;
+    ctx.fillRect(x + 5, y + 7, 2.5, 2.5); ctx.fillRect(x + SIGN_W - 8, y + 7, 2.5, 2.5);
+    pg.tex.needsUpdate = true;
     return idx;
   }
   function signUVRect(idx) {
-    var col = idx % SIGN_COLS, row = Math.floor(idx / SIGN_COLS);
+    var loc = idx % SIGN_PER_PAGE, col = loc % SIGN_COLS, row = Math.floor(loc / SIGN_COLS);
     var u0 = col / SIGN_COLS, v1 = 1 - row / SIGN_ROWS, v0 = 1 - (row + 1) / SIGN_ROWS;
     return [u0, v0, u0 + 1 / SIGN_COLS, v1];
   }
@@ -119,23 +139,28 @@
     return mat;
   }
 
-  var signQuads = [];
+  var vertSignTex = {}; // 竖招牌贴图按文字+尺寸复用
   function addSignQuad(cx, cy, cz, w, h, side, text) {
-    // 竖招牌：4:1 图集塞不下，单独画一条竖排字的贴图（不然字会被压成细长条）
+    // 竖招牌：4:1 图集塞不下，单独画一条竖排字的贴图（按文字复用，避免重复贴图）
     if (h > w * 1.5) {
       var chars = text.replace(/[·\s]/g, '').split('');
       var cw = 160, chh = Math.min(2048, Math.max(160, Math.round(cw * (h / w))));
-      var cvv = U.canvas(cw, chh, function (ctx) {
-        var g0 = ctx.createLinearGradient(0, 0, cw, 0);
-        g0.addColorStop(0, '#0d2130'); g0.addColorStop(0.5, '#1d3c50'); g0.addColorStop(1, '#0d2130');
-        ctx.fillStyle = g0; ctx.fillRect(0, 0, cw, chh);
-        ctx.strokeStyle = 'rgba(255,255,255,.32)'; ctx.lineWidth = 5; ctx.strokeRect(4, 4, cw - 8, chh - 8);
-        ctx.fillStyle = '#ffe9a8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        var fs2 = Math.min(cw * 0.66, chh / Math.max(1, chars.length) * 0.74);
-        ctx.font = 'bold ' + Math.floor(fs2) + 'px "Microsoft YaHei", sans-serif';
-        for (var ci = 0; ci < chars.length; ci++) ctx.fillText(chars[ci], cw / 2, chh * (ci + 0.5) / chars.length);
-      });
-      var vtex = U.tex(cvv); if (vtex.anisotropy !== undefined) vtex.anisotropy = 4;
+      var vkey = text + '|' + cw + 'x' + chh;
+      var vtex = vertSignTex[vkey];
+      if (!vtex) {
+        var cvv = U.canvas(cw, chh, function (ctx) {
+          var g0 = ctx.createLinearGradient(0, 0, cw, 0);
+          g0.addColorStop(0, '#0d2130'); g0.addColorStop(0.5, '#1d3c50'); g0.addColorStop(1, '#0d2130');
+          ctx.fillStyle = g0; ctx.fillRect(0, 0, cw, chh);
+          ctx.strokeStyle = 'rgba(255,255,255,.32)'; ctx.lineWidth = 5; ctx.strokeRect(4, 4, cw - 8, chh - 8);
+          ctx.fillStyle = '#ffe9a8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          var fs2 = Math.min(cw * 0.66, chh / Math.max(1, chars.length) * 0.74);
+          ctx.font = 'bold ' + Math.floor(fs2) + 'px "Microsoft YaHei", sans-serif';
+          for (var ci = 0; ci < chars.length; ci++) ctx.fillText(chars[ci], cw / 2, chh * (ci + 0.5) / chars.length);
+        }, false);
+        vtex = U.tex(cvv); vtex.anisotropy = 4;
+        vertSignTex[vkey] = vtex;
+      }
       var vg = new THREE.PlaneGeometry(w, h);
       var vry = side === 'S' ? 0 : side === 'N' ? Math.PI : side === 'E' ? Math.PI / 2 : -Math.PI / 2;
       vg.rotateY(vry); vg.translate(cx, cy, cz);
@@ -144,31 +169,8 @@
       return;
     }
     if (w > h * 5.4) w = h * 5.4;              // 牌面不做超宽，避免文字被横向拉扁
-    var MAX_SIGNS = SIGN_COLS * SIGN_ROWS;
-    var idx;
-    if (C.signCount < MAX_SIGNS) {
-      idx = addSignToAtlas(text, Math.max(1, (w / h) / 4));
-    } else {
-      // R52：图集满后不再哈希复用旧招牌（会把新地标牌错显示成别的字），改为独立贴图
-      var cvO = U.canvas(SIGN_W, SIGN_H, function (ctx) {
-        var gr = ctx.createLinearGradient(0, 0, 0, SIGN_H); gr.addColorStop(0, '#132a44'); gr.addColorStop(1, '#0a121a');
-        ctx.fillStyle = gr; ctx.fillRect(0, 0, SIGN_W, SIGN_H);
-        ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, SIGN_W - 8, SIGN_H - 8);
-        ctx.fillStyle = '#fff2c0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        var fsz = 74; ctx.font = 'bold ' + fsz + 'px "Microsoft YaHei", sans-serif';
-        var kxO = Math.max(1, (w / h) / 4);
-        var twO = ctx.measureText(text).width, avO = (SIGN_W - 56) * kxO;
-        if (twO > avO) { fsz = Math.max(24, Math.floor(fsz * avO / twO)); ctx.font = 'bold ' + fsz + 'px "Microsoft YaHei", sans-serif'; }
-        ctx.save(); ctx.translate(SIGN_W / 2, SIGN_H / 2 + 4); ctx.scale(1 / kxO, 1); ctx.fillText(text, 0, 0); ctx.restore();
-      });
-      var texO = U.tex(cvO); if (texO.anisotropy !== undefined) texO.anisotropy = 8;
-      var gO = new THREE.PlaneGeometry(w, h);
-      gO.rotateY(side === 'S' ? 0 : side === 'N' ? Math.PI : side === 'E' ? Math.PI / 2 : -Math.PI / 2);
-      gO.translate(cx, cy, cz);
-      var mO = new THREE.Mesh(gO, new THREE.MeshBasicMaterial({ map: texO, toneMapped: false }));
-      if (_SC) _SC.add(mO);
-      return;
-    }
+    var idx = addSignToAtlas(text, Math.max(1, (w / h) / 4));
+    var pg = signPage(Math.floor(idx / SIGN_PER_PAGE));
     var uv = signUVRect(idx);
     var g = new THREE.PlaneGeometry(w, h);
     var uvs = g.attributes.uv;
@@ -178,7 +180,7 @@
     }
     var ry = side === 'S' ? 0 : side === 'N' ? Math.PI : side === 'E' ? Math.PI / 2 : -Math.PI / 2;
     g.rotateY(ry); g.translate(cx, cy, cz);
-    signQuads.push(g);
+    pg.quads.push(g);
   }
   function faceOffset(side, d) { return side === 'S' ? d / 2 : side === 'N' ? -d / 2 : 0; }
   function faceNormal(side) { return side === 'S' ? [0, 1] : side === 'N' ? [0, -1] : side === 'E' ? [1, 0] : [-1, 0]; }
@@ -4156,13 +4158,16 @@
     Object.keys(B).forEach(function (k) { B[k].length = 0; delete B[k]; });
     _flushFn = null;
 
-    // 招牌图集合并为一个网格，合并后立刻清空源四边形
-    if (signQuads.length) {
-      var signMesh = new THREE.Mesh(U.mergeGeoms(signQuads), new THREE.MeshBasicMaterial({ map: C.signAtlas, toneMapped: false }));
-      signMesh.name = 'city_signs';
+    // R72：每页招牌图集合并为一个网格（总 3400+ 招牌 → 个位数 draw call），合并后立刻清空源四边形
+    C.groups.signs = [];
+    for (var spi = 0; spi < signPages.length; spi++) {
+      var spg = signPages[spi];
+      if (!spg || !spg.quads.length) continue;
+      var signMesh = new THREE.Mesh(U.mergeGeoms(spg.quads), new THREE.MeshBasicMaterial({ map: spg.tex, toneMapped: false }));
+      signMesh.name = 'city_signs_p' + spi;
       scene.add(signMesh);
-      C.groups.signs = signMesh;
-      signQuads.length = 0;
+      C.groups.signs.push(signMesh);
+      spg.quads.length = 0;
     }
 
     // R14：原 westBeachSand 大沙板已移除，改由 buildSpecial 里的贴地窄沙带生成（仍命名 westBeachSand）

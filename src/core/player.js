@@ -68,12 +68,18 @@
   P.nearColliders = function (x, z, r) {
     var cols = XF.world.colliders || [];
     if (!P.grid || P.gridCount !== cols.length) P.buildGrid();
-    var cell = P.gridCell, out = [], seen = {};
+    // R70：零分配——每帧这里会被调用几十次（移动解算/支撑面/镜头扫掠 × 20 步），
+    // 原实现每次都 new 数组 + new 对象，GC 压力肉眼可见。改用代际戳标记的复用缓冲。
+    var out = P._ncOut || (P._ncOut = []);
+    out.length = 0;
+    if (!P._ncSeen || P._ncSeen.length < cols.length) P._ncSeen = new Int32Array(Math.max(4096, cols.length));
+    P._ncGen = (P._ncGen || 0) + 1;
+    var gen = P._ncGen, seen = P._ncSeen, cell = P.gridCell;
     var ix0 = Math.floor((x - r) / cell), ix1 = Math.floor((x + r) / cell), iz0 = Math.floor((z - r) / cell), iz1 = Math.floor((z + r) / cell);
     for (var ix = ix0; ix <= ix1; ix++) for (var iz = iz0; iz <= iz1; iz++) {
       var arr = P.grid.get(P.gridKey(ix, iz));
       if (!arr) continue;
-      for (var k = 0; k < arr.length; k++) { var idx = arr[k]; if (!seen[idx]) { seen[idx] = 1; out.push(P.cols[idx]); } }
+      for (var k = 0; k < arr.length; k++) { var idx = arr[k]; if (seen[idx] !== gen) { seen[idx] = gen; out.push(P.cols[idx]); } }
     }
     return out;
   };
@@ -342,17 +348,64 @@
     P.onIce = !!onIce;
     if (P.diveT > 0) P.diveT -= dt;
     var maxSp = swimming ? (running ? 3.8 : 2.1) : (running ? P.run : P.walk);
-    // R66：共享电驴——约跑步速度的 3 倍，Shift 全速
+    // R66：共享电驴——约跑步的 3 倍，Shift 全速
     if (P.bike && !swimming) maxSp = running ? 25.5 : 10.5;
     // R66：海上载具
     if (P.sea) maxSp = P.sea.max * (running ? 1.35 : 1);
     var fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);   // 相机前向（水平）
     var rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);    // 相机右向
     var wx = fx * (-iz) + rx * ix, wz = fz * (-iz) + rz * ix;
+    // R70：载具手感统一重做（电驴 / 海上载具）——原来是「全向匀速滑」，没有惯性没有车头，
+    // 转向即瞬移。现在改为航向+油门模型：
+    //  · 车头/船头是持续状态量，A/D 打方向，转向速率随速度衰减（高速猛打方向会甩，符合载具直觉）
+    //  · W 油门 / S 刹车（刹得比油门狠，停住后缓倒车）/ 松开自然滑行减速
+    //  · 电驴独占：按住空格翘头，前轮抬起、转向变钝、油门变肉，松开弹性落地
+    var vehKind = null;
+    if (P.bike && !swimming && !P.sea) vehKind = 'bike';
+    else if (P.sea && !swimming) vehKind = 'sea';
+    var onBike = vehKind === 'bike';
+    if (onBike) {
+      var wWant = !!(I && I.isDown('jump') && P.onGround && P.speed > 2.2);
+      P.wheelieK = U.damp(P.wheelieK || 0, wWant ? 1 : 0, wWant ? 3.6 : 5.2, dt);
+      P.bikePitch = (P.wheelieK || 0) * 0.52 * Math.min(1, P.speed / 8);
+    } else { P.wheelieK = 0; P.bikePitch = 0; }
     // 加速度：地面起步跟手、松开即停；空中保留一点惯性
     var acc = onIce ? (moving ? 2.4 : 0.9) : (swimming ? 6.5 : (P.bike ? (P.onGround ? 13 : 8) : (P.onGround ? (moving ? 30 : 24) : 6.5)));
-    P.vx = U.damp(P.vx, wx * maxSp, acc, dt);
-    P.vz = U.damp(P.vz, wz * maxSp, acc, dt);
+    if (vehKind) {
+      var spd0 = Math.sqrt(P.vx * P.vx + P.vz * P.vz);
+      if (!P._vehOn) { P._vehOn = true; P.vehYaw = spd0 > 0.5 ? Math.atan2(P.vx, P.vz) : P.yaw + Math.PI; }
+      var isBike = vehKind === 'bike';
+      var tgtSp;
+      if (iz < -0.05) tgtSp = maxSp;                                   // W：油门
+      else if (iz > 0.05) tgtSp = spd0 > (isBike ? 1.6 : 1.0) ? 0 : (isBike ? -3.2 : -2.2); // S：刹车 → 停住后缓倒车
+      else tgtSp = 0;                                                  // 松开：滑行
+      if (isBike && (P.wheelieK || 0) > 0.4) tgtSp *= 0.8;
+      var maxTurn = isBike
+        ? (2.5 - 1.55 * Math.min(1, spd0 / maxSp)) * (1 - 0.35 * (P.wheelieK || 0))
+        : (1.9 - 1.15 * Math.min(1, spd0 / maxSp));                    // 船更钝、更有滑行惯性
+      var steer = ix;
+      if (Math.abs(steer) > 0.06) {
+        P.vehYaw += steer * maxTurn * dt;
+      } else if (moving) {
+        var wantYaw = Math.atan2(wx, wz), dYaw = wantYaw - P.vehYaw;
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+        // 低速/起步时车头快速对准期望方向（不然停下转个视角，再踩油门会朝老方向蹿出去）
+        var yawRate = spd0 > 2 ? maxTurn : 4.5;
+        P.vehYaw += Math.max(-yawRate * dt, Math.min(yawRate * dt, dYaw));
+      }
+      var accB = isBike
+        ? (tgtSp === 0 ? 7 : (tgtSp < 0 ? 22 : (spd0 < tgtSp * 0.4 ? 11.5 : 8.5)))
+        : (tgtSp === 0 ? 2.2 : (tgtSp < 0 ? 12 : (spd0 < tgtSp * 0.4 ? 5.5 : 4.0)));
+      var nSp = U.damp(spd0, Math.abs(tgtSp), accB, dt);
+      var sgn = tgtSp < 0 ? -1 : 1;
+      P.vx = Math.sin(P.vehYaw) * nSp * sgn;
+      P.vz = Math.cos(P.vehYaw) * nSp * sgn;
+    } else {
+      P._vehOn = false;
+      P.vx = U.damp(P.vx, wx * maxSp, acc, dt);
+      P.vz = U.damp(P.vz, wz * maxSp, acc, dt);
+    }
     // 跳跃：0.14s 输入缓冲 + 0.12s 郊狼时间，跳起来不“粘手”
     // R66：游泳时空格 = 下潜；在池边扶梯附近空格 = 爬梯上岸
     if (swimming && I && I.wasPressed('jump')) {
@@ -370,10 +423,11 @@
         P.diveT = 0.85; P.vy = Math.min(P.vy, -2.4);
       }
     }
-    if (I && I.wasPressed('jump') && !P.noJump && !swimming && !P.sea) P.jumpBuf = 0.14;
+    // R70：骑电驴时空格 = 翘头，不再起跳（跳键被载具接管）
+    if (I && I.wasPressed('jump') && !P.noJump && !swimming && !P.sea && !P.bike) P.jumpBuf = 0.14;
     if (P.jumpBuf > 0) P.jumpBuf -= dt;
     if (P.coyote > 0) P.coyote -= dt;
-    if (P.jumpBuf > 0 && (P.onGround || P.coyote > 0) && !P.noJump && !swimming && !P.sea) {
+    if (P.jumpBuf > 0 && (P.onGround || P.coyote > 0) && !P.noJump && !swimming && !P.sea && !P.bike) {
       P.vy = P.jumpV; P.onGround = false; P.jumpBuf = 0; P.coyote = 0;
       if (XF.audio && XF.audio.ready) XF.audio.sfx('jump');
       if (P.actor) P.actor.squash = 1;
@@ -446,7 +500,8 @@
     // 角色朝向 & 动画
     if (P.actor) {
       if (P.speed > 0.4) {
-        var want = Math.atan2(P.vx, P.vz);
+        // R70：载具倒车时角色不跟着速度反向——车头/船头朝向才是身体朝向
+        var want = vehKind ? P.vehYaw : Math.atan2(P.vx, P.vz);
         P.actor.group.rotation.y = lerpAngle(P.actor.group.rotation.y, want, 1 - Math.exp(-14 * dt));
       }
       P.actor.group.position.set(P.x, P.y, P.z);

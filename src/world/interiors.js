@@ -292,7 +292,7 @@
   var MALL = {
     MW: 64, MD: 36, FH: 4.6, NF: 5, HW: 8, HD: 6, ROOF: 23.0, CR: 4,
     floors: [
-      { name: '1F 潮流生活', sub: '数码 · 咖啡 · 花艺 · 茶饮 · 服务台 · 母婴室', color: '#f3e6cf' },
+      { name: '1F 潮流生活', sub: '数码 · 咖啡 · 花艺 · 水果 · 服务台 · 母婴室', color: '#f3e6cf' },
       { name: '2F 服饰天地', sub: '服饰 · 鞋履 · 箱包 · 运动 · 童装 · 美妆 · 书咖', color: '#f7e3ec' },
       { name: '3F 美食天地', sub: '海中捞火锅 · 面馆 · 烘焙 · 甜品 · 茶饮 · 用餐大厅', color: '#fbeed4' },
       { name: '4F 河马先生', sub: '河马先生会员店 · 仓储卖场 · 生鲜 · 零食 · 药房 · 宠物', color: '#e4f2df' },

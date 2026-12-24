@@ -332,6 +332,10 @@
     var night = XF.sky && XF.sky.state ? XF.sky.state.night : 0;
     var lights = P._poolLights, lps = P.lamps;
     if (night < 0.25) { for (var i = 0; i < lights.length; i++) lights[i].intensity = 0; return; }
+    // R70：白天直接早退，夜里也只按 4Hz 重选最近灯位（原来每帧全灯位距离排序）
+    P._lampT = (P._lampT || 0) + dt;
+    if (P._lampT < 0.25) return;
+    P._lampT = 0;
     // 找最近的 4 盏灯
     var best = [];
     for (var j = 0; j < lps.length; j++) {

@@ -143,13 +143,19 @@
         }
       } else { r.speed = 0; if (r.faceT > 0) r.faceT -= udt; }
       // 贴地：每帧按脚下真实地面（人行道 0.14 / 公园 0.16 / 路面 0）更新高度，绝不悬空或陷地
-      if (!r.manual && r.followY && !r.moving) {
-        var gy = groundAt(r.x, r.z);
-        r.baseY = gy;
-        r.y += (gy - r.y) * Math.min(1, udt * 10);
-      } else if (!r.manual && r.followY) {
-        r.baseY = groundAt(r.x, r.z);
-        r.y += (r.baseY - r.y) * Math.min(1, udt * 10);
+      // R70：地面采样缓存——挪动超过 1m 才重新 groundHeight（原来每个 NPC 每帧全路网扫描，
+      // 2000 个 NPC 的天空王国里这是最大的 CPU 项之一）
+      if (!r.manual && r.followY) {
+        var gx0 = r._ggx !== undefined ? r.x - r._ggx : 1e9, gz0 = r._ggz !== undefined ? r.z - r._ggz : 1e9;
+        if (r._ggy === undefined || gx0 * gx0 + gz0 * gz0 > 1.0) { r._ggx = r.x; r._ggz = r.z; r._ggy = groundAt(r.x, r.z); }
+        var gy = r._ggy;
+        if (!r.moving) {
+          r.baseY = gy;
+          r.y += (gy - r.y) * Math.min(1, udt * 10);
+        } else {
+          r.baseY = gy;
+          r.y += (r.baseY - r.y) * Math.min(1, udt * 10);
+        }
       }
       // 靠近玩家时看向玩家（在玩家 6m 内且没在走）
       if (!r.manual && !r.moving && p && !p.hidden && !farN) {

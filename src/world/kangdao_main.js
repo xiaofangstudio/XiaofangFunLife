@@ -1072,6 +1072,101 @@
   }
 
   // ============================================================
+  // G. 康岛度假专线 · 码头（《小方趣生活2》第 65 章 退房返程登船）
+  //    金沙海滩东段：岸上候船亭 + 检票口 + 木栈桥 + 停靠的「海风号」双甲板渡船
+  //    局部坐标 (210, 295..358) → 世界坐标 (-8390, 2895..2958)
+  // ============================================================
+  function buildFerryDock(root) {
+    var g = new THREE.Group(); g.name = 'kd_ferry_dock'; root.add(g);
+    var px = 210, qz = 295, pz0 = 299.5, pz1 = 358, D = 0.24, PD = 0.42;
+    // 1) 岸上候船平台（暖色石板，和沙滩平缓衔接）
+    box(g, 15, D + 0.4, 9, px, -0.4, qz, M.stoneWarm);
+    K.collBox(px, qz, 15, 9, -0.6, D, 'kd_ferry_quay');
+    [px - 5.2, px + 5.2].forEach(function (ex) { box(g, 4.4, 0.26, 0.42, ex, D, qz + 4.35, M.stone); });
+    // 2) 木栈桥（引桥 + 桥面 + 桥桩 + 两侧栏杆，尽头留登船口）
+    box(g, 4.4, 0.22, pz1 - pz0, px, PD - 0.22, (pz0 + pz1) / 2, M.plank);
+    K.collBox(px, (pz0 + pz1) / 2, 4.4, pz1 - pz0, -1.6, PD, 'kd_ferry_pier');
+    for (var pz = 302; pz <= 356; pz += 9) {
+      box(g, 0.26, 2.8, 0.26, px - 2.35, -2.4, pz, M.woodDark);
+      box(g, 0.26, 2.8, 0.26, px + 2.35, -2.4, pz, M.woodDark);
+      box(g, 4.9, 0.16, 0.22, px, PD - 0.12, pz, M.woodDark);
+    }
+    for (var sx = -1; sx <= 1; sx += 2) {
+      var rx = px + sx * 2.12, rl = pz1 - 3.2 - pz0 - 1.2, rm = (pz0 + 1.5 + pz1 - 2.5) / 2;
+      for (var rz = pz0 + 1.5; rz <= pz1 - 2.5; rz += 3.2) box(g, 0.12, 1.0, 0.12, rx, PD, rz, M.woodDark);
+      box(g, 0.1, 0.1, rl, rx, PD + 0.92, rm, M.wood);
+      box(g, 0.08, 0.08, rl, rx, PD + 0.48, rm, M.wood);
+      // 栏杆当墙：挡住玩家从栈桥两侧掉进海里
+      K.collBox(rx, rm, 0.16, rl, PD, PD + 1.1, 'kd_ferry_rail');
+    }
+    K.collBox(px, pz1 - 0.2, 4.4, 0.2, PD, PD + 1.1, 'kd_ferry_rail');
+    // 3) 候船亭：四柱 + 蓝白顶 + 屋顶牌匾（朝北，从沙滩方向过来正对）
+    [[-6.2, -3.4], [6.2, -3.4], [-6.2, 3.4], [6.2, 3.4]].forEach(function (p) {
+      cyl(g, 0.16, 0.18, 3.35, px + p[0], D, qz + p[1], M.white, 10);
+    });
+    box(g, 13.6, 0.24, 8.2, px, D + 3.35, qz, M.blue);
+    box(g, 14.2, 0.16, 8.8, px, D + 3.59, qz, M.cream);
+    box(g, 12.8, 1.25, 0.28, px, D + 3.72, qz - 4.45, M.white);
+    K.sign(g, '康岛度假专线 · 码头', px, D + 4.35, qz - 4.62, Math.PI, 11.2, 1.0, { tw: 1024, th: 112, bg: '#0f5a86', fg: '#ffffff', size: 62, borderColor: '#ffd36b' });
+    K.sign(g, '返程 · 海风号 → 方岛渔人码头', px, D + 2.95, qz - 4.26, Math.PI, 8.6, 0.66, { tw: 768, th: 96, bg: '#ffd36b', fg: '#0f3f5e', size: 44, borderColor: '#0f5a86' });
+    // 检票口（两根闸机柱 + 顶牌）
+    [[-2.45, 0], [2.45, 0]].forEach(function (p) {
+      box(g, 0.42, 1.02, 1.5, px + p[0], D, pz0 - 0.75, M.white);
+      box(g, 0.3, 0.08, 0.3, px + p[0], D + 1.06, pz0 - 0.75, M.yellow);
+    });
+    box(g, 0.08, 1.55, 0.08, px - 1.6, D, pz0 - 1.5, M.steelDark); box(g, 0.08, 1.55, 0.08, px + 1.6, D, pz0 - 1.5, M.steelDark);
+    K.sign(g, '检票口 · 凭票登船', px, D + 1.62, pz0 - 1.5, Math.PI, 3.2, 0.5, { tw: 512, th: 80, bg: '#0f5a86', fg: '#ffffff', size: 40 });
+    // 候船亭左侧：售票/检票小亭
+    var bx0 = px - 5.2, bz0 = qz - 0.6;
+    box(g, 2.6, 2.5, 2.0, bx0, D, bz0, M.white);
+    box(g, 2.8, 0.14, 2.2, bx0, D + 2.5, bz0, M.blue);
+    box(g, 1.6, 0.85, 0.12, bx0, D + 1.05, bz0 + 1.02, M.glassDark);
+    box(g, 2.0, 0.1, 0.3, bx0, D + 0.95, bz0 + 1.15, M.wood);
+    K.sign(g, '候船 · 售票', bx0, D + 2.24, bz0 - 1.03, Math.PI, 2.2, 0.42, { tw: 512, th: 80, bg: '#0f5a86', fg: '#ffffff', size: 40 });
+    K.collBox(bx0, bz0, 2.8, 2.2, -0.4, D + 2.6, 'kd_ferry_booth');
+    // 候船长椅 ×2 + 时刻立牌
+    [[-4.9, qz + 2.7], [4.9, qz + 2.7]].forEach(function (p) {
+      box(g, 2.2, 0.1, 0.55, px + p[0], D + 0.42, p[1], M.wood);
+      box(g, 2.2, 0.5, 0.1, px + p[0], D + 0.5, p[1] - 0.3, M.wood);
+      box(g, 0.1, 0.42, 0.45, px + p[0] - 0.9, D, p[1], M.steelDark);
+      box(g, 0.1, 0.42, 0.45, px + p[0] + 0.9, D, p[1], M.steelDark);
+    });
+    cyl(g, 0.06, 0.07, 2.1, px + 2.4, D, qz + 3.5, M.steelDark, 8);
+    K.sign(g, '海风号 · 开往方岛渔人码头', px + 2.4, D + 2.15, qz + 3.56, Math.PI, 1.9, 0.55, { tw: 512, th: 96, bg: '#f4f8fb', fg: '#12557e', size: 34 });
+    // 4) 停靠在栈桥东侧的「海风号」双甲板渡船
+    var bg = new THREE.Group(); bg.position.set(px + 6.9, 0, 338); g.add(bg);
+    box(bg, 6.6, 1.55, 23, 0, -0.95, 0, M.white);              // 船体
+    box(bg, 6.72, 0.36, 23.2, 0, -0.35, 0, M.blue);           // 蓝色腰线
+    box(bg, 6.3, 0.16, 22.6, 0, 0.6, 0, M.plank);             // 主甲板
+    box(bg, 3.0, 1.4, 3.0, 0, -0.7, 11.9, M.white);           // 船艏
+    box(bg, 5.2, 2.3, 13.6, 0, 0.76, -1.2, M.white);          // 一层舱
+    box(bg, 5.32, 0.78, 12.0, 0, 1.62, -1.2, M.glassDark);    // 一层舷窗
+    box(bg, 5.5, 0.14, 11.2, 0, 3.06, -2.2, M.plank);         // 二层甲板
+    box(bg, 4.2, 1.95, 7.2, 0, 3.2, -2.6, M.white);           // 二层舱
+    box(bg, 4.32, 0.6, 5.8, 0, 3.92, -2.6, M.glassDark);      // 二层舷窗
+    box(bg, 4.8, 0.16, 8.2, 0, 5.15, -2.6, M.blue);           // 顶棚
+    cyl(bg, 0.45, 0.55, 1.7, 0, 5.31, -4.9, M.red, 10);       // 烟囱
+    cyl(bg, 0.47, 0.47, 0.3, 0, 6.95, -4.9, M.white, 10);
+    for (var bz = -10; bz <= 10; bz += 2.5) {
+      box(bg, 0.08, 0.85, 0.08, -3.0, 0.76, bz, M.white);
+      box(bg, 0.08, 0.85, 0.08, 3.0, 0.76, bz, M.white);
+    }
+    box(bg, 0.1, 0.1, 21.5, -3.0, 1.56, 0, M.white); box(bg, 0.1, 0.1, 21.5, 3.0, 1.56, 0, M.white);
+    [5.5, -5.5].forEach(function (bz2) {
+      var tr = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.11, 6, 14), M.orange);
+      tr.position.set(-3.42, 1.15, bz2); tr.rotation.y = Math.PI / 2; tr.castShadow = true; bg.add(tr);
+    });
+    K.sign(bg, '海风号', -3.44, 2.35, 2.5, -Math.PI / 2, 3.4, 0.8, { tw: 512, th: 112, bg: '#0f5a86', fg: '#ffffff', size: 62, borderColor: '#ffd36b' });
+    box(bg, 0.08, 1.7, 0.08, 0, 6.1, -10.2, M.steelDark);
+    box(bg, 0.05, 0.7, 1.1, 0, 7.1, -10.75, M.red);
+    // 5) 系船柱 + 海面浮标
+    [[px - 2.5, pz1 - 1], [px + 2.5, pz1 - 1]].forEach(function (p) { cyl(g, 0.16, 0.2, 0.7, p[0], PD, p[1], M.dark, 10); });
+    for (var fy = 0; fy < 4; fy++) sph(g, 0.32, px - 4.4 + (fy % 2) * 8.8, K.SEA + 0.16, pz1 - 4 + fy * 6.5, fy % 2 ? M.orange : M.yellow, 8, 6);
+    // 6) 码头引路石灯 ×2
+    [px - 7.2, px + 7.2].forEach(function (lx) { K.lamp(g, lx, qz - 4.0, 3.1, M.lampWarm); });
+  }
+
+  // ============================================================
   K.buildMain = function (root) {
     var gm = new THREE.Group(); gm.name = 'kd_main_all'; root.add(gm);
     try { buildHotel(gm); } catch (e) { console.error('[KD] hotel', e); }
@@ -1079,6 +1174,7 @@
     try { buildBackStreet(gm); } catch (e) { console.error('[KD] backstreet', e); }
     try { buildHotelDock(gm); } catch (e) { console.error('[KD] hdock', e); }
     try { buildGoldenBeach(gm); } catch (e) { console.error('[KD] beach', e); }
+    try { buildFerryDock(gm); } catch (e) { console.error('[KD] ferry', e); }
     try { buildCircus(gm); } catch (e) { console.error('[KD] circus', e); }
     try { buildMainStation(gm); } catch (e) { console.error('[KD] station', e); }
     try { buildPaths(gm); } catch (e) { console.error('[KD] paths', e); }

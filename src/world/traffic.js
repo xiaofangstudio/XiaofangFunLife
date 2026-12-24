@@ -545,49 +545,82 @@
     }
 
     // 车辆
+    // R70 算法优化（原来每帧 O(N²)：139 辆车 × 139 次跟车比较 ≈ 1.9 万次 + 每车扫全岛路口表，
+    // 是 CPU 卡顿大头）。改为：
+    //  1) 跟车按 (路, 方向, 车道) 分组、沿行驶方向排序后只看前车 → O(N)；
+    //  2) 路口按路一次性预计算，每车只扫自己那条路的几个路口；
+    //  3) 距玩家 >600m 的车降频到 1/3（dt×3 补偿，远景不可辨）。
     var cars = Tr.cars, inter = Tr.intersections;
+    if (Tr._intersByRoad !== inter) {
+      var _iby = {};
+      inter.forEach(function (it) {
+        var ek = 'ew@' + it.ew.id, nk = 'ns@' + it.ns.id;
+        (_iby[ek] = _iby[ek] || []).push(it.x);
+        (_iby[nk] = _iby[nk] || []).push(it.z);
+      });
+      Tr._intersByRoad = inter; Tr._intersIdx = _iby;
+    }
+    var _iby2 = Tr._intersIdx, EMPTY_INTS = Tr._emptyInts || (Tr._emptyInts = []);
+    var laneMap = Tr._laneMap || (Tr._laneMap = new Map());
+    laneMap.clear();
+    for (var g0 = 0; g0 < cars.length; g0++) {
+      var c0 = cars[g0];
+      var key0 = c0.road.id + '|' + c0.dir + '|' + c0.lane;
+      var a0 = laneMap.get(key0);
+      if (!a0) { a0 = []; laneMap.set(key0, a0); }
+      a0.push(c0);
+    }
+    laneMap.forEach(function (laneCars) {
+      if (laneCars.length < 2) { laneCars[0]._ahead = null; return; }
+      laneCars.sort(function (a, b) { return (a.s - b.s) * a.dir; });
+      for (var q = 0; q < laneCars.length; q++) laneCars[q]._ahead = laneCars[(q + 1) % laneCars.length];
+    });
+    var PP0 = XF.player, roadLen0 = 0;
     for (var i = 0; i < cars.length; i++) {
       var c = cars[i], r = c.road;
+      var isEW = r.dir === 'ew';
+      var dtc = dt;
+      if (PP0) {
+        var pdx = c.mesh.position.x - PP0.x, pdz = c.mesh.position.z - PP0.z;
+        if (pdx * pdx + pdz * pdz > 360000) {
+          c._skip = ((c._skip || 0) + 1) % 3;
+          if (c._skip !== 0) continue;
+          dtc = dt * 3;
+        } else c._skip = 0;
+      }
       var target = c.baseSpeed;
       var s = c.s, dir = c.dir;
-      // 前方路口红灯 → 停止线前减速
-      for (var k = 0; k < inter.length; k++) {
-        var it = inter[k];
-        var isEW = r.dir === 'ew';
-        var onRoad = isEW ? (Math.abs(it.z - r.pos) < 1) : (Math.abs(it.x - r.pos) < 1);
-        if (!onRoad) continue;
-        var ix = isEW ? it.x : it.z; // 沿车道坐标
+      // 前方路口红灯 → 停止线前减速（只扫本路预计算好的路口）
+      var ints = _iby2[(isEW ? 'ew@' : 'ns@') + r.id] || EMPTY_INTS;
+      for (var k = 0; k < ints.length; k++) {
+        var ix = ints[k]; // 沿车道坐标
         var dAhead = (ix - s) * dir;
         var stopDist = dAhead - (r.hw + 6.5 + c.len * 0.5);
         if (dAhead > -1 && dAhead < 34 && stopDist > -2) {
-          var green = isEW ? ewG : nsG;
-          if (!green) {
-            target = Math.min(target, Math.max(0, stopDist * 0.55));
-          }
+          if (!(isEW ? ewG : nsG)) target = Math.min(target, Math.max(0, stopDist * 0.55));
         }
       }
-      // 跟车
-      for (var j = 0; j < cars.length; j++) {
-        if (j === i) continue;
-        var o = cars[j];
-        if (o.road !== r || o.dir !== dir || o.lane !== c.lane) continue;
+      // 跟车：只看同车道前车（首尾相接的环线：尾车的前车是绕回后的头车）
+      var o = c._ahead;
+      if (o && o !== c) {
         var gap = (o.s - s) * dir;
+        roadLen0 = r.to - r.from;
+        if (gap < -roadLen0 * 0.5) gap += roadLen0; // 跨越绕回点
         if (gap > 0 && gap < c.len * 0.5 + o.len * 0.5 + 6 + c.speed * 0.6) {
           target = Math.min(target, Math.max(0, (gap - c.len * 0.5 - o.len * 0.5 - 1.5) * 1.3));
         }
       }
       // R15：车前有玩家（小方）时刹车，不再径直从人身上穿过去
-      var PP = XF.player;
-      if (PP && !PP.hidden) {
-        var latP = r.dir === 'ew' ? (PP.z - r.pos) : (PP.x - r.pos);
-        var laneLat = (r.dir === 'ew' ? (dir > 0 ? 1 : -1) : (dir > 0 ? -1 : 1)) * c.offset;
+      if (PP0 && !PP0.hidden) {
+        var latP = isEW ? (PP0.z - r.pos) : (PP0.x - r.pos);
+        var laneLat = (isEW ? (dir > 0 ? 1 : -1) : (dir > 0 ? -1 : 1)) * c.offset;
         if (Math.abs(latP - laneLat) < 2.8) {
-          var ahead = (r.dir === 'ew' ? (PP.x - s) : (PP.z - s)) * dir;
+          var ahead = (isEW ? (PP0.x - s) : (PP0.z - s)) * dir;
           if (ahead > 0.4 && ahead < 18) target = Math.min(target, Math.max(0, (ahead - c.len * 0.5 - 1.4) * 0.85));
         }
       }
-      c.speed = U.damp(c.speed, target, target < c.speed ? 4.5 : 1.4, dt);
-      c.s += c.speed * dt * dir;
+      c.speed = U.damp(c.speed, target, target < c.speed ? 4.5 : 1.4, dtc);
+      c.s += c.speed * dtc * dir;
       if (c.s > r.to) c.s = r.from + 4 + (c.s - r.to);
       if (c.s < r.from) c.s = r.to - 4 - (r.from - c.s);
 
@@ -605,6 +638,16 @@
     // 行人（R47：按时段/区域驱动的生活人流）
     if (Tr.pedMesh) {
       var pdata = Tr.pedData;
+      // R70：地面高度采样缓存——行人挪动超过 1.2m 才重新采样。
+      // 原来每个可见行人每帧做一次全路网 groundHeight 扫描（220 人 × 每帧 = 纯浪费）。
+      function pedGround(pd, x, z) {
+        var gdx = x - (pd._gx !== undefined ? pd._gx : 1e9), gdz = z - (pd._gz !== undefined ? pd._gz : 1e9);
+        if (pd._gy === undefined || gdx * gdx + gdz * gdz > 1.44) {
+          pd._gx = x; pd._gz = z;
+          pd._gy = XF.world.groundHeight ? XF.world.groundHeight(x, z) : 0.14;
+        }
+        return pd._gy;
+      }
       var _pm = Tr._m4 || (Tr._m4 = new THREE.Matrix4());
       var _tNow = (XF.engine && XF.engine.elapsed) || 0;
       var C0 = XF.clock;
@@ -691,7 +734,7 @@
             }
             x = pd.x; z = pd.zz; ry = pd.ry;
           }
-          gy = (XF.world.groundHeight ? XF.world.groundHeight(x, z) : 0.14);
+          gy = pedGround(pd, x, z);
         } else if (pd.kind === 'school') {
           var sm = zi.schoolMode || 'off';
           if (pd.st !== sm) {
@@ -723,7 +766,7 @@
               tilt = pd.phone ? 0.13 : 0;
               hideA = pd.alpha;
             }
-            gy = (XF.world.groundHeight ? XF.world.groundHeight(x, z) : 0.14);
+            gy = pedGround(pd, x, z);
           } else {
             // 午休：校门口三三两两站着；上课/放学后/周末：全部隐藏（人在校内）
             if (!pd.want) { _pm.makeScale(0, 0, 0); Tr.pedMesh.setMatrixAt(p, _pm); if (Tr.pedEyes) Tr.pedEyes.setMatrixAt(p, _pm); if (Tr.pedPhones) Tr.pedPhones.setMatrixAt(p, _pm); continue; }
@@ -741,7 +784,7 @@
             } else {
               x = pd.gx; z = pd.gz; ry = Math.PI * 0.9; pd.alpha = 1; hideA = 1;
             }
-            gy = (XF.world.groundHeight ? XF.world.groundHeight(x, z) : 0.14);
+            gy = pedGround(pd, x, z);
           }
         } else {
           // 通勤/逛街路上的行人
@@ -761,7 +804,7 @@
           if (rd.dir === 'ew') { x = pd.s; z = rd.pos + latS; ry = pd.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
           else { x = rd.pos + latS; z = pd.s; ry = pd.dir > 0 ? 0 : Math.PI; }
           bob = moving ? Math.abs(Math.sin(pd.s * 2.6 + pd.phase)) * 0.055 : 0;
-          gy = (XF.world.groundHeight ? XF.world.groundHeight(x, z) : 0.14);
+          gy = pedGround(pd, x, z);
           tilt = pd.phone ? (pd.waiting ? 0.24 : 0.15) : 0;
           pd.alpha = 1; hideA = 1;
         }

@@ -131,7 +131,9 @@
     }
     interact('story_mallb1_entry', X, Z + 2.6, gy + 0.3, 3,
       '乘扶梯下到 B1 丰年惠市', function () {
+        var IW = XF.world.interiors;
         toast('扶梯向下。“丰年惠市”四个金红大字亮起来，智能购物车排成一列——年货采购开始了。');
+        if (IW && IW.list && IW.list.fengnian_b1) IW.enter('fengnian_b1');
       });
   }
 

@@ -152,7 +152,7 @@
     kd_happy: { x: -8164, z: 2890.6, r: 8, name: '欢乐岛 · 水滑梯' },
     kd_happyPool: { x: -8130, z: 2900.4, r: 7, name: '欢乐岛 · 造浪池' },
     kd_explore: { x: -8090, z: 2503.6, r: 7, name: '探险岛 · 入口' },
-    kd_ferry: { x: -8130, z: 3822.5, r: 10, name: '康岛度假专线 · 码头' },
+    kd_ferry: { x: -8390, z: 2930, r: 10, name: '康岛度假专线 · 码头' },
     // —— 室内锚点：方岛学院 五（3）班教室（room=室内 id，lx/lz=室内本地坐标；世界坐标由 runner 按室内 origin 解析）——
     classDoor: { room: 'classroom', lx: 0, lz: 3.1, r: 2.2, ry: 0, name: '五（3）班教室 · 后门口' },
     classSeat: { room: 'classroom', lx: -1.2, lz: 1.55, r: 1.9, name: '五（3）班教室 · 小方的座位' },
@@ -181,7 +181,8 @@
   function M(game, text, hint) { return { k: 'mini', game: game, text: text, hint: hint || '' }; }
   function S(lines, text) { return { k: 'say', lines: lines, text: text || '继续' }; }
   var NAME2ID = { '小方': 'xiaofang', '方琪': 'fangqi', '方佳': 'fangjia', '妈妈': 'mom', '爸爸': 'dad', '玲阅': 'lingyue', '方方': 'fangfang', '廿七': 'cat_q', '林老师': 'teacher', '旁白': '',
-    '朱嘉乐': 'zhujiale', '朱佳乐': 'zhujiale', '李雨欣': 'liyuxin', '王涛': 'wangtao', '小雅': 'xiaoya', '小张': 'xiaozhang' };
+    '朱嘉乐': 'zhujiale', '朱佳乐': 'zhujiale', '李雨欣': 'liyuxin', '王涛': 'wangtao', '小雅': 'xiaoya', '小张': 'xiaozhang',
+    '苏明': 'doctor', '苏明医生': 'doctor', '王大爷': 'wang' };
   // 主线新登场同学的演员档案（五（3）班）：朱嘉乐（闹腾王）、李雨欣（学习委员）
   (function () {
     var npc = XF.data && XF.data.npc; if (!npc || !npc.npcs) return;

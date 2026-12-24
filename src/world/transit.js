@@ -62,22 +62,68 @@
       XF.world.addObb(wp[0], wp[1], w, d, -ang, y0, y1, tag);
     }
 
-    // ---------- 一层站厅（连接两塔，y 6.0..6.2 地板，玻璃侧墙）----------
+    // ---------- R69 站厅全面重做：挑高站厅（净高 5.25m）+ 通高采光中庭（10.2m）+ 大楼梯直上站台 ----------
     (function () {
       var hall = new THREE.Group(); hall.position.set(px, 0, pz); hall.rotation.y = ang;
-      var hb = [];
-      hb.push(colorBox(8.4, 0.2, 18.8, 0, 6.1, 0, [0.9, 0.93, 0.95]));               // 地板
-      [-4.2, 4.2].forEach(function (hx) { hb.push(colorBox(0.06, 2.4, 18.8, hx, 7.4, 0, [0.62, 0.85, 0.93])); }); // 玻璃侧墙
-      hb.push(colorBox(8.4, 0.2, 18.8, 0, 8.7, 0, [0.86, 0.9, 0.93]));               // 吊顶
-      for (var lz = -7.5; lz <= 7.5; lz += 5) hb.push(colorBox(3.0, 0.06, 0.5, 0, 8.58, lz, [1, 0.97, 0.88])); // 灯带
+      var H1 = 11.45;                 // 站台板底 11.7 下的内厅吊顶（原 8.7 仅剩 2.4m 净高）
+      var RY = 16.4;                  // 中庭屋面 → 净高 10.2m
+      var AX = 10.4;                  // 中庭 +x 幕墙位置
+      var hb = [], gGlass = [];
+      // 地板：内厅 8.4 + 中庭 6.2 = 14.6 宽 × 18.8 长
+      hb.push(colorBox(14.6, 0.2, 18.8, 3.1, 6.1, 0, [0.72, 0.77, 0.82]));
+      // 内厅吊顶（5.25m 净高）
+      hb.push(colorBox(8.3, 0.16, 18.6, 0, H1 + 0.08, 0, [0.87, 0.9, 0.93]));
+      // 内厅 -x 侧幕墙竖梃 + 横梃 + 整面玻璃
+      for (var mz = -8.4; mz <= 8.4; mz += 2.1) hb.push(colorBox(0.16, 5.25, 0.14, -4.16, 8.82, mz, [0.74, 0.79, 0.85]));
+      for (var my = 6.2; my <= 11.4; my += 1.3) hb.push(colorBox(0.14, 0.12, 18.8, -4.16, my, 0, [0.74, 0.79, 0.85]));
+      gGlass.push(new THREE.BoxGeometry(0.08, 5.25, 18.8).translate(-4.2, 8.82, 0));
+      // 中庭屋面：两侧实板 + 中央天窗带（x 5.9..8.7）
+      hb.push(colorBox(1.7, 0.36, 18.8, 5.05, RY - 0.18, 0, [0.86, 0.89, 0.92]));
+      hb.push(colorBox(1.7, 0.36, 18.8, 9.55, RY - 0.18, 0, [0.86, 0.89, 0.92]));
+      // 屋面钢桁架（每 2.1m 一道，横跨整个中庭）
+      for (var tz = -8.4; tz <= 8.4; tz += 2.1) hb.push(colorBox(6.5, 0.28, 0.18, 7.3, RY - 0.52, tz, [0.72, 0.77, 0.83]));
+      // 天窗玻璃带 + 两侧边梁
+      gGlass.push(new THREE.BoxGeometry(2.8, 0.1, 18.8).translate(7.3, RY - 0.34, 0));
+      hb.push(colorBox(0.22, 0.24, 18.8, 5.9, RY - 0.34, 0, [0.72, 0.77, 0.83]));
+      hb.push(colorBox(0.22, 0.24, 18.8, 8.7, RY - 0.34, 0, [0.72, 0.77, 0.83]));
+      // 中庭 +x 幕墙：横梃 + 竖梃 + 整面玻璃
+      for (var cw = 6.2; cw <= RY; cw += 2.55) hb.push(colorBox(0.16, 0.16, 18.8, AX, cw, 0, [0.74, 0.79, 0.85]));
+      for (var cm = -8.4; cm <= 8.4; cm += 2.1) hb.push(colorBox(0.22, RY - 6.2, 0.2, AX, 6.2 + (RY - 6.2) / 2, cm, [0.74, 0.79, 0.85]));
+      gGlass.push(new THREE.BoxGeometry(0.08, RY - 6.2, 18.8).translate(AX, 6.2 + (RY - 6.2) / 2, 0));
+      // 中庭两端（z=±9.4）玻璃幕墙（x 4.2..10.4）
+      [-9.4, 9.4].forEach(function (zw) {
+        hb.push(colorBox(6.2, 0.26, 0.26, 7.3, RY - 0.13, zw, [0.74, 0.79, 0.85]));
+        for (var xm = 4.5; xm <= 10.4; xm += 1.95) hb.push(colorBox(0.18, RY - 6.2, 0.24, xm, 6.2 + (RY - 6.2) / 2, zw, [0.74, 0.79, 0.85]));
+        for (var wy = 6.2; wy <= RY; wy += 2.55) hb.push(colorBox(6.2, 0.16, 0.18, 7.3, wy, zw, [0.74, 0.79, 0.85]));
+        gGlass.push(new THREE.BoxGeometry(6.2, RY - 6.2, 0.08).translate(7.3, 6.2 + (RY - 6.2) / 2, zw));
+      });
+      // 钢柱柱网（中庭两列：站台边 x=4.5 与幕墙边 x=10.0，每 4.2m 一根）
+      [4.5, 10.0].forEach(function (cx) {
+        [-8.4, -4.2, 0, 4.2, 8.4].forEach(function (cz) {
+          hb.push(colorBox(0.44, RY - 6.2, 0.44, cx, 6.2 + (RY - 6.2) / 2, cz, [0.84, 0.88, 0.92]));
+          hb.push(colorBox(0.47, 1.05, 0.47, cx, 7.65, cz, [0.14, 0.58, 0.68]));   // 站体青蓝腰线
+          hb.push(colorBox(0.56, 0.22, 0.56, cx, 6.36, cz, [0.42, 0.5, 0.56]));
+          var cp = sd.l2w(cx, cz); XF.world.addObb(cp[0], cp[1], 0.46, 0.46, -ang, 6.2, RY, 'twall');
+        });
+      });
+      // 内厅线性灯带（吊顶下沿）
+      for (var lz = -7.2; lz <= 7.2; lz += 3.6) hb.push(colorBox(5.2, 0.05, 0.32, 0, H1 - 0.05, lz, [1, 0.97, 0.88]));
+      // 中庭悬挂线性吊灯
+      [2.0, -1.5].forEach(function (lz2) {
+        hb.push(colorBox(0.05, 1.5, 0.05, 7.3, RY - 1.5, lz2, [0.55, 0.6, 0.66]));
+        hb.push(colorBox(2.6, 0.1, 0.24, 7.3, RY - 2.3, lz2, [1, 0.96, 0.85]));
+      });
+      // 垃圾桶 / 出口指示（内厅）
+      [-3.0, 3.6].forEach(function (tz2) { hb.push(colorBox(0.5, 0.85, 0.5, -3.6, 6.63, tz2, [0.55, 0.62, 0.68])); });
       // 询问中心（柜台 + 背板 + 招牌，+z 端）
       hb.push(colorBox(2.8, 1.1, 0.9, 2.5, 6.75, 6.6, [0.62, 0.85, 0.93]));
       hb.push(colorBox(3.0, 0.1, 1.1, 2.5, 7.35, 6.6, [0.85, 0.9, 0.94]));
       hb.push(colorBox(0.12, 1.5, 3.0, 3.95, 7.0, 6.6, [0.85, 0.9, 0.94]));
-      // 购票中心（三台售票机，贴 +x 墙）
-      [3.6, 2.4, 1.2].forEach(function (kz) {
-        hb.push(colorBox(0.8, 1.9, 0.75, 3.55, 7.15, kz, [0.35, 0.62, 0.78]));
-        hb.push(colorBox(0.1, 0.55, 0.6, 3.13, 7.5, kz, [0.87, 0.96, 1]));
+      // 购票中心（三台售票机，移到中庭 +x 幕墙边，前面留 1.2m 排队区）
+      [4.9, 5.95, 7.0].forEach(function (kz) {
+        hb.push(colorBox(0.8, 1.9, 0.85, 9.92, 7.15, kz, [0.35, 0.62, 0.78]));
+        hb.push(colorBox(0.1, 0.55, 0.66, 9.49, 7.5, kz, [0.87, 0.96, 1]));
+        hb.push(colorBox(0.86, 0.14, 0.9, 9.92, 8.17, kz, [0.92, 0.95, 0.97]));
       });
       // 候车长椅（-x 侧两只）
       [1.2, -1.2].forEach(function (bz) { hb.push(colorBox(0.55, 0.14, 2.4, -3.5, 6.32, bz, [0.37, 0.71, 0.85])); hb.push(colorBox(0.55, 0.5, 0.14, -3.5, 6.6, bz - 1.1, [0.37, 0.71, 0.85])); });
@@ -99,20 +145,82 @@
       XF.world.colliders.push(sd.gateCol);
       sd.gateOpen = false;
       sd.gateGate = { x: gw[0], z: gw[1] };
-      // 站厅吊招牌
-      var hSign = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 1.1), new THREE.MeshBasicMaterial({ map: M.textTexture('1F 站厅 · 问询 / 购票 / 刷卡进站', { w: 640, h: 128, bg: '#f7fbfd', fg: '#0d5d7a', size: 50 }), side: THREE.DoubleSide, toneMapped: false }));
-      hSign.position.set(0, 8.35, -2.0); hall.add(hSign);
+      // ---------- 大楼梯：1F 站厅 6.2 → 2F 站台 12.3（34 级，踏面 0.30 / 踢面 0.179，宽 3.4m）----------
+      var SX0 = 6.6, SW = 3.4, SZ0 = 6.6, NRISE = 34, SRISE = (12.3 - 6.2) / NRISE, RUN = 0.30;
+      var stairGs = [];
+      for (var q = 0; q < NRISE; q++) {
+        var topY = 6.2 + (q + 1) * SRISE, zz = SZ0 - (q + 0.5) * RUN;
+        var sg = new THREE.BoxGeometry(SW, SRISE, RUN + 0.02); sg.translate(SX0, topY - SRISE / 2, zz);
+        stairGs.push(sg);
+        var sw = sd.l2w(SX0, zz);
+        XF.world.addObb(sw[0], sw[1], SW + 0.04, RUN + 0.04, -ang, topY - SRISE - 0.02, topY, 'stair');
+      }
+      // 梯段斜梁（两侧）+ 玻璃栏板 + 扶手
+      var stairSlope = Math.atan2(6.1, NRISE * RUN);
+      var stairLen = Math.sqrt(6.1 * 6.1 + (NRISE * RUN) * (NRISE * RUN));
+      [-1, 1].forEach(function (sd2) {
+        var bx = SX0 + sd2 * (SW / 2 + 0.02);
+        stairGs.push(new THREE.BoxGeometry(0.1, 0.55, stairLen).rotateX(stairSlope).translate(bx, 9.25 + 0.15, 1.5));
+        gGlass.push(new THREE.BoxGeometry(0.05, 0.95, stairLen).rotateX(stairSlope).translate(bx, 9.25 + 0.92, 1.5));
+        stairGs.push(new THREE.BoxGeometry(0.11, 0.09, stairLen).rotateX(stairSlope).translate(bx, 9.25 + 1.44, 1.5));
+      });
+      // 楼梯顶平台 12.3（x 4.0..9.4，z -6.5..-3.6），站台外栏对应留 2.9m 开口
+      hb.push(colorBox(5.4, 0.22, 2.9, 6.7, 12.19, -5.05, [0.88, 0.91, 0.94]));
+      var landW = sd.l2w(6.7, -5.05);
+      XF.world.addObb(landW[0], landW[1], 5.4, 2.9, -ang, 12.05, 12.3, 'floor2');
+      // 平台玻璃栏板（+x 侧与 -z 侧）
+      gGlass.push(new THREE.BoxGeometry(0.06, 0.95, 2.9).translate(9.38, 12.78, -5.05));
+      gGlass.push(new THREE.BoxGeometry(5.4, 0.95, 0.06).translate(6.7, 12.78, -6.49));
+      hb.push(colorBox(0.14, 0.1, 3.0, 9.38, 13.3, -5.05, [0.74, 0.79, 0.85]));
+      hb.push(colorBox(5.5, 0.1, 0.14, 6.7, 13.3, -6.49, [0.74, 0.79, 0.85]));
+      // ---------- 卫生间（中庭 -z 角，带门洞与隔间）----------
+      (function () {
+        var wcMat = [0.86, 0.9, 0.93];
+        hb.push(colorBox(4.9, 3.0, 0.16, 7.85, 7.7, -9.25, wcMat));          // -z 背墙
+        hb.push(colorBox(0.16, 3.0, 2.5, 5.4, 7.7, -8.0, wcMat));            // -x 侧墙
+        hb.push(colorBox(1.1, 3.0, 0.16, 5.95, 7.7, -6.85, wcMat));          // +z 墙左段
+        hb.push(colorBox(2.5, 3.0, 0.16, 9.3, 7.7, -6.85, wcMat));           // +z 墙右段（门洞 x 6.5..8.05）
+        hb.push(colorBox(4.9, 0.16, 2.5, 7.85, 9.12, -8.0, wcMat));          // 顶板
+        hb.push(colorBox(1.55, 0.8, 0.16, 7.28, 11.0, -6.85, wcMat));        // 门洞过梁
+        hb.push(colorBox(1.8, 0.12, 0.5, 6.3, 7.0, -9.0, [0.72, 0.78, 0.84])); // 洗手台
+        [7.6, 8.4].forEach(function (pz2) { hb.push(colorBox(0.08, 2.1, 1.6, pz2, 7.25, -8.4, [0.78, 0.83, 0.88])); }); // 隔间立板
+        [[7.85, -9.25, 4.9, 0.22], [5.4, -8.0, 0.22, 2.5], [7.28, -6.85, 1.55, 0.22], [9.3, -6.85, 2.5, 0.22]].forEach(function (c2) {
+          var cw2 = sd.l2w(c2[0], c2[1]); XF.world.addObb(cw2[0], cw2[1], c2[2], c2[3], -ang, 6.2, 9.2, 'twall');
+        });
+        var wcTex = M.textTexture('卫生间 · WC', { w: 512, h: 128, bg: '#f4fbff', fg: '#1b6f95', size: 56 });
+        var wcSign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshBasicMaterial({ map: wcTex, side: THREE.DoubleSide, toneMapped: false }));
+        wcSign.position.set(7.28, 8.6, -6.74); hall.add(wcSign);
+      })();
+      // 站厅吊招牌（朝塔 A 入口）+ 大楼梯导向牌
+      var hSign = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.3), new THREE.MeshBasicMaterial({ map: M.textTexture('站厅层 CONCOURSE · 问询 / 购票 / 进站', { w: 720, h: 128, bg: '#f7fbfd', fg: '#0d5d7a', size: 46 }), side: THREE.FrontSide, toneMapped: false }));
+      hSign.position.set(0.6, 10.2, 8.6); hall.add(hSign);
+      var sSign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.15), new THREE.MeshBasicMaterial({ map: M.textTexture('↑ 2F 站台 · 大楼梯', { w: 640, h: 128, bg: '#f7fbfd', fg: '#0d5d7a', size: 48 }), side: THREE.FrontSide, toneMapped: false }));
+      sSign.position.set(6.6, 9.6, 7.4); hall.add(sSign);
       // 报时屏（站厅侧，与站台共用 sd.etaTex）
       if (sd.etaTex) {
-        var hb2 = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.3), new THREE.MeshBasicMaterial({ map: sd.etaTex, toneMapped: false }));
-        hb2.rotation.y = Math.PI / 2; hb2.position.set(4.1, 7.9, 2.4); hall.add(hb2);
+        var hb2 = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 1.36), new THREE.MeshBasicMaterial({ map: sd.etaTex, toneMapped: false }));
+        hb2.position.set(0.6, 9.4, 8.86); hall.add(hb2);
       }
-      var hm = new THREE.Mesh(U.mergeGeoms(hb.map(function (gg2) { return gg2; })), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.12 }));
+      var hm = new THREE.Mesh(U.mergeGeoms(hb), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.12 }));
       hm.name = 'metro_hall'; scene.add(hm);
-      XF.world.addObb(px, pz, 8.4, 18.8, -ang, 5.95, 6.2, 'hall_floor');
-      [-4.2, 4.2].forEach(function (hx) {
-        var hw = sd.l2w(hx, 0);
-        XF.world.addObb(hw[0], hw[1], 0.2, 18.8, -ang, 6.2, 8.6, 'hall_glass');
+      // 透明玻璃（幕墙 / 栏板 / 天窗）：合并 1 个网格
+      var gm = new THREE.Mesh(U.mergeGeoms(gGlass), glassMat); gm.name = 'metro_hall_glass'; scene.add(gm);
+      // 大楼梯踏步（独立网格）
+      var sm = new THREE.Mesh(U.mergeGeoms(stairGs), new THREE.MeshStandardMaterial({ color: 0xb4c2cc, roughness: 0.62 }));
+      sm.name = 'metro_grand_stair'; hall.add(sm);
+      // ★ 此前 hall 组从未 scene.add，吊招牌与报时屏两台平面一直不可见
+      scene.add(hall);
+      // 碰撞：楼板 / 幕墙 / 端墙
+      var flW = sd.l2w(3.1, 0);
+      XF.world.addObb(flW[0], flW[1], 14.6, 18.8, -ang, 5.95, 6.2, 'hall_floor');
+      var gwA = sd.l2w(-4.2, 0), gwB = sd.l2w(AX, 0);
+      XF.world.addObb(gwA[0], gwA[1], 0.24, 18.8, -ang, 6.2, H1, 'hall_glass');
+      XF.world.addObb(gwB[0], gwB[1], 0.24, 18.8, -ang, 6.2, RY, 'hall_glass');
+      [-1, 1].forEach(function (sgn) {
+        var e1 = sd.l2w(3.9, sgn * 9.4), e2 = sd.l2w(-3.9, sgn * 9.4), e3 = sd.l2w(7.3, sgn * 9.4);
+        XF.world.addObb(e1[0], e1[1], 0.6, 0.24, -ang, 6.2, RY, 'hall_glass');
+        XF.world.addObb(e2[0], e2[1], 0.6, 0.24, -ang, 6.2, H1, 'hall_glass');
+        XF.world.addObb(e3[0], e3[1], 6.4, 0.24, -ang, 6.2, RY, 'hall_glass');
       });
       // 站厅交互：询问中心 + 购票中心（真的能买交通卡）
       if (XF.game && XF.game.registerInteractable) {
@@ -132,7 +240,7 @@
             });
           }
         });
-        var kw = sd.l2w(3.1, 2.4);
+        var kw = sd.l2w(9.1, 5.95);
         XF.game.registerInteractable({
           id: 'metro_ticket_' + idx, x: kw[0], z: kw[1], y: 6.2, r: 2.6, label: '购票中心 · 自动售票机',
           action: function () {
@@ -458,8 +566,14 @@
       // 外侧玻璃安全门/栏（+x 侧为远离轨道侧）
       var railMat = new THREE.MeshStandardMaterial({ color: 0xdfe8ee, roughness: 0.35, metalness: 0.55 });
       var glassMat = new THREE.MeshStandardMaterial({ color: 0x9fd8ee, transparent: true, opacity: 0.3, roughness: 0.12, metalness: 0.2, depthWrite: false });
-      var glass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.15, 39.2), glassMat); glass.position.set(4.05, 0.95, 0); plat.add(glass);
-      var railTop = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 39.4), railMat); railTop.position.set(4.05, 1.55, 0); plat.add(railTop);
+      // R69：站台外栏在 z -6.5..-3.6 留出大楼梯出口（对应站厅中庭大楼梯顶平台），其余分段加碰撞防跌落
+      [[-19.6, -6.5], [-3.6, 19.6]].forEach(function (seg) {
+        var sl = seg[1] - seg[0], sm = (seg[0] + seg[1]) / 2;
+        var g2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.15, sl), glassMat); g2.position.set(4.05, 0.95, sm); plat.add(g2);
+        var r2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, sl + 0.2), railMat); r2.position.set(4.05, 1.55, sm); plat.add(r2);
+        var rw = sd.l2w(4.05, sm);
+        XF.world.addObb(rw[0], rw[1], 0.3, sl, -ang, T.PLAT_Y, T.PLAT_Y + 1.5, 'rail_out');
+      });
       // 侧面半透明雨棚（只遮外侧半边，不再横在悬挂列车上）
       var roof = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.12, 39), glassMat); roof.position.set(2.35, 3.55, 0); plat.add(roof);
       [1.0, 3.7].forEach(function (cx) { [-17.5, -10.5, -3.5, 3.5, 10.5, 17.5].forEach(function (cz) { var col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 3.55, 8), railMat); col.position.set(cx, 1.9, cz); plat.add(col); }); });
@@ -966,6 +1080,25 @@
       var gcol = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(gpts), 28, 1.25, 8, false), matSilver);
       gcol.castShadow = true; g.add(gcol);
     }
+    // R69：广州塔式斜交网格 —— 20 根左旋 + 20 根右旋螺旋钢柱，从裙楼顶盘到观光层下沿（1 个 draw call）
+    (function () {
+      var NL = 20, Y0 = TOWER_BOTTOM + 4, Y1 = 250, TURNS = 0.42;
+      for (var dir = 0; dir < 2; dir++) {
+        var tgs = [];
+        for (var k = 0; k < NL; k++) {
+          var a0 = k / NL * Math.PI * 2, pts2 = [];
+          for (var s2 = 0; s2 <= 10; s2++) {
+            var u2 = s2 / 10, yy2 = Y0 + (Y1 - Y0) * u2;
+            var aa = a0 + (dir ? 1 : -1) * TURNS * Math.PI * 2 * u2;
+            var rr2 = radAt(yy2) + 0.8;
+            pts2.push(new THREE.Vector3(Math.cos(aa) * rr2, yy2, Math.sin(aa) * rr2));
+          }
+          tgs.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts2), 20, 0.24, 5, false));
+        }
+        var dgrid = new THREE.Mesh(U.mergeGeoms(tgs), matSilver);
+        dgrid.name = 'eye_diagrid_' + dir; g.add(dgrid);
+      }
+    })();
     // 塔身横向暖光带（每 4 层一圈，只亮前 3/4 高度，物理上是设备层/灯带）
     for (var lv = 4; lv < SEGS; lv += 4) {
       var ly = TOWER_BOTTOM + lv * SH;

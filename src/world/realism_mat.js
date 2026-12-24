@@ -39,11 +39,11 @@
     glazing: { scale: 0.75, str: 0.10, bump: 0.030, rough: 0.05 }
   };
   // 不透明表面统一粗糙度下限：杜绝「开材质包还是抛光塑料」的观感（玻璃/金属另有分支）
-  var ROUGH_FLOOR = { glazing: 0.46, metal: 0.38, fabric: 0.85, sand: 0.8 };
+  var ROUGH_FLOOR = { glazing: 0.34, metal: 0.40, fabric: 0.85, sand: 0.8 };
   var ROUGH_DEFAULT = 0.66;
 
-  // 只给这些材质挂环境反射（强度）
-  var ENV_I = { glass: 1.55, water: 1.30, metal: 1.05, chrome: 1.5 };
+  // 只给这些材质挂环境反射（强度）；R69：整体降档，除玻璃/金属/水面外一律不反光（修「抹油」）
+  var ENV_I = { glass: 1.0, glassLite: 0.5, water: 1.1, metal: 0.8, chrome: 0.95 };
 
   // ---------- 工具 ----------
   function hexToHSL(hex) {
@@ -262,8 +262,11 @@
     if (!FX || !FX.registerEnv || m.userData.rlEnv) return;
     m.userData.rlEnv = type;
     if (type === 'glass' || type === 'water') {
-      m.roughness = Math.min(m.roughness === undefined ? 0.1 : m.roughness, 0.09);
-      if (type === 'water') m.roughness = Math.min(m.roughness, 0.06);
+      m.roughness = Math.min(Math.max(m.roughness === undefined ? 0.08 : m.roughness, 0.04), 0.12);
+      if (type === 'water') m.roughness = Math.max(0.03, Math.min(m.roughness, 0.06));
+    } else if (type === 'glassLite') {
+      // 带贴图的幕墙：只保留轻微环境光，粗糙度不低于 0.3，避免整面楼像抹了油
+      m.roughness = Math.max(m.roughness === undefined ? 0.4 : m.roughness, 0.3);
     }
     FX.registerEnv(m, ENV_I[type] || 1.0);
     RL.stats.env++;
@@ -319,8 +322,13 @@
         var ht = classify(m, o, hint);
         m.userData.rlSeen = true;
         if (ht === 'glass' || ht === 'glazing') {
-          // 贴图做的幕墙：补环境反射，玻璃才有「从外面能看到天」的镜面感
-          addEnv(m, 'glass');
+          // R69 去油：只有本来就是真镜面（原始 roughness<0.35）的贴图幕墙才给强反射；
+          // 蓝灰贴图立面（砖/石/涂料）只给玻璃轻反射 + 法线起伏，不再整面变成油光镜面
+          if ((m.roughness === undefined ? 0.8 : m.roughness) < 0.35 && (m.metalness || 0) < 0.5) addEnv(m, 'glass');
+          else {
+            addEnv(m, 'glassLite');
+            if (m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile) upgradeMaterial(m, 'glazing', { bumpOnly: true });
+          }
         } else if (ht && ht !== 'water' && ht !== 'metal' &&
           m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile) {
           upgradeMaterial(m, ht, { bumpOnly: true });
@@ -358,28 +366,27 @@
       } catch (eT) { }
       // 半透明：玻璃 / 水面 → 只加环境反射
       if (m.transparent && m.opacity < 0.93) {
-        var tr = (m.roughness !== undefined && m.roughness > 0.5) ? null : ((m.color && origHex(m.color) > 0 && hexToHSL(origHex(m.color)).h > 0.42 && hexToHSL(origHex(m.color)).h < 0.68) ? 'water' : 'glass');
-        if (tr) addEnv(m, tr);
+        // 半透明只认真正的玻璃/水面：粗糙（>0.3）或非蓝青色的一律不挂环境反射
+        var cH = m.color ? hexToHSL(origHex(m.color)) : null;
+        var r0 = m.roughness === undefined ? 0.08 : m.roughness;
+        if (cH && r0 <= 0.3 && cH.h > 0.42 && cH.h < 0.68) addEnv(m, (cH.s > 0.25 && cH.h > 0.45) ? 'water' : 'glass');
         return;
       }
       var type = classify(m, o, hint);
       if (hadMap && !type) type = 'plaster';
       if (!type) { RL.stats.skipped++; return; }
       if (type === 'glass') {
-        // 不透明却被分类成玻璃：真正镜面（粗糙度极低）的只加反射，其余按幕墙玻璃升级
+        // 不透明却被分类成玻璃：只有真正镜面（粗糙度极低）的才给反射；其余按哑光抹灰处理
         if ((m.roughness === undefined ? 0.8 : m.roughness) < 0.3) { addEnv(m, 'glass'); return; }
-        type = 'glazing';
+        type = 'plaster';
       } else if (type === 'water') {
         type = 'plaster';
       }
       if (upgradeMaterial(m, type)) {
         count++;
-        if (type === 'glazing') addEnv(m, 'glass');
-        else if (ENV_I[type] && type === 'metal' && (m.roughness === undefined || m.roughness < 0.55)) addEnv(m, 'metal');
-        else if (type === 'paving' || type === 'stone' || type === 'plaster') {
-          // 抛光石材/亮面地砖：粗糙度很低时给一点反射
-          if ((m.roughness !== undefined && m.roughness < 0.34) || (m.metalness || 0) > 0.35) addEnv(m, 'chrome');
-        }
+        if (type === 'glazing') addEnv(m, 'glassLite');
+        else if (type === 'metal' && (m.roughness === undefined || m.roughness < 0.55)) addEnv(m, 'metal');
+        // R69：删除 paving/stone/plaster 的低粗糙度 chrome 反射分支 —— 「抹油」观感的主要来源
       }
     });
     return count;
