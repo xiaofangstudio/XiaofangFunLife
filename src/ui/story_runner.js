@@ -33,7 +33,10 @@
     if (rec) return rec;
     var scene = XF.engine && XF.engine.scene; if (!scene || !XF.actors || !XF.actors.createFromProfile) return null;
     try {
-      rec = Nn.spawn(scene, id, 0, 0, { ry: 0, y: 0.06, actor: XF.actors.createFromProfile(id), label: npcName(id), noLabel: false });
+      // R95：跳过开场（?skip=1）时 open_* 接站演员尚未生成，按真身档案临时补建，
+      // 由 _hideTemp 在章节结束时回收，真家人始终不必离开自己的家。
+      var base = id.indexOf('open_') === 0 ? id.slice(5) : id;
+      rec = Nn.spawn(scene, id, 0, 0, { ry: 0, y: 0.06, actor: XF.actors.createFromProfile(base), label: npcName(base), noLabel: base !== id });
       rec.hidden = true; rec.group.visible = false;
       ST._tempNpcs[id] = true;
     } catch (e) { rec = null; }
@@ -49,9 +52,16 @@
     }
     ST._origHome = {};
   };
+  // R95：第一章接站演出由 boot.js 的一次性 open_* 演员负责；真实家人留在家里过自己的日程，
+  // 剧情布场时若指名了这四位，就改派 open_* 演员，避免把真家人从家里拉到车站/跟在玩家身边。
+  var OPEN_ALIAS = { mom: 'open_mom', dad: 'open_dad', fangjia: 'open_fangjia', fangqi: 'open_fangqi' };
+  function stageId(id, ch0) {
+    if (ch0 && OPEN_ALIAS[id]) return OPEN_ALIAS[id];
+    return id;
+  }
   ST._castFor = function (o) {
     var ch = Story.chapters[this.chapterIdx]; if (!ch) return [];
-    var base = [];
+    var ch0 = this.chapterIdx === 0, base = [];
     // R47：以前每章把 autoCast（全章说过话的人，常含爸妈/姐姐/妹妹/方方）在每一个目标点全部摆到玩家身边，
     // 造成“全家一直跟着小方”的观感。现在：只有显式声明 ch.cast 的章节才常驻驻场；
     // 纯 autoCast 章节只为“当前这句对白里真正开口的人”布场，其余人回自己家/过自己的生活。
@@ -71,13 +81,20 @@
         if (typeof c === 'string') c = { id: c };
         if (map[c.id] !== undefined) out[map[c.id]] = c; else { map[c.id] = out.length; out.push(c); }
       });
-      return out;
+      base = out;
     }
-    return base;
+    return base.map(function (c) {
+      if (!c || !c.id) return c;
+      var nid = stageId(c.id, ch0);
+      if (nid === c.id) return c;
+      var copy = {}; for (var k in c) if (Object.prototype.hasOwnProperty.call(c, k)) copy[k] = c[k];
+      copy.id = nid; return copy;
+    });
   };
   ST._stageFor = function (anchor, skipNpc, o) {
     var list = this._castFor(o); if (!list.length) return;
     var Nn = N(); if (!Nn) return;
+    skipNpc = stageId(skipNpc, this.chapterIdx === 0);
     var P0 = P(), I = XF.world && XF.world.interiors;
     var ch = Story.chapters[this.chapterIdx];
     var roomId = (anchor && anchor.room) || (ch && ch.castRoom) || null;
@@ -144,6 +161,26 @@
         if (d < (it.r || 2.6) && d < bd) { bd = d; best = it; }
       }
       if (best) return best;
+      // B2：进了室内而当前主线不在本室时，在室内出口保留「推门出去 · 继续主线」提示，别让主线提示消失
+      var oo = ST.currentObjective();
+      if (curId && ST.active && !ST.freeRoam && !ST.busy && oo && (!oo.room || oo.room !== curId)) {
+        var Ii = XF.world.interiors, def = Ii && Ii.list ? Ii.list[curId] : null, org = def && def.origin;
+        var ex = null;
+        for (var j = 0; j < list.length; j++) {
+          var s0 = list[j];
+          if (s0 && s0.interior === curId && (s0._spotAct === 'exit' || s0.action === 'exit' || /离开|出去/.test(s0.label || ''))) { ex = s0; break; }
+        }
+        var exx = ex ? ex.x : (org ? org.x + ((def.entry && def.entry.x) || 0) : P0.x);
+        var exz = ex ? ex.z : (org ? org.z + ((def.entry && def.entry.z) || 0) : P0.z);
+        var exr = ex ? (ex.r || 2.6) + 0.5 : 3.0;
+        var dxe = P0.x - exx, dze = P0.z - exz;
+        if (dxe * dxe + dze * dze <= exr * exr) {
+          return {
+            id: 'story_exit_hint', x: exx, z: exz, r: exr, label: '推门出去 · 继续主线',
+            action: function () { try { if (Ii && Ii.exit) Ii.exit(); } catch (e) { } toast('继续主线：' + (oo.text || '')); }
+          };
+        }
+      }
       return orig.call(this);
     };
   }
@@ -223,24 +260,34 @@
     var tr = XF.world && XF.world.transit;
     if (!tr || !tr.stations) return;
     function st(id) { for (var i = 0; i < tr.stations.length; i++) if (tr.stations[i].id === id) return tr.stations[i]; return null; }
+    // 榕树湾站（story_places.js 独立小站：站房 -760,780 实体 13.6×9.6；站台在 X+8.2=-751.8 高架 y=gy+12.3）
+    var bgy = (XF.world && XF.world.terrain && XF.world.terrain.heightAt) ? XF.world.terrain.heightAt(-760, 780) : 0.1;
+    function res(o) {
+      if (o.banyan) {
+        if (o.banyan === 'plat') { o.x = -751; o.z = 785; o.yMin = o.yMin || (bgy + 11.5); o.y = bgy + 12.4; }
+        else if (o.banyan === 'gate') { o.x = -760; o.z = 785.8; o.yMin = o.yMin || 0; }
+        else { o.x = -760; o.z = 787.2; o.yMin = o.yMin || 0; }
+        return;
+      }
+      if (!o.plat && !o.lobby && !o.gate && !o.stair) return;
+      var s = st(o.plat || o.lobby || o.gate || o.stair);
+      if (!s) return;
+      var sa = Math.sin(s.angle), ca = Math.cos(s.angle);
+      if (o.plat) { o.x = s.px; o.z = s.pz; o.yMin = o.yMin || 11.6; o.y = o.y || 12.46; }
+      else if (o.lobby) {
+        // 站厅锚点 → 1F 非付费区（闸机入口前，z=8.5；付费区封闭后站厅引导以闸机前为主）
+        o.x = s.px + 8.5 * sa; o.z = s.pz + 8.5 * ca; o.yMin = o.yMin || 6.2;
+      }
+      else {
+        // 站台本地坐标：+z 沿轨道切线；闸机在 1F 站厅入口 z=7.6（用真实 gateGate 世界坐标），楼梯口在 A 塔地面门
+        if (o.gate) { o.x = s.gateGate ? s.gateGate.x : (s.px + 7.6 * sa); o.z = s.gateGate ? s.gateGate.z : (s.pz + 7.6 * ca); o.yMin = o.yMin || 6.2; }
+        else if (o.stair) { o.x = s.px + 15.5 * sa; o.z = s.pz + 15.5 * ca; o.yMin = o.yMin || 0; }
+        else { o.x = s.px + 17 * sa; o.z = s.pz + 17 * ca; }
+      }
+    }
     Story.chapters.forEach(function (ch) {
-      (ch.objectives || []).forEach(function (o) {
-        if (!o.plat && !o.lobby && !o.gate && !o.stair) return;
-        var s = st(o.plat || o.lobby || o.gate || o.stair);
-        if (!s) return;
-        var sa = Math.sin(s.angle), ca = Math.cos(s.angle);
-        if (o.plat) { o.x = s.px; o.z = s.pz; o.yMin = o.yMin || 11.6; }
-        else if (o.lobby) {
-          // R33：站厅锚点 → 1F 站厅中部（双塔站体）
-          o.x = s.px + 4 * sa; o.z = s.pz + 4 * ca; o.yMin = o.yMin || 6.2;
-        }
-        else {
-          // 站台本地坐标：+z 沿轨道切线；闸机在 1F 站厅 z=-4.5，楼梯口在 A 塔地面门
-          if (o.gate) { o.x = s.px - 4.5 * sa; o.z = s.pz - 4.5 * ca; o.yMin = o.yMin || 6.2; }
-          else if (o.stair) { o.x = s.px + 15.5 * sa; o.z = s.pz + 15.5 * ca; o.yMin = o.yMin || 0; }
-          else { o.x = s.px + 17 * sa; o.z = s.pz + 17 * ca; }
-        }
-      });
+      res(ch.start);
+      (ch.objectives || []).forEach(res);
     });
   };
 
@@ -346,44 +393,62 @@
     var curId = cur ? cur.id : null;
     return o && o.room ? curId === o.room : !curId;
   }
+  // 错层提示：目标在楼上时不静默失败
+  function floorHint(o) {
+    if (o && o.yMin && P() && P().y < o.yMin - 0.4) { toast('目标在楼上：请乘电梯 / 走楼梯上楼'); return true; }
+    return false;
+  }
+  // 执行「查看/使用」目标（按 E 或走到位自动触发共用）
+  function fireUse(o) {
+    if (!ST.active || ST.busy || ST.freeRoam) return false;
+    if (ST.currentObjective() !== o) return false;
+    if (D() && D().isOpen()) return false;
+    if (!inRoom(o)) return false;
+    if (floorHint(o)) return false;
+    // 过闸目标：剧情推进到“刷卡进站”这一步时，同步把该站闸机真的打开
+    if (o.gate && XF.world && XF.world.transit && XF.world.transit.openGate) {
+      var trG = XF.world.transit;
+      for (var gi = 0; gi < trG.stations.length; gi++) if (trG.stations[gi].id === o.gate) { trG.openGate(trG.stations[gi]); break; }
+    }
+    sfx('ui');
+    ST._faceCast(o);
+    ST.say(o.dlg, function () { if (ST.currentObjective() === o) ST.completeObjective(o); });
+    return true;
+  }
   // 走近按 E 触发一段（带选项的）对话
   function addUseInteractable(o) {
     var G0 = G(); if (!G0) return;
     if (ST._useIt) { var i = G0.interactables.indexOf(ST._useIt); if (i >= 0) G0.interactables.splice(i, 1); }
     var it = {
-      id: 'story_use', x: o.x, z: o.z, r: (o.r || 3.2) + 0.9, label: o.label || '查看', interior: o.room || undefined,
-      action: function () {
-        if (!ST.active || ST.busy || ST.freeRoam) return;
-        if (ST.currentObjective() !== o) return;
-        if (D() && D().isOpen()) return;
-        if (!inRoom(o)) return;
-        if (o.yMin && P() && P().y < o.yMin - 0.4) return;
-        sfx('ui');
-        ST._faceCast(o);
-        ST.say(o.dlg, function () { if (ST.currentObjective() === o) ST.completeObjective(o); });
-      }
+      id: 'story_use', x: o.x, z: o.z, r: (o.r || 3.2) + 0.9, label: o.label || '查看', interior: o.room || undefined, yMin: o.yMin,
+      action: function () { fireUse(o); }
     };
     ST._useIt = it; G0.registerInteractable(it); dynAdd(it);
+  }
+  // 干一次活（按 E 加速 / 到位自动累计共用）
+  function tickWork(o, it) {
+    var cur = ST.currentObjective();
+    if (!cur || cur !== o || !ST.active || ST.busy || ST.freeRoam) return false;
+    if (!inRoom(o)) return false;
+    if (floorHint(o)) return false;
+    ST.progress.work = (ST.progress.work || 0) + 1;
+    sfx('ui');
+    if (ST.progress.work === 1 && o.flavor) toast(o.flavor);
+    if (it) it.label = o.label + '（' + Math.min(ST.progress.work, o.count) + '/' + o.count + '）';
+    if (HUD()) HUD().setQuest(ST._questData());
+    if (ST.progress.work >= o.count) {
+      sfx('chime'); toast('完成：<b>' + o.text + '</b>', true);
+      ST.completeObjective(o);
+      return true;
+    }
+    return false;
   }
   function addWorkInteractable(o) {
     var G0 = G(); if (!G0) return;
     if (ST._workIt) { var i = G0.interactables.indexOf(ST._workIt); if (i >= 0) G0.interactables.splice(i, 1); }
     var it = {
-      id: 'story_work', x: o.x, z: o.z, r: (o.r || 5) + 1.2, label: o.label + '（0/' + o.count + '）', interior: o.room || undefined,
-      action: function () {
-        var cur = ST.currentObjective();
-        if (!cur || cur !== o || !ST.active || ST.busy) return;
-        if (!inRoom(o)) return;
-        ST.progress.work = (ST.progress.work || 0) + 1;
-        sfx('ui');
-        if (ST.progress.work === 1 && o.flavor) toast(o.flavor);
-        it.label = o.label + '（' + Math.min(ST.progress.work, o.count) + '/' + o.count + '）';
-        if (HUD()) HUD().setQuest(ST._questData());
-        if (ST.progress.work >= o.count) {
-          sfx('chime'); toast('完成：<b>' + o.text + '</b>', true);
-          ST.completeObjective(o);
-        }
-      }
+      id: 'story_work', x: o.x, z: o.z, r: (o.r || 5) + 1.2, label: o.label + '（0/' + o.count + '）', interior: o.room || undefined, yMin: o.yMin,
+      action: function () { tickWork(o, it); }
     };
     ST._workIt = it; G0.registerInteractable(it); dynAdd(it);
   }
@@ -391,8 +456,8 @@
     var G0 = G(); if (!G0) return;
     if (ST._talkIt) { var i = G0.interactables.indexOf(ST._talkIt); if (i >= 0) G0.interactables.splice(i, 1); }
     var it = {
-      id: 'story_talk', x: o.x, z: o.z, r: Math.max(3.4, o.r || 4) + 0.9, label: '和 ' + name + ' 交谈', interior: o.room || undefined,
-      action: function () { if (!inRoom(o)) return; ST.talkTo(o.npc); }
+      id: 'story_talk', x: o.x, z: o.z, r: Math.max(3.4, o.r || 4) + 0.9, label: '和 ' + name + ' 交谈', interior: o.room || undefined, yMin: o.yMin,
+      action: function () { if (!inRoom(o)) return; if (floorHint(o)) return; ST.talkTo(o.npc); }
     };
     ST._talkIt = it; G0.registerInteractable(it); dynAdd(it);
   }
@@ -401,13 +466,15 @@
   ST._enterRoam = function (o) {
     var G0 = G(); if (!G0) return;
     var self = this;
-    ST._roam = { obj: o, visited: {}, total: (o.spots || []).length };
+    // armed：玩家先走出过「回到主线」范围才武装自动触发，避免刚进入 roam（人还站在主线点）被 0.4s 直接跳过
+    ST._roam = { obj: o, visited: {}, total: (o.spots || []).length, armed: false, dwell: 0 };
     // 回到主线的标记
     var back = dynAdd({
-      id: 'story_roam_back', x: o.x, z: o.z, r: (o.r || 4) + 1.0, label: o.backLabel || '继续主线', interior: o.room || undefined,
+      id: 'story_roam_back', x: o.x, z: o.z, r: (o.r || 4) + 1.0, label: o.backLabel || '继续主线', interior: o.room || undefined, yMin: o.yMin,
       action: function () {
         if (!ST.active || ST.busy || ST.freeRoam || ST.currentObjective() !== o || (D() && D().isOpen())) return;
         if (!inRoom(o)) return;
+        if (floorHint(o)) return;
         sfx('ui'); ST._faceCast(o);
         ST.say(o.dlg, function () { if (ST.currentObjective() === o) ST.completeObjective(o); });
       }
@@ -415,10 +482,11 @@
     ST._roamIts.push(back);
     (o.spots || []).forEach(function (sp, i) {
       var it = dynAdd({
-        id: 'story_roam_s' + i, x: sp.x, z: sp.z, r: sp.r || 2.8, label: sp.label, interior: sp.room || o.room || undefined,
+        id: 'story_roam_s' + i, x: sp.x, z: sp.z, r: sp.r || 2.8, label: sp.label, interior: sp.room || o.room || undefined, yMin: sp.yMin !== undefined ? sp.yMin : o.yMin,
         action: function () {
           if (!ST.active || ST.busy || ST.freeRoam || ST.currentObjective() !== o || (D() && D().isOpen())) return;
           if (!inRoom(sp)) return;
+          if (floorHint(sp)) return;
           sfx('ui');
           ST.say(sp.dlg, function () {
             var rm = ST._roam; if (!rm || rm.obj !== o || rm.visited[i]) return;
@@ -448,13 +516,13 @@
       if (C.setWeather) C.setWeather(ch.wx || 'sunny', true);
     }
     if (!Nn) return;
-    // 第一章：按小说原文——小方一行刚下 G-7 次「信风号」，爸妈（刘方伟、周方零）等在方岛中央车站出站口接站人群最前面
+    // R95：第一章接站由 boot.js 的一次性 open_* 演员演出（已就位、对话结束即退场），
+    // 这里不再把真家人搬到车站、也不隐藏 open_*；真家人各归各家，由 familyLife 按日程过自己的生活。
     if (idx === 0) {
-      ['open_mom', 'open_dad', 'open_fangjia', 'open_fangqi'].forEach(function (id) { if (Nn.get(id)) Nn.setVisible(id, false); });
-      put('mom', 7.2, -776, 0.2, 0.08, true);
-      put('dad', 12.4, -777, 0.2, -0.1, true);
-      put('fangjia', 7.2, -770, 0.2, 0.45, true);
-      put('fangqi', 14.9, -771, 0.2, -0.55, true);
+      put('mom', -551.8, 995.3, 0.06, Math.PI, true);
+      put('dad', -562.4, 1001.6, 0.06, 0.6, true);
+      put('fangjia', -568.5, 1006.5, 0.06, 1.2, true);
+      put('fangqi', -563.2, 1005.4, 4.54, 0.6, true);
       put('fangfang', -492, 982, 0.06, Math.PI, true);
       put('lingyue', -430, 428, 0.06, 2.4, true);
       put('teacher', 620, -600, 0.06, 0.2, true);
@@ -638,12 +706,48 @@
     }
     g.setNav({ x: pt.x, z: pt.z, name: (o && o.locName) || (o && o.text) || '剧情目标', chapter: true });
   };
+  // 当前是否有弹窗/界面遮挡（自动触发需等待）
+  function uiBlocking() {
+    if ((D() && D().isOpen()) || (XF.ui.minigames && XF.ui.minigames.open) || (XF.ui.cutscene && XF.ui.cutscene.active) || (XF.ui.os && XF.ui.os.vis)) return true;
+    if (XF.ui.phone && XF.ui.phone.open) return true;
+    if (XF.ui.map && XF.ui.map.vis) return true;
+    if (XF.ui.settings && XF.ui.settings.vis) return true;
+    return false;
+  }
+  // 收集点可站校验：落在建筑/实体里的点自动挪到最近的可站地面（最远 8m）
+  function nudgeCollectPoints(o) {
+    var P0 = P();
+    if (!P0 || !P0.solidAt || !P0.supportHeight || !o || !o.points) return;
+    if (XF.world && XF.world.interiors && XF.world.interiors.current) return;
+    for (var i = 0; i < o.points.length; i++) {
+      var pt = o.points[i]; if (!pt) continue;
+      var basePy = (pt.yMin || 0) + 1.2;
+      var freeAt = function (x, z) {
+        var gy = P0.supportHeight(x, z, basePy);
+        if (gy < -0.2) return null;              // 海里 / 泳池底不算
+        if (P0.solidAt(x, gy + 0.9, z, 0.35)) return null;
+        return gy;
+      };
+      if (freeAt(pt.x, pt.z) !== null) continue;
+      var found = null;
+      for (var rad = 0.6; rad <= 8.01 && !found; rad += 0.6) {
+        var steps = Math.max(8, Math.round(rad * 8));
+        for (var k = 0; k < steps; k++) {
+          var a = (k / steps) * Math.PI * 2;
+          var nx = pt.x + Math.cos(a) * rad, nz = pt.z + Math.sin(a) * rad;
+          if (freeAt(nx, nz) !== null) { found = { x: nx, z: nz }; break; }
+        }
+      }
+      if (found) { pt.x = found.x; pt.z = found.z; }
+    }
+  }
   ST.beginObjective = function () {
     removeDynamic();
     var o = this.currentObjective();
     if (!o) { this.endChapter(); return; }
     this.progress = { got: 0, taken: [], work: 0 };
     this._mini = null; this._dialogPending = null;
+    this._dwell = 0; this._workT = 0; this._floorT = 0;
     var self = this, stamp = this._objStamp, P0 = P();
     if (HUD()) HUD().setQuest(this._questData());
     this.syncNav();
@@ -660,11 +764,15 @@
       var rec = N() && N().get(o.npc);
       if (rec) {
         if (!ST._origHome[o.npc] && !ST._tempNpcs[o.npc]) ST._origHome[o.npc] = { x: rec.homeX, z: rec.homeZ, ry: rec.ry, y: rec.baseY, follow: rec.followY };
-        var wasVis = rec.group.visible;
         N().setVisible(o.npc, true);
-        var y = o.room ? 0.12 : (o.yMin ? 4.56 : undefined);
+        // T1：直接摆到目标点（不再直线 walkTo 穿墙），y 取真实地面/楼板高度
+        var ty;
+        if (o.room) ty = 0.12;
+        else if (P() && P().supportHeight) ty = P().supportHeight(o.x, o.z, (o.yMin || 0) + 1.2) + 0.06;
+        else ty = undefined;
         var ry2 = Math.atan2((P() ? P().x : o.x) - o.x, (P() ? P().z : o.z) - o.z);
-        if (!(wasVis && N().walkTo && N().walkTo(o.npc, o.x, o.z, ry2, y))) N().place(o.npc, o.x, o.z, ry2, y);
+        N().place(o.npc, o.x, o.z, ry2, ty);
+        if (N().facePlayer) N().facePlayer(o.npc);
       }
       addTalkInteractable(o, npcName(o.npc));
     } else if (o.type === 'work') {
@@ -676,7 +784,9 @@
     } else if (o.type === 'minigame') {
       this._mini = { obj: o, wait: 1.4, stamp: stamp };
     } else if (o.type === 'collect') {
-      this.progress.taken = o.points.map(function () { return false; });
+      if (o.points && o.points.length) nudgeCollectPoints(o);
+      this.progress.taken = (o.points || []).map(function () { return false; });
+      if (o.points) o.total = o.points.length;
       buildCollectVisuals(o);
     }
   };
@@ -837,16 +947,34 @@
     this.openingActive = true; this.active = false;
     if (XF.ui.hud) XF.ui.hud.setVisible(false);
     P0.hidden = true;
-    if (sky && sky.cloudSea) sky.cloudSea.visible = false;
-    var CAR = tr.CAR, sx = CAR.x, sy = CAR.y, sz = CAR.z;
-    var seats = [['open_fangqi', -2.7], ['open_fangjia', -1.3]];
-    seats.forEach(function (s) { if (Nn.get(s[0])) { Nn.place(s[0], sx + s[1], sz - 1.22, 0.06, sy + 0.60); Nn.setVisible(s[0], true); } });
+    if (sky && sky.cloudSea) sky.cloudSea.visible = true;
+    // R95：开场过场改用云上中转站三号站台的真·信风号实拍——真车厢、真座椅、真车窗（窗外是真云海/云团）
+    // 车体局部坐标 → 世界：X = S.x + home + 位移dx + 局部z；Z = S.z + 40 - 局部x；Y = S.y + 6.6 + 局部y
+    var S = tr.SKY || { x: 3000, y: 320, z: 3000 };
+    var home = tr.skyTrainHome || 96;
+    function W(lx, ly, lz, dx) { return [S.x + home + (dx || 0) + lz, S.y + 6.6 + ly, S.z + 40 - lx]; }
+    var moveTrain = function (dx) { if (tr.skyTrain) tr.skyTrain.position.x = home + dx; };
+    // 方琪、方佳坐进北侧靠窗座椅，面向车头（窗外即云海；座椅坐面高 0.575，按坐姿把腰落在座面上）
+    var seatY = S.y + 6.6 + 0.575 - 0.74;
+    [['open_fangqi', -12.48], ['open_fangjia', -13.52]].forEach(function (s) {
+      var p = W(-1.05, 0, s[1]);
+      if (Nn.get(s[0])) { Nn.place(s[0], p[0], p[2], Math.PI / 2, seatY); Nn.setVisible(s[0], true); }
+    });
     ['open_mom', 'open_dad'].forEach(function (id) { if (Nn.get(id)) Nn.setVisible(id, false); });
     var shots = [
-      { dur: 6.2, from: [sx + 2.75, sy + 1.50, sz + 0.62], to: [sx + 2.05, sy + 1.44, sz + 0.42], lookFrom: [sx - 0.8, sy + 1.02, sz - 1.35], lookTo: [sx - 1.6, sy + 0.96, sz - 1.42], fov: 46, ease: 'out',
-        sub: [{ t: 0.5, d: 2.6, spk: '方琪', text: '哥哥你看那朵云！像不像一大团棉花糖？', kind: 'say' }, { t: 3.3, d: 2.2, spk: '小方', text: '像。还是刚出炉的那种。', kind: 'thought' }], sfx: 'wind' },
-      { dur: 5.6, from: [sx + 2.0, sy + 1.46, sz + 0.55], to: [sx + 2.7, sy + 1.42, sz + 0.36], lookFrom: [sx - 0.2, sy + 2.1, sz - 9.0], lookTo: [sx + 1.4, sy + 2.2, sz - 9.0], fov: 48, ease: 'linear',
-        sub: [{ t: 0.4, d: 3.0, spk: '', text: '真空管道像一条透明的巨龙，架在天空与云层之间，被阳光镀上一圈金边。', kind: 'narr' }, { t: 3.7, d: 2.4, spk: '', text: '偶尔有银蓝色的流光从管道深处掠过，快得只剩一道线。', kind: 'narr' }] },
+      { dur: 6.2, from: W(0.55, 1.36, -9.9), to: W(0.38, 1.32, -10.9), lookFrom: W(-0.7, 1.3, -12.7), lookTo: W(-0.95, 1.26, -13.0), fov: 46, ease: 'out',
+        sub: [{ t: 0.5, d: 2.6, spk: '方琪', text: '哥哥你看那朵云！像不像一大团棉花糖？', kind: 'say' }, { t: 3.3, d: 2.2, spk: '小方', text: '像。还是刚出炉的那种。', kind: 'thought' }], sfx: 'wind',
+        onStart: function () { moveTrain(0); } },
+      { dur: 5.8, from: W(-0.58, 1.46, -11.55), to: W(-0.58, 1.46, -11.05), lookFrom: W(-2.9, 1.95, -9.4), lookTo: W(-2.9, 1.95, -8.5), fov: 48, ease: 'linear',
+        sub: [{ t: 0.5, d: 3.0, spk: '', text: '信风号滑出三号站台，钻进透明的真空管道——脚下就是一整片翻涌的云海。', kind: 'narr' }, { t: 3.8, d: 2.2, spk: '小方', text: '真的在云上面跑……方岛，是什么样子？', kind: 'thought' }],
+        onStart: function () { moveTrain(0); },
+        onUpdate: function (p, e) {
+          // 镜头挂在行驶中的真车厢里，看窗外云团迎面掠过（真车真窗实拍）
+          var dx = e * 112; moveTrain(dx);
+          var cam = XF.engine.camera, cp = W(-0.58, 1.46, -11.55 + 0.5 * e, dx), lk = W(-2.9, 1.95, -9.4 + 0.9 * e, dx);
+          cam.position.set(cp[0], cp[1], cp[2]); cam.lookAt(lk[0], lk[1], lk[2]);
+        },
+        onEnd: function () { moveTrain(0); } },
       { dur: 6.8, from: [-560, 470, -420], to: [-330, 250, -210], lookFrom: [155, 30, 275], lookTo: [155, 10, 275], fov: 52, ease: 'out',
         sub: [{ t: 0.6, d: 3.0, spk: '', text: '云开雾散——方岛。', kind: 'narr' }, { t: 3.9, d: 2.8, spk: '小方', text: '方岛之眼……三百多米。', kind: 'thought' }],
         onStart: function () { if (sky && sky.cloudSea) sky.cloudSea.visible = false; C.setTime(8, 45); if (XF.game && XF.game.setSkyZone) XF.game.setSkyZone(false); } },
@@ -856,6 +984,7 @@
     var cleanup = function () {
       ['open_fangqi', 'open_fangjia', 'open_mom', 'open_dad'].forEach(function (id) { if (Nn.get(id)) Nn.setVisible(id, false); });
       if (sky && sky.cloudSea) sky.cloudSea.visible = false;
+      moveTrain(0);
       self.openingActive = false;
       if (XF.engine) XF.engine.settings.fov = 62;
       onDone && onDone();
@@ -887,7 +1016,7 @@
     if (this.busy) { return; }
     if (!this.active || this.freeRoam || this.openingActive) return;
     var o = this.currentObjective(); if (!o) return;
-    if ((D() && D().isOpen()) || (XF.ui.minigames && XF.ui.minigames.open) || (XF.ui.cutscene && XF.ui.cutscene.active) || (XF.ui.os && XF.ui.os.vis)) return;
+    if ((D() && D().isOpen()) || (XF.ui.minigames && XF.ui.minigames.open) || (XF.ui.cutscene && XF.ui.cutscene.active) || (XF.ui.os && XF.ui.os.vis)) { this._dwell = 0; this._workT = 0; return; }
     var P0 = P(), I = XF.world.interiors, cur = I && I.current ? I.current.id : null;
     // 延迟自动开场/过场对话
     if (this._dialogPending) {
@@ -913,6 +1042,11 @@
       return;
     }
     if (!P0 || P0.hidden) return;
+    function inSpot(x, z, r, yMin, room) {
+      if (room) { if (cur !== room) return false; } else if (cur) return false;
+      if (yMin && P0.y < yMin) return false;
+      var dx = P0.x - x, dz = P0.z - z; return dx * dx + dz * dz <= r * r;
+    }
     // 章内自由探索：若玩家误从教室门走出去，自动送回教室的探索区，避免卡关
     if (o.type === 'roam' && o.room && cur !== o.room) {
       var IW = I && I.list ? I.list[o.room] : null;
@@ -924,12 +1058,15 @@
       }
       return;
     }
-    if (o.type === 'roam') return;
-    function inSpot(x, z, r, yMin, room) {
-      if (room) { if (cur !== room) return false; } else if (cur) return false;
-      if (yMin && P0.y < yMin) return false;
-      var dx = P0.x - x, dz = P0.z - z; return dx * dx + dz * dz <= r * r;
-    }
+    // 错层提示：人在目标水平范围但不在同一层 → 每 4s 提示一次（不占交互、不挡电梯/楼梯）
+    if (o.yMin && o.x !== undefined && P0.y < o.yMin - 0.4) {
+      var hy = Math.hypot(P0.x - o.x, P0.z - o.z);
+      if (hy <= Math.max(o.r || 6, 6) + 2) {
+        this._floorT = (this._floorT || 0) - dt;
+        if (this._floorT <= 0) { this._floorT = 4.0; toast('目标在楼上：请乘电梯 / 走楼梯上楼'); }
+      }
+    } else this._floorT = 0;
+    if (uiBlocking()) { this._dwell = 0; this._workT = 0; return; }
     if (o.type === 'goto') {
       if (inSpot(o.x, o.z, o.r || 6, o.yMin, o.room)) { sfx('ui'); this.completeObjective(o); }
     } else if (o.type === 'visit') {
@@ -937,10 +1074,30 @@
         if (o.flavor) toast(o.flavor);
         sfx('chime'); this.completeObjective(o);
       }
+    } else if (o.type === 'use') {
+      // 到达即触发：走进目标范围静置 0.4s 自动执行；按 E 可提前
+      var uR = (o.r || 3.2) + 0.9;
+      if (inSpot(o.x, o.z, uR, o.yMin, o.room)) {
+        this._dwell = (this._dwell || 0) + dt;
+        if (this._dwell >= 0.4) { this._dwell = 0; fireUse(o); }
+      } else this._dwell = 0;
+    } else if (o.type === 'work') {
+      // 到位自动干活：进入范围后每 0.35s +1；按 E 可加速
+      var wR = (o.r || 5) + 1.2;
+      if (inSpot(o.x, o.z, wR, o.yMin, o.room)) {
+        this._workT = (this._workT || 0) + dt;
+        if (this._workT >= 0.35) {
+          this._workT -= 0.35;
+          if (tickWork(o, ST._workIt)) this._workT = 0;
+        }
+      } else this._workT = 0;
     } else if (o.type === 'collect') {
-      for (var i = 0; i < o.points.length; i++) {
+      // H1：完成判定移出循环；空 points 直接完成
+      var pts = o.points || [];
+      if (!pts.length || (o.total || 0) <= 0) { this.completeObjective(o); return; }
+      for (var i = 0; i < pts.length; i++) {
         if (this.progress.taken[i]) continue;
-        var pt = o.points[i];
+        var pt = pts[i];
         var dx = P0.x - pt.x, dz = P0.z - pt.z;
         if (dx * dx + dz * dz < 2.9 * 2.9 && (!pt.yMin || P0.y >= pt.yMin)) {
           this.progress.taken[i] = true; this.progress.got++;
@@ -948,23 +1105,44 @@
           sfx('confirm'); toast('获得 <b>' + o.item + '</b>（' + this.progress.got + '/' + o.total + '）');
           if (HUD()) HUD().setQuest(this._questData());
           this.syncNav();
-          if (this.progress.got >= o.total) { sfx('chime'); toast('完成：<b>' + o.text + '</b>', true); this.completeObjective(o); }
           break;
         }
       }
+      if (this.currentObjective() === o && this.progress.got >= (o.total || pts.length)) {
+        sfx('chime'); toast('完成：<b>' + o.text + '</b>', true); this.completeObjective(o);
+      }
     } else if (o.type === 'talk') {
-      // 目标 NPC 若被误移，保持在目标点附近（防止其他状态机拉走）
+      // 交互点固定在目标点（不跟 NPC 坐标漂移）
+      if (ST._talkIt) { ST._talkIt.x = o.x; ST._talkIt.z = o.z; }
+      // 到达即对话：进入目标半径（NPC 在场）静置 0.35s 自动触发
       var rec = N() && N().get(o.npc);
-      if (rec && ST._talkIt) { ST._talkIt.x = rec.x; ST._talkIt.z = rec.z; }
-    }
-    // 若当前没有可用交互但玩家紧贴 talk 目标（防交互点被门/店抢占）：按 E 兜底
-    if (o.type === 'talk' && just['KeyE']) {
-      var d2 = Math.hypot(P0.x - o.x, P0.z - o.z);
-      var blocked = (o.yMin && P0.y < o.yMin);
-      if (!cur && !blocked && d2 < (o.r || 4) + 1.2 && G() && G().nearestInteractable) {
-        // 只有在最近交互不是别的可交互物（或就是自己）时才触发
-        var near = G().nearestInteractable();
-        if (!near || near.id === 'story_talk') { this.talkTo(o.npc); }
+      var npcVis = rec && rec.group && rec.group.visible;
+      var tR = (o.r || 4) + 0.9;
+      if (npcVis && inSpot(o.x, o.z, tR, o.yMin, o.room)) {
+        this._dwell = (this._dwell || 0) + dt;
+        if (this._dwell >= 0.35) { this._dwell = 0; this.talkTo(o.npc); }
+      } else this._dwell = 0;
+      // 按 E 兜底：只要在目标半径内且本步是 talk 即可触发（不被门/店交互抢占）
+      if (just['KeyE'] && this.currentObjective() === o && !(D() && D().isOpen())) {
+        var d2 = Math.hypot(P0.x - o.x, P0.z - o.z);
+        var blocked = (o.yMin && P0.y < o.yMin - 0.4);
+        if (!blocked && inRoom(o) && d2 < tR + 0.4) this.talkTo(o.npc);
+      }
+    } else if (o.type === 'roam') {
+      // 回主线点：先走出过范围再进入 → 静置 0.4s 自动回到主线（按 E 随时可用）
+      var rm = this._roam;
+      if (rm && rm.obj === o) {
+        var bR = (o.r || 4) + 1.0;
+        if (inSpot(o.x, o.z, bR, o.yMin, o.room)) {
+          if (rm.armed) {
+            rm.dwell = (rm.dwell || 0) + dt;
+            if (rm.dwell >= 0.4) {
+              rm.dwell = 0;
+              sfx('ui'); this._faceCast(o);
+              this.say(o.dlg, function () { if (ST.currentObjective() === o) ST.completeObjective(o); });
+            }
+          }
+        } else { rm.armed = true; rm.dwell = 0; }
       }
     }
   };

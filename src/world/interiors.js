@@ -296,7 +296,7 @@
       { name: '2F 服饰天地', sub: '服饰 · 鞋履 · 箱包 · 运动 · 童装 · 美妆 · 书咖', color: '#f7e3ec' },
       { name: '3F 美食天地', sub: '海中捞火锅 · 面馆 · 烘焙 · 甜品 · 茶饮 · 用餐大厅', color: '#fbeed4' },
       { name: '4F 河马先生', sub: '河马先生会员店 · 仓储卖场 · 生鲜 · 零食 · 药房 · 宠物', color: '#e4f2df' },
-      { name: '5F 千达影城 · 娱乐', sub: '千达影城 · 电玩城 · 抓娃娃 · 桌游吧', color: '#e8e4fa' }
+      { name: '5F 千达影城 · 娱乐', sub: '千达影城 · 电玩城 · 抓娃娃 · 桌游吧', color: '#f3e6d2' }
     ]
   };
   function mallSurf(n) { return (n - 1) * MALL.FH + 0.02; }
@@ -1246,10 +1246,10 @@ def.drawMap = function (ctx, v) {
       { id: 'n1', x0: -12, x1: -4.1, z0: -18, z1: -10, face: 'S', doorC: -8.05, name: '潮流衣橱', theme: 'clothes', shop: 'mall_clothes', kind: 'shop', acc: 0x6f9fc8, bg: '#243a52', fg: '#e8f2ff' },
       { id: 'n2', x0: -3.9, x1: 3.9, z0: -18, z1: -10, face: 'S', doorC: 0, name: '鞋履馆', theme: 'shoes', shop: 'mall_shoes', kind: 'shop', acc: 0x8a5a3a, bg: '#3a2a20', fg: '#ffe9d0' },
       { id: 'n3', x0: 4.1, x1: 8.4, z0: -18, z1: -10, face: 'S', doorC: 6.25, name: '洗手间', theme: 'toilet', kind: 'toilet', noGlass: true, wall: 0xe9f1f5 },
-      { id: 's1', x0: -12, x1: -4.1, z0: 10, z1: 18, face: 'N', doorC: -8.05, name: '箱包配饰', theme: 'bags', shop: 'mall_bags', kind: 'shop', acc: 0x6a4a8a, bg: '#2f2244', fg: '#f0e6ff' },
+      { id: 's1', x0: -12, x1: -4.1, z0: 10, z1: 18, face: 'N', doorC: -8.05, name: '箱包配饰', theme: 'bags', shop: 'mall_bags', kind: 'shop', acc: 0x3a6a7a, bg: '#26424f', fg: '#eef7fb' },
       { id: 's2', x0: -3.9, x1: 3.9, z0: 10, z1: 18, face: 'N', doorC: 0, name: '运动装备', theme: 'sports', shop: 'mall_sports', kind: 'shop', acc: 0xc85a3a, bg: '#3a221a', fg: '#ffe6d6' },
-      { id: 's3', x0: 4.1, x1: 12, z0: 10, z1: 18, face: 'N', doorC: 8.05, name: '童装玩具屋', theme: 'kids', shop: 'mall_kids', kind: 'shop', acc: 0xd87a9a, bg: '#5a2a3e', fg: '#ffe9f0' },
-      { id: 'w1', x0: -26.8, x1: -12, z0: -18, z1: -0.2, face: 'E', doorC: -3.2, name: '花漾美妆 · 个护', theme: 'beauty', shop: 'mall_beauty', kind: 'shop', acc: 0xb85a8a, bg: '#4a2238', fg: '#ffe6f2' },
+      { id: 's3', x0: 4.1, x1: 12, z0: 10, z1: 18, face: 'N', doorC: 8.05, name: '童装玩具屋', theme: 'kids', shop: 'mall_kids', kind: 'shop', acc: 0xd89a6a, bg: '#7a4a3a', fg: '#fff0e4' },
+      { id: 'w1', x0: -26.8, x1: -12, z0: -18, z1: -0.2, face: 'E', doorC: -3.2, name: '花漾美妆 · 个护', theme: 'beauty', shop: 'mall_beauty', kind: 'shop', acc: 0xc98a7a, bg: '#8a4a52', fg: '#fff0ec' },
       { id: 'w2', x0: -26.8, x1: -12, z0: 0.2, z1: 18, face: 'E', doorC: 3.2, name: '改衣坊 · 裁缝铺', theme: 'tailor', shop: 'mall_tailor', kind: 'shop', acc: 0x8a6a4a, bg: '#3a2c1e', fg: '#ffe9c8' },
       { id: 'e1', x0: 12, x1: 26.8, z0: -18, z1: -0.2, face: 'W', doorC: -3.2, name: '顾客休息区 · 书咖角', theme: 'lounge', kind: 'amenity', acc: 0x3a6a7a, bg: '#22424e', fg: '#e8f8ff' },
       { id: 'e2', x0: 12, x1: 26.8, z0: 0.2, z1: 18, face: 'W', doorC: 3.2, name: '员工通道 · 补货区', theme: 'staff', sub: 'restock', kind: 'staff', noGlass: true, acc: 0x3a4a58, bg: '#2c3a44', fg: '#dfeaf0' }
@@ -2961,7 +2961,14 @@ cinemaHall: function (R, fy, r) {
       B.box(2.2, 0.12, 0.16, dx, fy + 2.66, zf - 0.2, 0xc9a04a);
       R.sign(hallNo + ' 号厅 · 请对号入座', dx, 2.86, zf - 0.22, Math.PI, 1.9, 0.36, { bg: '#1a1a2e', fg: '#ffe9b8', size: 38 });
       R.sign('' + hallNo + ' 号厅 · 请对号入座', 0, 2.6, zf - 0.16, Math.PI, 2.6, 0.44, { bg: '#1a1a2e', fg: '#ffe9b8', size: 38 });
-      R.talk('seat', 0, 2.8, '在放映厅找个座位坐下', '你在中间排坐了下来，银幕亮起——映前广告正要开始，环绕声从四面八方涌来。');
+      // R98：真的能看电影——原版只是弹一句 toast。现在按 E 坐下 → 满屏「放映」15 秒，
+      // 期间显示片名/字幕/倒计时，结束给一句散场提示（拍得简陋没关系，用户说「比较简陋就可以」）。
+      R.spot('cinema_watch', 0, 2.8, 2.6, '坐下看电影 · 方岛奇遇记', function () {
+        if (XF.ui && XF.ui.cinemaPlay) { XF.ui.cinemaPlay(hallNo); return; }
+        // 兜底：直接调用内置观影层
+        if (window.__xfCinema) { window.__xfCinema(hallNo); return; }
+        if (XF.ui.hud) XF.ui.hud.toast('你在中间排坐了下来，银幕亮起——映前广告正要开始，环绕声从四面八方涌来。', true);
+      });
     },
     // ---------- 千达影城 · 候影大厅（大） ----------
 cinemalounge: function (R, fy) {
@@ -4942,6 +4949,174 @@ cinemalounge: function (R, fy) {
     });
   }
 
+  // ---------- R74 性能：室内「进门再建 / 出门释放」+ 静态网格按材质合并 ----------
+  // 玩家同一时刻只在一间室内：r71/r72/civic_int 这 15 间 SSS 室内不在启动期一次性建完，
+  // 只建每间一个空 Group，I.enter 那一帧再 build + 合并，离开时清空子节点、释放几何/贴图、撤掉本房间碰撞体。
+  // 其余带门扇动画/店员联动/通用店改造的室内保持启动期建好。
+  var LAZY_IDS = { hosp_1f: 1, hosp_ward: 1, clinic_east: 1, fengnian_b1: 1, bookshop: 1, sams_club: 1, cloud_capsule: 1, haojieduo: 1 };
+  function isLazyId(id) { return /^r71_/.test(id) || /^r72_/.test(id) || !!LAZY_IDS[id]; }
+  I.lazyOn = true;
+  try { if (/[?&]lazyint=0/.test(location.search || '')) I.lazyOn = false; } catch (eLZ) { }
+  I.lazyStats = {};
+  // 懒建发生在 boot 收尾的 fixColorSpace(scene) 之后：这里补做同样的 sRGB→线性转换（__lin 标记保证共享材质不重复转）
+  function fixLazyColors(root) {
+    var seenMat = new Set(), seenGeo = new Set();
+    function conv(c) { if (c && c.isColor && !c.__lin) { c.convertSRGBToLinear(); c.__lin = true; } }
+    root.traverse(function (o) {
+      var mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null;
+      if (mats) for (var i = 0; i < mats.length; i++) {
+        var m = mats[i];
+        if (!m || seenMat.has(m)) continue;
+        seenMat.add(m);
+        if (m.isShaderMaterial || m.isRawShaderMaterial || m.isSpriteMaterial) continue;
+        conv(m.color); conv(m.emissive); conv(m.specular); conv(m.sheenColor);
+      }
+      var g = o.geometry;
+      if (g && g.attributes && g.attributes.color && !seenGeo.has(g)) {
+        seenGeo.add(g);
+        var arr = g.attributes.color.array;
+        if (arr && arr.length > 4) {
+          for (var k = 0; k < arr.length; k++) arr[k] = Math.pow(arr[k], 2.2);
+          g.attributes.color.needsUpdate = true;
+        }
+      }
+    });
+  }
+  function matSig(m) {
+    if (!m) return '';
+    return [m.type, m.color ? m.color.getHex() : 0,
+      m.roughness === undefined ? '' : m.roughness, m.metalness === undefined ? '' : m.metalness,
+      m.emissive ? m.emissive.getHex() : 0, m.emissiveIntensity === undefined ? '' : m.emissiveIntensity,
+      m.opacity, m.side, m.toneMapped, m.vertexColors ? 1 : 0, m.alphaTest || 0,
+      m.depthWrite === false ? 0 : 1, m.map ? m.map.uuid : '', m.envMap ? m.envMap.uuid : '',
+      m.envMapIntensity === undefined ? '' : m.envMapIntensity].join('|');
+  }
+  function mergeStatic(g) {
+    var mg = XF.util && XF.util.mergeGeoms;
+    var before = 0;
+    g.traverse(function (o) { if (o.isMesh) before++; });
+    if (!mg) return { before: before, after: before, groups: 0 };
+    g.updateMatrixWorld(true);
+    var inv = new THREE.Matrix4().copy(g.matrixWorld).invert();
+    var buckets = {}, order = [];
+    g.traverse(function (o) {
+      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
+      var m = o.material;
+      if (!m || Array.isArray(m) || m.transparent || m.depthWrite === false) return;
+      if (o.userData && o.userData.noMerge) return;
+      // 静态人物（FangActor）与任何 noMerge 子树的网格保持原样，不能拆散父子层级
+      var a = o, skip = false;
+      while (a && a !== g) { if (a.name === 'npc' || (a.userData && a.userData.noMerge)) { skip = true; break; } a = a.parent; }
+      if (skip) return;
+      if (o.geometry && o.geometry.morphAttributes && Object.keys(o.geometry.morphAttributes).length) return;
+      var key = matSig(m) + '|' + (o.receiveShadow ? 1 : 0);
+      var b = buckets[key];
+      if (!b) { b = buckets[key] = { mat: m, recv: !!o.receiveShadow, list: [] }; order.push(key); }
+      b.list.push(o);
+    });
+    var groups = 0;
+    for (var k = 0; k < order.length; k++) {
+      var bk = buckets[order[k]];
+      if (bk.list.length < 2) continue;
+      var geos = [];
+      for (var j = 0; j < bk.list.length; j++) {
+        var src = bk.list[j];
+        var cg = src.geometry.clone();
+        cg.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, src.matrixWorld));
+        geos.push(cg);
+      }
+      var merged = mg(geos);
+      for (var q = 0; q < geos.length; q++) geos[q].dispose();
+      var mm = new THREE.Mesh(merged, bk.mat);
+      mm.receiveShadow = bk.recv;
+      mm.castShadow = false;   // 与 boot.js 的 noShadow 规则一致：室内组不参与阴影 pass
+      mm.name = 'merged';
+      g.add(mm);
+      for (var r = 0; r < bk.list.length; r++) {
+        var old = bk.list[r];
+        if (old.parent) old.parent.remove(old);
+      }
+      groups++;
+    }
+    var after = 0;
+    g.traverse(function (o) { if (o.isMesh) after++; });
+    return { before: before, after: after, groups: groups };
+  }
+  // R74b：出口醒目化改为「真实门」，不再铺荧光贴花（用户明确否掉，觉得扎眼不真实）
+  function addExitDecals(g, def) { }   // 保留空壳，兼容既有调用点
+  function buildLazyDef(def) {
+    if (!def || def._built) return;
+    var t0 = (window.performance && performance.now) ? performance.now() : 0;
+    def._built = true;
+    var g = def.group;
+    I.curOrigin = def.origin;
+    I._buildDef = def;
+    def.spots = [];
+    var cols = XF.world && XF.world.colliders;
+    var colBefore = cols ? cols.length : 0;
+    try {
+      def.build(g, def);
+    } catch (eB) {
+      if (window.console) console.error('[interiors] 懒建失败 ' + def.id, eB);
+    }
+    try { addExitDecals(g, def); } catch (eED) { }
+    if (cols && cols.length > colBefore) def._colSlice = cols.slice(colBefore);
+    try { fixLazyColors(g); } catch (eFC) { }
+    // 室内组不参与阴影（与启动期 noShadow 处理后保持一致）
+    g.traverse(function (o) { if (o.isMesh) o.castShadow = false; });
+    var ms = mergeStatic(g);
+    if (!def._spotsDone) {
+      def._spotsDone = true;
+      if (XF.game && XF.game.registerInteractable) {
+        def.spots.forEach(function (s) {
+          var it = Object.assign({ interior: def.id }, s);
+          if (XF.game.wrapSpot) XF.game.wrapSpot(it);
+          XF.game.registerInteractable(it);
+        });
+      }
+    }
+    g.visible = (I.current === def);
+    var used = (window.performance && performance.now) ? Math.round(performance.now() - t0) : 0;
+    I.lazyStats[def.id] = { meshesBefore: ms.before, meshesAfter: ms.after, groups: ms.groups, colliders: def._colSlice ? def._colSlice.length : 0, ms: used };
+    I.curOrigin = { x: 0, z: 0 }; I._buildDef = null;
+    try { if (window.console) console.info('[interiors] 进门再建 ' + def.id + '：网格 ' + ms.before + ' → ' + ms.after + '（合并 ' + ms.groups + ' 组），碰撞体 ' + (def._colSlice ? def._colSlice.length : 0) + '，' + used + 'ms'); } catch (eC) { }
+  }
+  function releaseLazyDef(def) {
+    if (!def || !def._lazy || !def._built) return;
+    var g = def.group;
+    if (g) {
+      var geos = [], mats = [], maps = [];
+      g.traverse(function (o) {
+        if (!o.isMesh) return;
+        if (o.geometry) geos.push(o.geometry);
+        var mm = o.material;
+        if (mm) { if (Array.isArray(mm)) for (var a = 0; a < mm.length; a++) mats.push(mm[a]); else mats.push(mm); }
+      });
+      for (var i = g.children.length - 1; i >= 0; i--) g.remove(g.children[i]);
+      for (var gi = 0; gi < geos.length; gi++) { try { geos[gi].dispose(); } catch (eG) { } }
+      for (var mi = 0; mi < mats.length; mi++) {
+        var mt = mats[mi];
+        if (!mt) continue;
+        // 玻璃等全局共享材质（glass.js / 外部标记 noDispose）不释放，避免影响房间外的同一材质实例
+        if (mt.userData && (mt.userData.glass || mt.userData.noDispose || mt.userData.shared)) continue;
+        try {
+          if (mt.map && maps.indexOf(mt.map) < 0) maps.push(mt.map);
+          mt.dispose();
+        } catch (eM) { }
+      }
+      for (var ti = 0; ti < maps.length; ti++) { try { maps[ti].dispose(); } catch (eT) { } }
+      g.visible = false;
+    }
+    if (def._colSlice && XF.world && XF.world.colliders) {
+      var cs = XF.world.colliders;
+      for (var ci = 0; ci < def._colSlice.length; ci++) {
+        var idx = cs.indexOf(def._colSlice[ci]);
+        if (idx >= 0) cs.splice(idx, 1);
+      }
+    }
+    def._colSlice = null;
+    def._built = false;
+  }
   I.buildAll = function (scene) {
     defineInteriors();
     I.root = new THREE.Group(); I.root.name = 'interiors'; scene.add(I.root);
@@ -4953,7 +5128,14 @@ cinemalounge: function (R, fy) {
       I.root.add(g);
       def.group = g;
       def.spots = [];
+      // 懒建：只留空 Group（坐标原点还在，入口/传送/显隐都不用改），进门再建
+      if (I.lazyOn && isLazyId(def.id)) {
+        def._lazy = true; def._built = false;
+        g.visible = false;
+        return;
+      }
       def.build(g, def);
+      try { addExitDecals(g, def); } catch (eED) { }
       // 每个室内的交互点挂到全局列表
       if (XF.game && XF.game.registerInteractable) {
         def.spots.forEach(function (s) { XF.game.registerInteractable(Object.assign({ interior: def.id }, s)); });
@@ -5057,6 +5239,9 @@ cinemalounge: function (R, fy) {
       I.exitPos = { x: XF.player.x, z: XF.player.z, y: XF.player.y, ry: XF.player.yaw };
       if (def.exitPos) I.exitPos = def.exitPos;
     }
+    var prev = I.current;
+    if (def._lazy && !def._built) buildLazyDef(def);
+    if (prev && prev !== def && prev._lazy && prev._built) releaseLazyDef(prev);
     I.current = def;
     if (I.syncVisibility) I.syncVisibility();
     var entry = def.entry || { x: 0, z: 0, y: 0.1, ry: 0 };
@@ -5115,12 +5300,15 @@ cinemalounge: function (R, fy) {
     var ep = def.exitPos || I.exitPos || { x: -560, z: 991.8, y: 0.05, ry: 0 };
     I.current = null;
     if (I.syncVisibility) I.syncVisibility();
+    if (def._lazy && def._built) releaseLazyDef(def);
     if (XF.player) XF.player.teleport(ep.x, ep.y || 0.2, ep.z, ep.ry || 0, true);
     if (XF.audio && XF.audio.ready) XF.audio.sfx('door');
   };
   I.exitTo = function (x, z, y, ry) {
+    var prev = I.current;
     I.current = null;
     if (I.syncVisibility) I.syncVisibility();
+    if (prev && prev._lazy && prev._built) releaseLazyDef(prev);
     if (XF.player) XF.player.teleport(x, y === undefined ? 0.2 : y, z, ry || 0, true);
     if (XF.audio && XF.audio.ready) XF.audio.sfx('door');
   };

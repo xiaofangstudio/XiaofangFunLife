@@ -139,9 +139,13 @@
     // 1–5 号附属岛：独立椭圆岛台（顶面约 0.66–0.72m），避免按主岛地形/海床算高度
     var SI = XF.world && XF.world.satIslands;
     if (SI && P.y < 40) {
+      // R75：跨海大桥与东端下桥坡道（与 city.groundHeight 一致），仅在桥面/坡道高度层优先于椭圆岛面；
+      // 站在岛面（y≈0.66）时仍按岛面算，避免桥下岸边被抬到桥面高度。
+      if (P.y > 1.5 && x > 2100 && x <= 2220 && Math.abs(z - 250) <= 13.2) return 6.06 - ((x - 2100) / 120) * 5.4;
+      if (P.y > 1.5 && x >= 1340 && x <= 2100 && Math.abs(z - 250) <= 13.2) return 6.06;
       for (var si = 0; si < SI.length; si++) {
-        var isl = SI[si], dxs = x - isl.x, dzs = z - isl.z, rlim = Math.min(isl.rx, isl.rz) * 0.90;
-        if (dxs * dxs + dzs * dzs < rlim * rlim) return 0.66;
+        var isl = SI[si], ex = (x - isl.x) / (isl.rx * 0.94), ez = (z - isl.z) / (isl.rz * 0.92);
+        if (ex * ex + ez * ez < 1) return 0.66;
       }
     }
     if (P.y > 4000) return P.y - 1; // 室内/特殊高处兜底
@@ -310,12 +314,14 @@
       P.yaw -= I.mouse.dx * 0.0025 * sens;
       P.pitch += I.mouse.dy * 0.0021 * sens;
       P.pitch = U.clamp(P.pitch, -0.32, 1.12);
-      if (I.mouse.wheel) { P.camDistTarget = U.clamp(P.camDistTarget + I.mouse.wheel * 0.004, 1.6, 8.0); }
+      if (I.mouse.wheel) { P.camDistTarget = U.clamp(P.camDistTarget + I.mouse.wheel * 0.004, 2.2, 8.0); }
       if (I.usingGamepad) {
         P.yaw -= I.axis('rx') * dt * 2.6 * sens; P.pitch += I.axis('ry') * dt * 1.8 * sens;
         P.pitch = U.clamp(P.pitch, -0.32, 1.12);
       }
     }
+    // R83c：旧存档可能存了 <2.05 的缩放距离（该区间角色会被隐藏），启动后自动抬回
+    if (P.camDistTarget < 2.2) P.camDistTarget = 2.2;
     P.camDist = U.damp(P.camDist, P.camDistTarget, 10, dt);
 
     // 移动输入：相对相机朝向
@@ -349,7 +355,9 @@
     if (P.diveT > 0) P.diveT -= dt;
     var maxSp = swimming ? (running ? 3.8 : 2.1) : (running ? P.run : P.walk);
     // R66：共享电驴——约跑步的 3 倍，Shift 全速
-    if (P.bike && !swimming) maxSp = running ? 25.5 : 10.5;
+    // R77：用户要更快——常规 14.5 m/s（≈52 km/h，原来 39 km/h），Shift 全速 30 m/s（≈108 km/h）；
+    //      起步加速度一起提上来，不然体感只是「极速数字变大」而起步还是肉
+    if (P.bike && !swimming) maxSp = running ? 30.0 : 14.5;
     // R66：海上载具
     if (P.sea) maxSp = P.sea.max * (running ? 1.35 : 1);
     var fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);   // 相机前向（水平）
@@ -381,11 +389,27 @@
       else tgtSp = 0;                                                  // 松开：滑行
       if (isBike && (P.wheelieK || 0) > 0.4) tgtSp *= 0.8;
       var maxTurn = isBike
-        ? (2.5 - 1.55 * Math.min(1, spd0 / maxSp)) * (1 - 0.35 * (P.wheelieK || 0))
+        ? (2.25 - 1.5 * Math.min(1, spd0 / maxSp)) * (1 - 0.35 * (P.wheelieK || 0))
         : (1.9 - 1.15 * Math.min(1, spd0 / maxSp));                    // 船更钝、更有滑行惯性
-      var steer = ix;
-      if (Math.abs(steer) > 0.06) {
-        P.vehYaw += steer * maxTurn * dt;
+      // R76：A/D 方向修正——朝向角 vehYaw 增大 = 车头往左（+X 是面朝 +Z 时的左手方向），
+      // 所以按右(D, ix=+1)必须减小 vehYaw；之前写成 += 导致 A/D 完全反了。
+      // 转向输入做一点平滑（不是一按就满舵），压弯更线性、高速不突兀。
+      P.steerK = U.damp(P.steerK || 0, ix, 10, dt);
+      var steer = P.steerK;
+      // R96：电驴转弯两处修正——
+      //  ① 低速时不再沿旧速度方向「横着滑」：speed 低时把 vehYaw 贴到速度方向，车头跟车走；
+      //  ② 转向角速度封顶，高速猛打方向也不会出现整台车像被甩出去。
+      var _spdNow = Math.sqrt(P.vx * P.vx + P.vz * P.vz);
+      if (isBike && _spdNow > 1.2) {
+        var _vy = Math.atan2(P.vx, P.vz);
+        if (Math.abs(_vy - P.vehYaw) > Math.PI) { /* 归一化在下面 */ }
+        var _dy = _vy - P.vehYaw;
+        while (_dy > Math.PI) _dy -= Math.PI * 2;
+        while (_dy < -Math.PI) _dy += Math.PI * 2;
+        P.vehYaw += _dy * Math.min(1, dt * 9);
+      }
+      if (Math.abs(steer) > 0.05) {
+        P.vehYaw -= steer * maxTurn * dt;
       } else if (moving) {
         var wantYaw = Math.atan2(wx, wz), dYaw = wantYaw - P.vehYaw;
         while (dYaw > Math.PI) dYaw -= Math.PI * 2;
@@ -394,15 +418,33 @@
         var yawRate = spd0 > 2 ? maxTurn : 4.5;
         P.vehYaw += Math.max(-yawRate * dt, Math.min(yawRate * dt, dYaw));
       }
+      // R76：电驴松开油门自然滑行（2.6/s，不再像急刹），刹车 20/s 很跟手
+      // R77：起步 12→16、中段 9→12，配合更高的两档极速，起步推背感更明显
       var accB = isBike
-        ? (tgtSp === 0 ? 7 : (tgtSp < 0 ? 22 : (spd0 < tgtSp * 0.4 ? 11.5 : 8.5)))
+        ? (tgtSp === 0 ? 2.6 : (tgtSp < 0 ? 22 : (spd0 < tgtSp * 0.45 ? 16 : 12)))
         : (tgtSp === 0 ? 2.2 : (tgtSp < 0 ? 12 : (spd0 < tgtSp * 0.4 ? 5.5 : 4.0)));
       var nSp = U.damp(spd0, Math.abs(tgtSp), accB, dt);
       var sgn = tgtSp < 0 ? -1 : 1;
       P.vx = Math.sin(P.vehYaw) * nSp * sgn;
       P.vz = Math.cos(P.vehYaw) * nSp * sgn;
+      // R76：骑行时镜头自动跟车头（玩家没在主动转视角时）——转弯时车始终在画面正中，
+      // 车头/车身/骑手共用同一个朝向，不会再有「车转了、人/镜头没跟上」的割裂感。
+      if (I && Math.abs(I.mouse.dx) < 1.2 && !(I.usingGamepad && Math.abs(I.axis('rx')) > 0.15)) {
+        // R96：电驴转弯时镜头要「贴着车走」——原来 4.8/s 太慢，一打把车头瞬间拧过去、
+        // 镜头还在旧方向，画面里就成了「车子横着甩」。车越快跟越紧，并且把残差直接吃掉大半。
+        var folR = isBike ? (spd0 > 1.2 ? 11.5 : 5.0) : 1.8;
+        P.yaw = lerpAngle(P.yaw, P.vehYaw + Math.PI, 1 - Math.exp(-folR * dt));
+        // 转弯瞬间把镜头角度额外贴紧一档（不累积，只是补偿）：
+        if (isBike && Math.abs(steer) > 0.15) {
+          var _dyc = (P.vehYaw + Math.PI) - P.yaw;
+          while (_dyc > Math.PI) _dyc -= Math.PI * 2;
+          while (_dyc < -Math.PI) _dyc += Math.PI * 2;
+          P.yaw += _dyc * Math.min(0.55, dt * 9);
+        }
+      }
     } else {
       P._vehOn = false;
+      P.steerK = 0;
       P.vx = U.damp(P.vx, wx * maxSp, acc, dt);
       P.vz = U.damp(P.vz, wz * maxSp, acc, dt);
     }
@@ -450,7 +492,11 @@
     var res = P.resolveXZ(nx, nz, P.y);
     nx = res.x; nz = res.z;
     // 防止沿墙抖动：如果被挡住，速度衰减
-    if (res.hit) { P.vx *= 0.6; P.vz *= 0.6; }
+    if (res.hit) {
+      // R104：高速撞墙（骑车/冲刺）给一下震感；走路蹭墙不震
+      if (XF.input && XF.input.vibrate && P.speed > 6) { XF.input.vibrate(0.35, 0.2, 0.12); }
+      P.vx *= 0.6; P.vz *= 0.6;
+    }
     // R66：取消“只许涉水到膝盖”的旧限制——走进深水会自动切换游泳（海面可自由下海）
     P.x = nx; P.z = nz;
     // 垂直
@@ -471,6 +517,8 @@
         if (!P.onGround) {
           // 落地
           if (P.vy < -3 && XF.audio && XF.audio.ready) XF.audio.sfx('land');
+          // R104：落地震感（越重越强）
+          if (P.vy < -5 && XF.input && XF.input.vibrate) { var _vk = Math.min(1, (-P.vy - 5) / 10); XF.input.vibrate(0.25 + _vk * 0.45, 0.2 + _vk * 0.3, 0.14); }
           if (P.actor) P.actor.squash = Math.min(1, -P.vy / 14);
           P.landDip = Math.min(0.16, Math.max(0.05, -P.vy * 0.012));
         }
@@ -480,16 +528,38 @@
         else P.onGround = false;
       }
     }
+    // R98：自动扶梯——站在 'esc' 碰撞上时被自动输送（用户：「自动扶梯压根儿不自动」）。
+    // 扶梯碰撞只是逐级台阶，没有输送逻辑；这里按扶梯段自动向上推。
+    if (P.onGround && !P.swim && !P.riding) _escalatorPush(dt);
+
     // 不掉出世界：落水/边界处理（海面以下）
     var seaY = (XF.world.terrain && XF.world.terrain.SEA_Y !== undefined) ? XF.world.terrain.SEA_Y : -1.05;
     var KDf = XF.world && XF.world.kangdao;
     if (KDf && KDf.contains && KDf.contains(P.x, P.z) && !(XF.world.interiors && XF.world.interiors.current)) {
       if (P.y < -1.05 && !P.swim) KDf.fallRescue(P);
     } else if (!P.swim && !(XF.world.interiors && XF.world.interiors.current) && P.y < seaY - 0.4) {
-      // 掉海里：拉回最近岸边（简单处理：回到主路）
+      // C6：掉海里——在落水点附近找最近的安全陆地（高于海面且不在实体里），找不到才退回硬夹坐标
       // R61：室内（尤其方佳地下室 y=-1.7 低于海平面）不触发海面落水救援
-      P.x = U.clamp(P.x, -1000, 1000); P.z = U.clamp(P.z, -560, 1060); P.y = P.baseGround(P.x, P.z) + 0.6; P.vy = 0; P.vx = P.vz = 0;
-      if (XF.ui && XF.ui.hud) XF.ui.hud.toast('一脚踩进海里了，被浪推回了岸上');
+      var sx = P.x, sz = P.z, safe = null;
+      // 天空王国掉出云层：托回新城广场，别被拽回方岛
+      if (sx > 5000) {
+        P.x = 6200; P.z = 2420; P.y = 320.3; P.vy = 0; P.vx = P.vz = 0; P.camSnap = true;
+        if (XF.ui && XF.ui.hud) XF.ui.hud.toast('从云层边缘掉下去了，被云风托回了新城广场');
+      } else {
+        for (var rad = 1.5; rad <= 40 && !safe; rad += 1.5) {
+          for (var kk = 0; kk < 16; kk++) {
+            var a = kk / 16 * Math.PI * 2;
+            var nx = sx + Math.cos(a) * rad, nz = sz + Math.sin(a) * rad;
+            if (Math.abs(nx) > 1000 || nz < -1010 || nz > 1250) continue;
+            var gy = P.baseGround(nx, nz);
+            if (gy > seaY + 0.15 && !P.solidAt(nx, gy + 0.9, nz, 0.35)) { safe = { x: nx, z: nz, y: gy }; break; }
+          }
+        }
+        if (safe) { P.x = safe.x; P.z = safe.z; P.y = safe.y + 0.3; }
+        else { P.x = U.clamp(P.x, -1000, 1000); P.z = U.clamp(P.z, -560, 1060); P.y = P.baseGround(P.x, P.z) + 0.6; }
+        P.vy = 0; P.vx = P.vz = 0;
+        if (XF.ui && XF.ui.hud) XF.ui.hud.toast('一脚踩进海里了，被浪推回了岸上');
+      }
     }
     // 速度/脚步声
     P.speed = Math.sqrt(P.vx * P.vx + P.vz * P.vz);
@@ -502,13 +572,75 @@
       if (P.speed > 0.4) {
         // R70：载具倒车时角色不跟着速度反向——车头/船头朝向才是身体朝向
         var want = vehKind ? P.vehYaw : Math.atan2(P.vx, P.vz);
-        P.actor.group.rotation.y = lerpAngle(P.actor.group.rotation.y, want, 1 - Math.exp(-14 * dt));
+        // R76：载具上朝向跟得更紧（26/s），车头转多少、小方就立刻转多少
+        P.actor.group.rotation.y = lerpAngle(P.actor.group.rotation.y, want, 1 - Math.exp(-(vehKind ? 26 : 14) * dt));
       }
       P.actor.group.position.set(P.x, P.y, P.z);
       P.actor.update(dt, { speed: P.speed, vy: P.vy, onGround: P.onGround, swim: swimming });
     }
     P.updateCamera(dt, P.speed);
   };
+
+  // R98：第一人称状态卡死检测——只有载具/相机模式/空铁会设置 firstPerson。
+  // 若这些状态都结束了（无 riding、无相机模式、无过场）而 firstPerson 仍为 true，
+  // 连续 1.2s 就强制复位，避免小方永久隐身（卡顿后偶发的状态残留）。
+  var _fpStuckT = 0;
+  function _playerStuckCheck(P) {
+    var camActive = XF.ui && XF.ui.cam && XF.ui.cam.active;
+    var transitRiding = XF.world && XF.world.transit && XF.world.transit.riding;
+    var cutActive = XF.ui && XF.ui.cutscene && XF.ui.cutscene.active;
+    if (P.riding || camActive || transitRiding || cutActive || P.cameraLocked || P.inputLocked) { _fpStuckT = 0; return ''; }
+    if (P.firstPerson) {
+      _fpStuckT = (_fpStuckT || 0) + 1 / 60;
+      if (_fpStuckT > 1.2) { _fpStuckT = 0; return 'fp-stuck'; }
+    } else _fpStuckT = 0;
+    return '';
+  }
+
+  // R98：自动扶梯输送——找到脚下最近的 'esc' 碰撞（逐级踏板），沿扶梯的升坡方向把玩家往前推。
+  // 方向由相邻两级踏板的高度差推导（上一级更高 → 朝上一级走），因此上下行/各条扶梯通吃。
+  var _escCache = null, _escCacheT = 0;
+  function _escalatorPush(dt) {
+    var cols = XF.world && XF.world.colliders; if (!cols) return;
+    var P2 = XF.player;
+    if (!_escCache || performance.now() - _escCacheT > 4000) {
+      _escCache = []; _escCacheT = performance.now();
+      for (var i = 0; i < cols.length; i++) if (cols[i].tag === 'esc') _escCache.push(cols[i]);
+    }
+    var best = null, bd = 0.72 * 0.72;
+    for (var j = 0; j < _escCache.length; j++) {
+      var c = _escCache[j], g = _escCache[j];
+      var cx, cz, hw, hd;
+      if (c.type === 'box') { cx = (c.minX + c.maxX) / 2; cz = (c.minZ + c.maxZ) / 2; hw = (c.maxX - c.minX) / 2; hd = (c.maxZ - c.minZ) / 2; }
+      else if (c.type === 'obb') { cx = c.x; cz = c.z; hw = c.w / 2; hd = c.d / 2; }
+      else continue;
+      if (Math.abs(P2.x - cx) > hw + 0.25 || Math.abs(P2.z - cz) > hd + 0.25) continue;
+      // 脚下高度要匹配这一级踏板顶面（±0.22m）
+      if (Math.abs((c.maxY || 0) - P2.y) > 0.35) continue;
+      var d2 = (P2.x - cx) * (P2.x - cx) + (P2.z - cz) * (P2.z - cz);
+      if (d2 < bd) { bd = d2; best = { c: c, cx: cx, cz: cz }; }
+    }
+    if (!best) return;
+    // 找相邻踏板判方向：在附近找一个更高的踏板 → 朝它走
+    var c0 = best.c, dirX = 0, dirZ = 0, found = false;
+    for (var k = 0; k < _escCache.length && !found; k++) {
+      var c2 = _escCache[k]; if (c2 === c0) continue;
+      var g2x, g2z, g2hw, g2hd;
+      if (c2.type === 'box') { g2x = (c2.minX + c2.maxX) / 2; g2z = (c2.minZ + c2.maxZ) / 2; g2hw = (c2.maxX - c2.minX) / 2; g2hd = (c2.maxZ - c2.minZ) / 2; }
+      else if (c2.type === 'obb') { g2x = c2.x; g2z = c2.z; g2hw = c2.w / 2; g2hd = c2.d / 2; }
+      else continue;
+      var dx = g2x - best.cx, dz = g2z - best.cz;
+      if (Math.abs(dx) > g2hw + hw + 0.4 || Math.abs(dz) > g2hd + hd + 0.4) continue;
+      if ((c2.maxY || 0) <= (c0.maxY || 0) + 0.02) continue;   // 只找更高的那一级
+      var dl = Math.hypot(dx, dz); if (dl < 0.05 || dl > 1.4) continue;
+      dirX = dx / dl; dirZ = dz / dl; found = true;
+    }
+    if (!found) return;
+    // 自动输送（1.15 m/s），玩家自己按反方向能走出去
+    var spE = 1.15 * dt;
+    P2.x += dirX * spE; P2.z += dirZ * spE;
+    P2._escPush = 0.2;
+  }
 
   function lerpAngle(a, b, t) { var d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
 
@@ -518,7 +650,7 @@
     var shX = Math.cos(P.yaw) * 0.42, shZ = -Math.sin(P.yaw) * 0.42;
     var lx = U.clamp(P.vx * 0.12, -0.55, 0.55), lz = U.clamp(P.vz * 0.12, -0.55, 0.55);
     var tx = P.x + shX + lx, ty = P.y + 0.92, tz = P.z + shZ + lz;
-    // 相机朝向（从角色指向相机）
+    // 相机朝向（从角色指向相机）——第三人称语义：pitch 增大=相机升高=更俯视（鼠标下移→低头看地面）
     var cp = Math.cos(P.pitch), sp = Math.sin(P.pitch);
     var dx = Math.sin(P.yaw) * cp, dy = sp, dz = Math.cos(P.yaw) * cp;
     // —— 第一人称（V 键切换）：机位贴眼睛、朝前看、隐藏角色本体 ——
@@ -526,7 +658,10 @@
       var ey = P.y + 1.02 + (P.eyeBoost || 0) + (speed > 1.2 ? Math.sin(performance.now() * 0.012) * 0.014 * Math.min(1, speed / 4.5) : 0);
       var kf = (P.camSnap || Math.abs(P.camPos.y - ey) > 3) ? 1 : 1 - Math.exp(-26 * dt);
       P.camPos.x += (P.x - P.camPos.x) * kf; P.camPos.y += (ey - P.camPos.y) * kf; P.camPos.z += (P.z - P.camPos.z) * kf;
-      P.camLook.x = P.camPos.x + dx * 10; P.camLook.y = P.camPos.y + dy * 10; P.camLook.z = P.camPos.z + dz * 10;
+      // R92：第一人称的「朝向」与第三人称相反——
+      //   · 视线方向取行走前向 (-sin,-cos)：原来直接用 +dx/+dz = 朝后看（网约车/空铁/载具里镜头背对人）；
+      //   · 俯仰取 -dy：pitch 增大是俯视（鼠标下移 → 低头），原来 +sp 让鼠标下移反而抬头（用户报「上下反了」）。
+      P.camLook.x = P.camPos.x - dx * 10; P.camLook.y = P.camPos.y - dy * 10; P.camLook.z = P.camPos.z - dz * 10;
       cam.position.set(P.camPos.x, P.camPos.y, P.camPos.z);
       cam.lookAt(P.camLook.x, P.camLook.y, P.camLook.z);
       if (P.actor) P.actor.group.visible = false;
@@ -563,7 +698,13 @@
     P.camLook.x += (tx - P.camLook.x) * kl; P.camLook.y += (ty - P.camLook.y) * kl; P.camLook.z += (tz - P.camLook.z) * kl;
     P.camSnap = false;
     // 角色显示：镜头太近或隐藏时不显示，避免挡镜头
-    if (P.actor) P.actor.group.visible = !P.hidden && !P.firstPerson && wantDist > 2.05;
+    // R98：加状态自愈——载具/空铁/过场若中途被打断（对话、切场景、卡顿），
+    // firstPerson / riding / hidden 可能残留，导致小方永久隐身（用户报「卡一阵后小方不见了」）。
+    if (P.actor) {
+      var _selfHeal = (P.firstPerson || P.riding) ? '' : _playerStuckCheck(P);
+      if (_selfHeal) { P.firstPerson = false; P.hidden = false; P.eyeBoost = 0; }
+      P.actor.group.visible = !P.hidden && !P.firstPerson && wantDist > 2.05;
+    }
     // 抖动
     var shx = 0, shy = 0;
     if (P.shake > 0) { P.shake -= dt; var a = P.shake * 0.25; shx = (Math.random() - 0.5) * a; shy = (Math.random() - 0.5) * a; }

@@ -94,8 +94,9 @@
 
   C.dayPass = function () {
     C.day++;
-    var dim = new Date(C.year, C.month - 1, C.day).getDate();
-    if (dim > 28) { C.day = 28; C.month++; if (C.month > 12) { C.month = 1; C.year++; } }
+    // A1：按当月真实天数进位（含 31 天月与闰年 2 月），不再把日期卡死在 28 号
+    var dim = new Date(C.year, C.month, 0).getDate();
+    if (C.day > dim) { C.day = 1; C.month++; if (C.month > 12) { C.month = 1; C.year++; } }
     for (var i = 0; i < C.listeners.length; i++) C.listeners[i]('day');
   };
   C.onDay = function (fn) { C.listeners.push(fn); };
@@ -124,8 +125,13 @@
     var ev = ['社区交换集市', '早市日', '半价日', '校园日', '上新日', '双倍打工日', '海滨美食节'];
     return ev[C.weekdayIdx()];
   };
-  C.weatherName = function () {
-    return { sunny: '晴', cloudy: '多云', rain: '雨', storm: '雷雨', fog: '雾', snow: '雪' }[C.weather] || '晴';
+  // B8：当前“实际”天气（过渡中按插值过半取主导天气），供手机/HUD 显示，避免显示滞后
+  C.weatherNow = function () {
+    return (C.weatherBlend < 0.5 && C.weatherFrom) ? C.weatherFrom : (C.weatherTo || C.weather);
+  };
+  C.weatherName = function (w) {
+    w = w || C.weather;
+    return { sunny: '晴', cloudy: '多云', rain: '雨', storm: '雷雨', fog: '雾', snow: '雪' }[w] || '晴';
   };
   // R13：四季（按月份划分）
   C.SEASONS = [

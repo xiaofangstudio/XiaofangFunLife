@@ -393,7 +393,7 @@
   function meow(c) {
     if (!c) return;
     if (c.actor) c.actor.say();
-    sfx('meow');
+    sfx(Math.random() < 0.5 ? 'meow2' : 'meow');
     c.meowCd = 1.2;
   }
   function inYard(c, x, z) {
@@ -1764,7 +1764,7 @@
         var sd = T.stations[0];
         P.teleport(sd.x, T.PLAT_Y + 0.06, sd.z, 0, true); P.hidden = false;
         var qc5 = CS.cats['cat_q']; snapToPlayer(qc5); CS.setMode(qc5, 'follow');
-        T.board(sd); P.cameraLocked = true; P.inputLocked = true;
+        T.board(sd, true); P.cameraLocked = true; P.inputLocked = true;
       }
       return;
     }

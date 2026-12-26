@@ -302,10 +302,11 @@ html body.night .keyhint,
 html body.night #interact,
 html body.night #keyTip,
 html body.night .hud-br .roundbtn {
-  background: rgba(15, 27, 43, 0.82) !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
-  color: #eaf4f8 !important;
-  box-shadow: 0 10px 30px rgba(0, 8, 18, 0.5) !important;
+  /* R98：夜间同样浅色（用户：「所有提示只能是浅色」），只做轻微投影加深 */
+  background: rgba(250, 253, 255, 0.86) !important;
+  border-color: rgba(35, 64, 78, 0.16) !important;
+  color: #23404e !important;
+  box-shadow: 0 10px 30px rgba(46, 84, 104, 0.22) !important;
 }
 html body.night .quest-box .qh { color: #7fe6ea !important; }
 html body.night .quest-box .qt { color: #eaf4f8 !important; }
@@ -313,21 +314,21 @@ html body.night .quest-box .qd { color: #9fb6c4 !important; }
 html body.night .quest-box .qo { color: #cfe2ec !important; }
 html body.night .quest-box .qdist { color: var(--sun) !important; }
 html body.night .keyhint b {
-  background: rgba(47, 196, 201, .18) !important;
-  border-color: rgba(47, 196, 201, .35) !important;
-  color: #7fe6ea !important;
+  background: rgba(14, 168, 207, .14) !important;
+  border-color: rgba(14, 168, 207, .3) !important;
+  color: #0d5b7a !important;
 }
 html body.night #dialogue .box,
 html body.night .say {
-  background: rgba(13, 24, 40, 0.9) !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
-  color: #eaf4f8 !important;
+  background: rgba(250, 253, 255, 0.95) !important;
+  border-color: rgba(35, 64, 78, 0.16) !important;
+  color: #23404e !important;
 }
-html body.night #dialogue .box .name { color: #7fe6ea !important; }
-html body.night .toast { background: rgba(13, 24, 40, 0.9) !important; color: #eaf4f8 !important; }
+html body.night #dialogue .box .name { color: #14798c !important; }
+html body.night .toast { background: rgba(250, 253, 255, 0.95) !important; color: #23404e !important; }
 html body.night .opt {
-  background: rgba(255, 255, 255, .08) !important;
-  color: #eaf4f8 !important;
-  border-color: rgba(255, 255, 255, .16) !important;
+  background: rgba(14, 168, 207, .08) !important;
+  color: #23404e !important;
+  border-color: rgba(14, 168, 207, .22) !important;
 }
 html body.night .modal-mask { background: rgba(2, 8, 16, 0.6) !important; }

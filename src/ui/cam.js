@@ -209,7 +209,7 @@
     var E = XF.engine, G = XF.game, P = XF.player;
     try {
       E.renderFrame(0.0001);
-      var gl = E.renderer.domElement, url;
+      var gl = E.renderer.domElement, url, src = gl;
       if (this.mode === 'front') {
         // 前置镜像自拍
         var oc = document.createElement('canvas'); oc.width = 960; oc.height = Math.round(960 * gl.height / gl.width);
@@ -217,13 +217,22 @@
         c2.translate(oc.width, 0); c2.scale(-1, 1);
         c2.drawImage(gl, 0, 0, oc.width, oc.height);
         url = oc.toDataURL('image/jpeg', 0.86);
+        src = oc;
       } else {
         url = gl.toDataURL('image/jpeg', 0.86);
       }
+      // A2：生成小缩略图并同步到独立相册 key
+      var th = url;
+      try {
+        var tc = document.createElement('canvas'), tw = 320, tht = Math.max(1, Math.round(tw * src.height / src.width));
+        tc.width = tw; tc.height = tht; tc.getContext('2d').drawImage(src, 0, 0, tw, tht);
+        th = tc.toDataURL('image/jpeg', 0.62);
+      } catch (eT) { }
       if (!G.state.album) G.state.album = [];
       var title = this.mode === 'front' ? ('自拍 · ' + this.poses[this.poseIdx].name) : '方岛风景';
-      G.state.album.push({ url: url, title: title, date: XF.clock.dateStr() + ' ' + XF.clock.timeStr() });
+      G.state.album.push({ url: url, thumb: th, title: title, date: XF.clock.dateStr() + ' ' + XF.clock.timeStr() });
       if (G.state.album.length > 24) G.state.album.shift();
+      if (XF.save && XF.save.writeAlbum) XF.save.writeAlbum(G.state.album);
       // 闪光
       var fl = this.flashEl; fl.style.opacity = '0.9'; setTimeout(function () { fl.style.opacity = '0'; }, 90);
       if (XF.audio && XF.audio.ready) { XF.audio.sfx('camera'); XF.audio.sfx('ui'); }

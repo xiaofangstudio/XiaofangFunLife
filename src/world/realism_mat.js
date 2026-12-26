@@ -13,7 +13,59 @@
   'use strict';
   var XF = (window.XF = window.XF || {});
   var U = XF.util, RL = (XF.realism = XF.realism || {});
-  RL.U = { uRLQ: { value: 2 } };
+  // R90：积水专用噪声贴图（128² 无缝 fbm）——R=大块低洼（决定水洼形状）G=中尺度 B=细碎涟漪。
+  // 旧版借用地面细节贴图（均值 0.46、极值 0.59），smoothstep 根本挖不出水洼，雨天地面几乎不积水。
+  function _buildWetNoiseTex() {
+    var N = 128, data = new Uint8Array(N * N * 4);
+    function h2(x, y, seed) {
+      var n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 3607);
+      n = Math.imul(n ^ (n >>> 13), 1274126177);
+      return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+    }
+    function pNoise(u, v, freq, seed) {
+      var x = u * freq, y = v * freq;
+      var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+      var ux = xf * xf * (3 - 2 * xf), uy = yf * yf * (3 - 2 * yf);
+      var x0 = ((xi % freq) + freq) % freq, x1 = (x0 + 1) % freq;
+      var y0 = ((yi % freq) + freq) % freq, y1 = (y0 + 1) % freq;
+      var a = h2(x0, y0, seed), b = h2(x1, y0, seed), c = h2(x0, y1, seed), d = h2(x1, y1, seed);
+      return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+    }
+    function fbm(u, v, f0, oct, seed) {
+      var s = 0, amp = 1, norm = 0, f = f0;
+      for (var i = 0; i < oct; i++) { s += amp * pNoise(u, v, f, seed + i * 17); norm += amp; amp *= 0.5; f *= 2; }
+      return s / norm;
+    }
+    for (var y = 0; y < N; y++) {
+      for (var x = 0; x < N; x++) {
+        var u = x / N, v = y / N, k = (y * N + x) * 4;
+        var r = (fbm(u, v, 3, 4, 11) - 0.5) * 2.3 + 0.5;
+        var g = (fbm(u, v, 7, 3, 53) - 0.5) * 2.1 + 0.5;
+        var b = (fbm(u, v, 15, 2, 97) - 0.5) * 1.9 + 0.5;
+        data[k] = Math.max(0, Math.min(255, Math.round(r * 255)));
+        data[k + 1] = Math.max(0, Math.min(255, Math.round(g * 255)));
+        data[k + 2] = Math.max(0, Math.min(255, Math.round(b * 255)));
+        data[k + 3] = 255;
+      }
+    }
+    var t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+    t.generateMipmaps = true;
+    t.needsUpdate = true;
+    return t;
+  }
+  var _wnTex = _buildWetNoiseTex();
+  RL.U = {
+    uRLQ: { value: 2 }, uWet: { value: 0 }, uWetTime: { value: 0 },
+    uWetNoise: { value: _wnTex },
+    uWetSky: { value: new THREE.Color(0.13, 0.16, 0.20) },
+    uWetSunDir: { value: new THREE.Vector3(0.35, 0.8, 0.3) },
+    uWetSunCol: { value: new THREE.Color(0.9, 0.86, 0.78) },
+    // R93[E] 材质写实增强：高频微观细节 / 掠射菲涅尔 / 植被次表面透射 / 建筑底部接地脏污
+    uRPR: { value: 0 }, uRPSunDir: { value: new THREE.Vector3(0.35, 0.8, 0.3) },
+    uRPSunCol: { value: new THREE.Color(0.9, 0.86, 0.78) }, uRPSky: { value: new THREE.Color(0.18, 0.24, 0.32) }
+  };
   RL.stats = { upgraded: {}, skipped: 0, env: 0, scanned: 0 };
   RL._known = null; RL._inited = false;
 
@@ -41,6 +93,11 @@
   // 不透明表面统一粗糙度下限：杜绝「开材质包还是抛光塑料」的观感（玻璃/金属另有分支）
   var ROUGH_FLOOR = { glazing: 0.34, metal: 0.40, fabric: 0.85, sand: 0.8 };
   var ROUGH_DEFAULT = 0.66;
+  // R88：雨天湿润系数（0=不湿，1=最易湿）。uWet 由 clock.wet 驱动：下雨快速变湿、雨停缓慢变干
+  var WET_K = {
+    asphalt: 1.0, paving: 0.95, concrete: 0.85, stone: 0.80, rooftile: 0.90, brick: 0.70,
+    rock: 0.60, metal: 0.50, wood: 0.60, plaster: 0.55, glazing: 0.45, sand: 0.45, grass: 0.40, foliage: 0.45, fabric: 0.35
+  };
 
   // 只给这些材质挂环境反射（强度）；R69：整体降档，除玻璃/金属/水面外一律不反光（修「抹油」）
   var ENV_I = { glass: 1.0, glassLite: 0.5, water: 1.1, metal: 0.8, chrome: 0.95 };
@@ -177,6 +234,7 @@
   var FRAG_MAP = [
     '#include <map_fragment>',
     '  float rlH = 0.5;',
+    '  float rlWet = 0.0; float rlPud = 0.0;',
     '  if (uRLQ > 0.5) {',
     '    vec3 rlP = vRLPos * uRLScale;',
     '    vec3 rlD;',
@@ -200,11 +258,35 @@
     '    diffuseColor.rgb *= mix(vec3(1.0), rlCol, uRLStr);',
     // 超高画质材质增强：细节对比 + 一点点微暖色调统一，表面更立体锐利
     '    if (uRLQ > 2.5) { diffuseColor.rgb *= 1.07; rlH = clamp((rlH - 0.5) * 1.22 + 0.5, 0.0, 1.0); }',
+    '  }',
+    // R90：雨天湿润——地面/屋面最湿，立面次之；朝上的面用积水噪声积出不规则水洼（rlPud）
+    '  if (uWet > 0.001) {',
+    '    float rlUp = smoothstep(0.55, 0.88, normalize(vRLN).y);',
+    '    float rlBig = texture2D(uWetNoise, vRLPos.xz * 0.026 + vec2(0.13, 0.41)).r;',
+    '    float rlMed = texture2D(uWetNoise, vRLPos.xz * 0.085 + vec2(0.57, 0.19)).g;',
+    '    float rlSub = smoothstep(0.18, 0.55, uWet);',
+    '    rlPud = smoothstep(0.552, 0.596, rlBig * 0.66 + rlMed * 0.34) * rlUp * uWet * uRLWetK * rlSub;',
+    '    rlWet = uWet * uRLWetK * (0.42 + 0.58 * rlUp);',
+    '    diffuseColor.rgb *= mix(1.0, mix(0.52, 0.38, rlPud), clamp(rlWet * 0.95, 0.0, 0.90));',
+    '  }',
+    // R93[E] 微观细节层：4.2× 高频同图采样并入 rlH（只改法线/粗糙，不再叠乘底色），
+    // 近看砖缝/石粒/木纹不再平；建筑临地面 3.2m 内做柔和接地脏污渐变。
+    '  if (uRPR > 0.001 && uRLQ > 1.5) {',
+    '    vec3 rlMP = vRLPos * uRLScale * 4.2;',
+    '    vec3 rlMN = abs(normalize(vRLN));',
+    '    float rlMicro;',
+    '    if (rlMN.y >= rlMN.x && rlMN.y >= rlMN.z) rlMicro = dot(texture2D(uRLMap, rlMP.xz).rgb, vec3(0.3333));',
+    '    else if (rlMN.x >= rlMN.z) rlMicro = dot(texture2D(uRLMap, rlMP.zy).rgb, vec3(0.3333));',
+    '    else rlMicro = dot(texture2D(uRLMap, rlMP.xy).rgb, vec3(0.3333));',
+    '    rlH = mix(rlH, (rlH + rlMicro) * 0.5, 0.55 * uRPR);',
+    '    float rlFoot = smoothstep(3.2, 0.0, vRLPos.y) * (1.0 - smoothstep(0.35, 0.75, abs(normalize(vRLN).y)));',
+    '    diffuseColor.rgb *= 1.0 - rlFoot * 0.10 * uRPR;',
     '  }'
   ].join('\n');
   var FRAG_ROUGH = [
     '#include <roughnessmap_fragment>',
-    '  if (uRLQ > 0.5) roughnessFactor = clamp(roughnessFactor + (0.5 - rlH) * uRLRough, 0.05, 1.0);'
+    '  if (uRLQ > 0.5) roughnessFactor = clamp(roughnessFactor + (0.5 - rlH) * uRLRough, 0.05, 1.0);',
+    '  if (uWet > 0.001) roughnessFactor = mix(roughnessFactor, 0.04, clamp(rlWet * 0.50 + rlPud * 0.55, 0.0, 0.92));'
   ].join('\n');
   var FRAG_NORMAL = [
     '#include <normal_fragment_begin>',
@@ -212,6 +294,51 @@
     '    vec3 rlGrad = dFdx(vRLPos) * dFdx(rlH) + dFdy(vRLPos) * dFdy(rlH);',
     '    rlGrad -= vRLN * dot(rlGrad, vRLN) * 0.65;',
     '    normal = normalize(normal - (mat3(viewMatrix) * rlGrad) * uRLBump * (uRLQ > 2.5 ? 1.4 : 1.0));',
+    '  }'
+  ].join('\n');
+  // R90：PBR 材质的积水反光——与 Lambert 地面同一套公式（天空反射 + 菲涅尔 + 雨滴涟漪 + 高光）
+  var PBR_WET_FRAG = [
+    '  if (uWet > 0.001) {',
+    '    vec3 pN = normalize(vRLN);',
+    '    vec2 pW = vRLPos.xz;',
+    '    float pT = uWetTime;',
+    '    float pR1 = texture2D(uWetNoise, pW * 0.85 + vec2(pT * 0.16, pT * 0.11)).b - 0.5;',
+    '    float pR2 = texture2D(uWetNoise, pW * 1.35 - vec2(pT * 0.13, pT * 0.19)).b - 0.5;',
+    '    float pRain = clamp(uWet * 1.4 - 0.2, 0.0, 1.0);',
+    '    vec3 pNp = normalize(pN + vec3(pR1, 0.0, pR2) * (0.22 * pRain * rlPud + 0.05 * rlWet));',
+    '    vec3 pV = normalize(cameraPosition - vRLPos);',
+    '    float pNdV = clamp(dot(pV, pNp), 0.0, 1.0);',
+    '    float pF = pow(1.0 - pNdV, 5.0);',
+    '    float pRefl = clamp(rlWet * 0.14 + rlPud * 0.62, 0.0, 1.0) * (0.10 + 0.90 * pF);',
+    '    vec3 pSky = uWetSky * (0.85 + 0.35 * rlPud + 0.22 * pF);',
+    '    gl_FragColor.rgb = mix(gl_FragColor.rgb, pSky, clamp(pRefl, 0.0, 0.58));',
+    '    vec3 pH = normalize(pV + uWetSunDir);',
+    '    float pSpec = pow(clamp(dot(pNp, pH), 0.0, 1.0), 90.0) * (rlWet * 0.35 + rlPud * 0.95);',
+    '    gl_FragColor.rgb += uWetSunCol * pSpec * 0.85;',
+    '  }'
+  ].join('\n');
+  // R93[E] 材质写实后处理：植被逆光透射（次表面散射近似）+ 干地面掠射菲涅尔天空反光
+  var R93_FX_FRAG = [
+    '  if (uRPR > 0.001) {',
+    '    vec3 rpN = normalize(vRLN);',
+    '    vec3 rpV = normalize(cameraPosition - vRLPos);',
+    '    if (uRPSSS > 0.001) {',
+    '      float rpBack = pow(clamp(dot(-rpV, normalize(uRPSunDir)), 0.0, 1.0), 2.2);',
+    '      float rpUp = smoothstep(-0.25, 0.65, rpN.y);',
+    '      gl_FragColor.rgb += diffuseColor.rgb * vec3(0.58, 0.78, 0.30) * rpBack * rpUp * 0.30 * uRPR * clamp(uRPSunCol.r + uRPSunCol.g, 0.0, 1.4);',
+    '    }',
+    '    if (uRPFres > 0.001) {',
+    '      float rpF = pow(1.0 - clamp(dot(rpV, rpN), 0.0, 1.0), 5.0);',
+    '      gl_FragColor.rgb += uRPSky * rpF * uRPFres * 0.45 * uRPR;',
+    '    }',
+    '  }'
+  ].join('\n');
+  var L_RP_FRAG = [
+    '  if (uRPR > 0.001 && uWet < 0.5) {',
+    '    vec3 rpN = normalize(vWetN);',
+    '    vec3 rpV = normalize(vWetV);',
+    '    float rpF = pow(1.0 - clamp(dot(rpV, rpN), 0.0, 1.0), 5.0);',
+    '    gl_FragColor.rgb += uRPSky * rpF * 0.10 * uRPR;',
     '  }'
   ].join('\n');
 
@@ -242,20 +369,110 @@
       shader.uniforms.uRLBump = { value: uBump };
       shader.uniforms.uRLRough = { value: uRough };
       shader.uniforms.uRLQ = RL.U.uRLQ;
+      shader.uniforms.uWet = RL.U.uWet;
+      shader.uniforms.uWetNoise = RL.U.uWetNoise;
+      shader.uniforms.uWetTime = RL.U.uWetTime;
+      shader.uniforms.uWetSky = RL.U.uWetSky;
+      shader.uniforms.uWetSunDir = RL.U.uWetSunDir;
+      shader.uniforms.uWetSunCol = RL.U.uWetSunCol;
+      shader.uniforms.uRLWetK = { value: WET_K[type] === undefined ? 0.6 : WET_K[type] };
+      shader.uniforms.uRPR = RL.U.uRPR;
+      shader.uniforms.uRPSunDir = RL.U.uRPSunDir;
+      shader.uniforms.uRPSunCol = RL.U.uRPSunCol;
+      shader.uniforms.uRPSky = RL.U.uRPSky;
+      var _veg = (type === 'foliage' || type === 'grass');
+      shader.uniforms.uRPSSS = { value: _veg ? 1.0 : 0.0 };
+      shader.uniforms.uRPFres = { value: _veg ? 0.0 : (type === 'metal' || type === 'glazing' ? 0.0 :
+        (/asphalt|paving|stone|concrete|brick/.test(type) ? 0.28 : 0.12)) };
       shader.vertexShader = 'varying vec3 vRLPos;\nvarying vec3 vRLN;\n' + shader.vertexShader.replace(
         '#include <project_vertex>',
         '#include <project_vertex>\n  vRLPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vRLN = normalize(mat3(modelMatrix) * objectNormal);'
       );
-      shader.fragmentShader = 'varying vec3 vRLPos;\nvarying vec3 vRLN;\nuniform sampler2D uRLMap;\nuniform float uRLScale;\nuniform float uRLStr;\nuniform float uRLBump;\nuniform float uRLRough;\nuniform float uRLQ;\n' +
+      shader.fragmentShader = 'varying vec3 vRLPos;\nvarying vec3 vRLN;\nuniform sampler2D uRLMap;\nuniform float uRLScale;\nuniform float uRLStr;\nuniform float uRLBump;\nuniform float uRLRough;\nuniform float uRLQ;\nuniform float uWet;\nuniform float uRLWetK;\nuniform sampler2D uWetNoise;\nuniform float uWetTime;\nuniform vec3 uWetSky;\nuniform vec3 uWetSunDir;\nuniform vec3 uWetSunCol;\nuniform float uRPR;\nuniform float uRPSSS;\nuniform float uRPFres;\nuniform vec3 uRPSunDir;\nuniform vec3 uRPSunCol;\nuniform vec3 uRPSky;\n' +
         shader.fragmentShader
           .replace('#include <map_fragment>', FRAG_MAP)
           .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
-          .replace('#include <normal_fragment_begin>', FRAG_NORMAL);
+          .replace('#include <normal_fragment_begin>', FRAG_NORMAL)
+          .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+            'gl_FragColor = vec4( outgoingLight, diffuseColor.a );\n' + PBR_WET_FRAG + '\n' + R93_FX_FRAG);
     };
     m.needsUpdate = true;
     RL.stats.upgraded[type] = (RL.stats.upgraded[type] || 0) + 1;
     return true;
   }
+
+  // ---------- R88：Lambert 合并地面（道路 / 人行道 / 广场）雨天湿润 ----------
+  // 城市道路等大块合并网格用的是 MeshLambertMaterial（不走 PBR 注入），这里单独给它们注入
+  // 「变深 + 水洼 + 天空/太阳反光」轻量湿润项；干天 uWet=0 时整段跳过，不增加常态开销。
+  var LAMBERT_TYPES = { asphalt: 1, paving: 1, concrete: 1, stone: 1, brick: 1, rooftile: 1, plaster: 1, wood: 1, metal: 1, sand: 1, rock: 1 };
+  // R90：积水重做——旧版借细节贴图当水洼噪声（动态范围不足，水洼几乎挖不出来），
+  // 且只有极弱掠射反光，雨天路面看起来还是干灰一片。现在改用专用积水 fbm 噪声：
+  // 湿沥青整体压暗 → 朝上的低洼处积出成片水洼 → 水洼内暗而净、镜面反天空（菲涅尔）→
+  // 雨滴涟漪实时扰动法线 → 太阳/月亮高光；雨停后随 uWet 回落水洼先干。
+  var L_WET_FRAG = [
+    '  if (uWet > 0.001) {',
+    '    vec3 wN = normalize(vWetN);',
+    '    float wUp = smoothstep(0.55, 0.88, wN.y);',
+    '    vec2 wP = vWetPos.xz;',
+    '    float wBig = texture2D(uWetNoise, wP * 0.026 + vec2(0.13, 0.41)).r;',
+    '    float wMed = texture2D(uWetNoise, wP * 0.085 + vec2(0.57, 0.19)).g;',
+    '    float wSub = smoothstep(0.18, 0.55, uWet);',
+    '    float wPud = smoothstep(0.552, 0.596, wBig * 0.66 + wMed * 0.34) * wUp * uWet * uWetK * wSub;',
+    '    float wWet = uWet * uWetK * (0.42 + 0.58 * wUp);',
+    '    gl_FragColor.rgb *= mix(1.0, mix(0.52, 0.38, wPud), clamp(wWet * 0.95, 0.0, 0.90));',
+    '    float wT = uWetTime;',
+    '    float wR1 = texture2D(uWetNoise, wP * 0.85 + vec2(wT * 0.16, wT * 0.11)).b - 0.5;',
+    '    float wR2 = texture2D(uWetNoise, wP * 1.35 - vec2(wT * 0.13, wT * 0.19)).b - 0.5;',
+    '    float wRain = clamp(uWet * 1.4 - 0.2, 0.0, 1.0);',
+    '    vec3 wNp = normalize(wN + vec3(wR1, 0.0, wR2) * (0.22 * wRain * wPud + 0.05 * wWet));',
+    '    vec3 wV = normalize(vWetV);',
+    '    float wNdV = clamp(dot(wV, wNp), 0.0, 1.0);',
+    '    float wF = pow(1.0 - wNdV, 5.0);',
+    '    float wRefl = clamp(wWet * 0.14 + wPud * 0.62, 0.0, 1.0) * (0.10 + 0.90 * wF);',
+    '    vec3 wSky = uWetSky * (0.85 + 0.35 * wPud + 0.22 * wF);',
+    '    gl_FragColor.rgb = mix(gl_FragColor.rgb, wSky, clamp(wRefl, 0.0, 0.58));',
+    '    vec3 wH = normalize(wV + uWetSunDir);',
+    '    float wSpec = pow(clamp(dot(wNp, wH), 0.0, 1.0), 90.0) * (wWet * 0.35 + wPud * 0.95);',
+    '    gl_FragColor.rgb += uWetSunCol * wSpec * 0.85;',
+    '  }'
+  ].join('\n');
+  RL.upgradeLambert = function (root) {
+    if (!root || !root.traverse) return 0;
+    var actorRoots = actorRootSet(), count = 0;
+    root.traverse(function (o) {
+      if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+      var m = o.material;
+      if (!m.isMeshLambertMaterial || m.userData.rlL) return;
+      if (inSkip(o, actorRoots)) return;
+      var hint = nameChain(o);
+      var type = classify(m, o, hint);
+      if (!type || !LAMBERT_TYPES[type]) return;
+      m.userData.rlL = type;
+      m.onBeforeCompile = function (shader) {
+        shader.uniforms.uWet = RL.U.uWet;
+        shader.uniforms.uWetK = { value: WET_K[type] === undefined ? 0.6 : WET_K[type] };
+        shader.uniforms.uWetSky = RL.U.uWetSky;
+        shader.uniforms.uWetSunDir = RL.U.uWetSunDir;
+        shader.uniforms.uWetSunCol = RL.U.uWetSunCol;
+        shader.uniforms.uWetNoise = RL.U.uWetNoise;
+        shader.uniforms.uWetTime = RL.U.uWetTime;
+        shader.uniforms.uRPR = RL.U.uRPR;
+        shader.uniforms.uRPSky = RL.U.uRPSky;
+        shader.vertexShader = 'varying vec3 vWetPos;\nvarying vec3 vWetN;\nvarying vec3 vWetV;\n' + shader.vertexShader.replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\n  vWetPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vWetN = normalize(mat3(modelMatrix) * objectNormal);\n  vWetV = cameraPosition - vWetPos;'
+        );
+        shader.fragmentShader = 'varying vec3 vWetPos;\nvarying vec3 vWetN;\nvarying vec3 vWetV;\nuniform float uWet;\nuniform float uWetK;\nuniform sampler2D uWetNoise;\nuniform float uWetTime;\nuniform vec3 uWetSky;\nuniform vec3 uWetSunDir;\nuniform vec3 uWetSunCol;\nuniform float uRPR;\nuniform vec3 uRPSky;\n' +
+          shader.fragmentShader.replace(
+            'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+            'gl_FragColor = vec4( outgoingLight, diffuseColor.a );\n' + L_WET_FRAG + '\n' + L_RP_FRAG
+          );
+      };
+      m.needsUpdate = true;
+      count++;
+    });
+    return count;
+  };
 
   function addEnv(m, type) {
     var FX = XF.realismFX;
@@ -401,6 +618,7 @@
       if (!RL._known.has(c)) {
         RL._known.add(c);
         try { RL.upgrade(c); } catch (e) { }
+        try { RL.upgradeLambert(c); } catch (e) { }
       }
     }
   };
@@ -408,6 +626,60 @@
   RL.tick = function (dt, elapsed) {
     var FX = XF.realismFX;
     if (FX && FX.update) FX.update(dt, elapsed);
+    // R88：地面湿度跟随天气（clock.wet 下雨快升、雨停慢降）→ 湿面变深 + 粗糙度骤降 + 水洼镜面
+    var cw = XF.clock && XF.clock.wet;
+    RL.U.uWet.value = (cw > 0 ? cw : 0);
+    RL.U.uWetTime.value += dt;
+    // R93[E] 材质写实增强强度与实时太阳/天空色（干天也更新，供植被透射与掠射菲涅尔使用）
+    var _rk = (XF.engine && XF.engine.settings && XF.engine.settings.realism) || 0;
+    RL.U.uRPR.value = (_rk >= 2 ? 1.0 : (_rk === 1 ? 0.62 : 0)) *
+      (XF.engine && XF.engine.settings && XF.engine.settings.realismMat === false ? 0 : 1);
+    var _ssk = XF.sky && XF.sky.state;
+    if (_ssk) {
+      if (_ssk.sunDir) RL.U.uRPSunDir.value.copy(_ssk.sunDir);
+      if (_ssk.sunColor) RL.U.uRPSunCol.value.copy(_ssk.sunColor).multiplyScalar(Math.min(1.2, Math.max(0.08, _ssk.sunIntensity === undefined ? 1 : _ssk.sunIntensity)));
+      if (_ssk.fogColor) {
+        var _xf = _ssk.fogColor, _xh = _ssk.horizonColor || _xf;
+        RL.U.uRPSky.value.setRGB(
+          (Math.pow(_xf.r, 2.2) * 0.55 + Math.pow(_xh.r, 2.2) * 0.45) * 0.42,
+          (Math.pow(_xf.g, 2.2) * 0.55 + Math.pow(_xh.g, 2.2) * 0.45) * 0.46,
+          (Math.pow(_xf.b, 2.2) * 0.55 + Math.pow(_xh.b, 2.2) * 0.45) * 0.52
+        );
+      }
+    }
+    if (RL.U.uWet.value > 0.001) {
+      var sk = XF.sky && XF.sky.state;
+      if (sk) {
+        // R90：积水反射的天空色 = 地平线+天顶+雾色的合成（雨天偏亮银灰、夜里沉蓝、黄昏带暖），
+        // 让水洼真的映出当天天色，而不是一坨死灰
+        if (sk.fogColor) {
+          // 注意：sky.state 的颜色是 sRGB 数值，而注入点 gl_FragColor 还是线性光（之后才 ACES + 编码），
+          // 必须转到线性再乘反射率，否则水洼会反成一片纯白（R90 首测的「白斑像积雪」）
+          var fc = sk.fogColor, hc = sk.horizonColor || fc, tc = sk.topColor || fc;
+          var fr = Math.pow(fc.r, 2.2), fg = Math.pow(fc.g, 2.2), fb = Math.pow(fc.b, 2.2);
+          var hr = Math.pow(hc.r, 2.2), hg = Math.pow(hc.g, 2.2), hb = Math.pow(hc.b, 2.2);
+          var tr = Math.pow(tc.r, 2.2), tg = Math.pow(tc.g, 2.2), tb = Math.pow(tc.b, 2.2);
+          RL.U.uWetSky.value.setRGB(
+            (fr * 0.50 + hr * 0.36 + tr * 0.14) * 0.30,
+            (fg * 0.50 + hg * 0.36 + tg * 0.14) * 0.35,
+            (fb * 0.50 + hb * 0.36 + tb * 0.14) * 0.46
+          );
+        }
+        var nightV = sk.night === undefined ? 0 : sk.night;
+        if (nightV > 0.5 && XF.sky.domeMat) {
+          // 夜里高光改由月光给出
+          var mdir = XF.sky.domeMat.uniforms.uMoonDir.value;
+          RL.U.uWetSunDir.value.copy(mdir);
+          RL.U.uWetSunCol.value.setRGB(0.34, 0.40, 0.52).multiplyScalar(nightV * 0.85);
+        } else {
+          if (sk.sunDir) RL.U.uWetSunDir.value.copy(sk.sunDir);
+          if (sk.sunColor) {
+            var si = sk.sunIntensity === undefined ? 1 : sk.sunIntensity;
+            RL.U.uWetSunCol.value.copy(sk.sunColor).multiplyScalar(Math.min(1.2, Math.max(0, si)) * 0.9);
+          }
+        }
+      }
+    }
     RL._n = (RL._n || 0) + 1;
     if (RL._n % 90 === 0) RL.sweepNew();
   };
@@ -576,6 +848,7 @@
     U.fixColorSpace = function (root) {
       var r = origFix.apply(this, arguments);
       try { RL.upgrade(root || (XF.engine && XF.engine.scene)); } catch (e) { console.warn('[realism] upgrade failed', e); }
+      try { RL.upgradeLambert(root || (XF.engine && XF.engine.scene)); } catch (e2) { }
       return r;
     };
   }

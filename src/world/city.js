@@ -656,6 +656,12 @@
       }
     } else if (kind === 'garden') {
       var gg = new THREE.PlaneGeometry(w, d); var gguv = gg.attributes.uv; for (var gi = 0; gi < gguv.count; gi++) gguv.setXY(gi, gguv.getX(gi) * w / 8, gguv.getY(gi) * d / 8); gg.rotateX(-Math.PI / 2); gg.translate(cx, 0.1, cz); batch('parkGrass').push(gg);
+      // R89：街区内部小花园接入草叶系统（此前只有绿色贴图、没有真草），十字小径登记为禁草区
+      if (C.lawns) C.lawns.push({ x0: ix0, x1: ix1, z0: iz0, z1: iz1, y: 0.11, kind: 'garden' });
+      if (XF.world.grass && XF.world.grass.addBlock) {
+        XF.world.grass.addBlock(cx - 1.35, cx + 1.35, iz0, iz1);
+        XF.world.grass.addBlock(ix0, ix1, cz - 1.35, cz + 1.35);
+      }
       // 十字小径
       var p1 = new THREE.PlaneGeometry(2.6, d); p1.rotateX(-Math.PI / 2); p1.translate(cx, 0.17, cz); batch('parkPath').push(p1);
       var p2 = new THREE.PlaneGeometry(w, 2.6); p2.rotateX(-Math.PI / 2); p2.translate(cx, 0.17, cz); batch('parkPath').push(p2);
@@ -669,6 +675,7 @@
         var sx = ix0 + 5 + rng() * (w - 14), sz = iz0 + 5 + rng() * (d - 14);
         if (free(sx, sz, 5)) {
           var sb = new THREE.BoxGeometry(5.4, 0.28, 3.6); sb.translate(sx, 0.2, sz); batch('sand').push(sb);
+          if (XF.world.grass && XF.world.grass.addBlock) XF.world.grass.addBlock(sx - 2.8, sx + 2.8, sz - 1.9, sz + 1.9);
         }
       }
       if (rng() < 0.5) { var bx2 = ix0 + 3.5 + rng() * (w - 8), bz2 = iz0 + 3.5; if (free(bx2, bz2, 1.5)) P.addBench(bx2, bz2, rng() < 0.5 ? 0 : Math.PI / 2); }
@@ -1118,8 +1125,11 @@
         grassG.push(gg);
         // R66：把绿化带登记为草叶生成区（路沿 1.1m 窄草带）
         if (C.lawns) {
-          if (isEW) C.lawns.push({ x0: mid2 - L2 / 2, x1: mid2 + L2 / 2, z0: road.pos + goff - 0.55, z1: road.pos + goff + 0.55, y: 0.2, kind: 'verge' });
-          else C.lawns.push({ x0: road.pos + goff - 0.55, x1: road.pos + goff + 0.55, z0: mid2 - L2 / 2, z1: mid2 + L2 / 2, y: 0.2, kind: 'verge' });
+          // R98：路沿草带收窄到 0.34m 半宽（草叶本身会外倾 ~0.3m，放宽了就会长到人行道上，
+          // 用户截图「草会蔓延到街上」）——视觉草带仍 1.1m 宽，但生成区只占中间 0.68m。
+          var vw = 0.34;
+          if (isEW) C.lawns.push({ x0: mid2 - L2 / 2, x1: mid2 + L2 / 2, z0: road.pos + goff - vw, z1: road.pos + goff + vw, y: 0.2, kind: 'verge' });
+          else C.lawns.push({ x0: road.pos + goff - vw, x1: road.pos + goff + vw, z0: mid2 - L2 / 2, z1: mid2 + L2 / 2, y: 0.2, kind: 'verge' });
         }
         // R50：人行道↔草带、草带↔外侧地面的柔和过渡带（土色/阴影渐隐0.2m，不再一刀切）
         [[hw + swW - 1.1, 0.56, 0.201], [hw + swW, 0.82, 0.2005]].forEach(function (eb) {
@@ -1146,9 +1156,10 @@
       if ((Math.round(p2 / step) % 2) === 0) {
         P.addTree(tx, tz, 0.9 + ((Math.abs(Math.floor(p2 * 7 + road.pos)) % 5) * 0.06));
       } else {
-        // 路灯：朝路面
+        // 路灯：R96 与行道树同一条人行道中线（hw + 1.25），不再插进车行道边
+        // （原来写 hw + 0.85，杆子落在路缘石内侧 = 车道上，用户截图「电线杆子插车道上」）
         var rot = isEW ? (side > 0 ? Math.PI : 0) : (side > 0 ? Math.PI / 2 : -Math.PI / 2);
-        P.addLamp(isEW ? p2 : road.pos + side * (hw + 0.85), isEW ? road.pos + side * (hw + 0.85) : p2, rot);
+        P.addLamp(tx, tz, rot);
       }
       // 偶发垃圾桶/消防栓
       var hsh = U.hash(road.id + p2);
@@ -1162,6 +1173,37 @@
   C.addLandmark = function (b) { C.landmarks[b.id] = b; };
 
   function buildSpecial() {
+    // R80：环岛线 8 座车站 + 方岛中央真空站，站前清出 26m 广场并铺装——
+    // 之前居民楼直接贴着站台盖，坐在车里/站在站台上看过去全是楼，车站像不存在
+    [[-790, 250], [-620, 700], [20, 1100], [600, 1000], [930, 300], [620, -490], [250, -60], [-60, 30], [-7, -250]].forEach(function (st) {
+      C.exclRect(st[0] - 26, st[0] + 26, st[1] - 26, st[1] + 26);
+      var cg0 = new THREE.CircleGeometry(24, 36);
+      (function () {
+        var u0 = cg0.attributes.uv;
+        for (var ui = 0; ui < u0.count; ui++) u0.setXY(ui, u0.getX(ui) * 24 / 5.5, u0.getY(ui) * 24 / 5.5);
+      })();
+      batch('courtPave').push(cg0.rotateX(-Math.PI / 2).translate(st[0], 0.055, st[1]));
+      batch('fStone').push(new THREE.RingGeometry(24, 24.7, 40).rotateX(-Math.PI / 2).translate(st[0], 0.06, st[1]));
+      // R97：R80 把这 9 个站前广场清出了 26m 的大块地，但排除区以外一圈（半径 24.7~25.5m 的
+      // 绿化环带）没有任何草坪登记 → 站前看起来是一整片光秃秃的灰地皮（用户截图「真空管道列车站
+      // 前面有一片地完全不会长草」）。这里在石环外补一圈草坪环带（32 段，每段一个草坪矩形）。
+      if (C.lawns) {
+        var RING_IN = 24.9, RING_OUT = 25.9, SEG = 36;
+        for (var sgi = 0; sgi < SEG; sgi++) {
+          var a0 = sgi / SEG * Math.PI * 2, a1 = (sgi + 1) / SEG * Math.PI * 2;
+          var mx0 = st[0] + Math.cos(a0) * RING_OUT, mz0 = st[1] + Math.sin(a0) * RING_OUT;
+          var mx1 = st[0] + Math.cos(a1) * RING_OUT, mz1 = st[1] + Math.sin(a1) * RING_OUT;
+          // 用外接矩形近似（36 段足够小，边角落在铺装外也能接受；草坪矩形精度≤2%）
+          C.lawns.push({
+            x0: Math.min(mx0, mx1) - 1.0, x1: Math.max(mx0, mx1) + 1.0,
+            z0: Math.min(mz0, mz1) - 1.0, z1: Math.max(mz0, mz1) + 1.0,
+            y: 0.062, kind: 'lawn'
+          });
+        }
+        // 补一块圆心绿岛（广场正中央圆形花坛外圈），让站前不全是光板
+        C.lawns.push({ x0: st[0] - 3.2, x1: st[0] + 3.2, z0: st[1] - 3.2, z1: st[1] + 3.2, y: 0.066, kind: 'lawn' });
+      }
+    });
     // 便利店（-945, 345）
     C.exclRect(-990, -900, 300, 380);
     C.addBuilding({ x: -945, z: 345, w: 17, d: 18, h: 5.0, style: 'shop', tone: 0, shop: 'S', shopName: '便利店' });
@@ -1206,9 +1248,51 @@
     batch('hedge').push(new THREE.BoxGeometry(60, 0.95, 0.9).translate(670, 0.48, -606.5));
     for (var hgx = 543; hgx <= 697; hgx += 7.6) if (Math.abs(hgx - 620) > 4) P.addTree(hgx, -604.2, 0.86 + (hgx % 5) * 0.02);
     XF.world.addBox(570, -606.5, 60, 1.0, -1, 0.95); XF.world.addBox(670, -606.5, 60, 1.0, -1, 0.95);
+    // R101：学校原来只有 0.95m 的绿篱，一抬腿就翻出去（用户：「所有学校都没有护栏，是想让学生逃课吗？」）。
+    // 沿校园南侧（校门两侧）加 1.8m 铁艺护栏：横梁 + 竖栅 + 立柱，校门两侧各留门洞（进出走校门）。
+    (function () {
+      var railMat = batch('metal'), FZ = -606.0, H = 1.85;
+      var spans = [[540, 595.2], [644.8, 700]];
+      spans.forEach(function (sp) {
+        var x0 = sp[0], x1 = sp[1], len = x1 - x0, mid = (x0 + x1) / 2;
+        // 上下横梁
+        railMat.push(new THREE.BoxGeometry(len, 0.09, 0.09).translate(mid, 1.78, FZ));
+        railMat.push(new THREE.BoxGeometry(len, 0.07, 0.07).translate(mid, 0.95, FZ));
+        // 竖栅（间距 0.35m，细杆）
+        var n = Math.max(2, Math.round(len / 0.35));
+        for (var r = 0; r <= n; r++) {
+          var rx = x0 + (len * r) / n;
+          railMat.push(new THREE.BoxGeometry(0.045, H - 0.95, 0.045).translate(rx, 0.95 + (H - 0.95) / 2, FZ));
+        }
+        // 立柱（间距 4m）
+        var np = Math.max(1, Math.round(len / 4));
+        for (var p = 0; p <= np; p++) {
+          var px = x0 + (len * p) / np;
+          railMat.push(new THREE.BoxGeometry(0.12, H + 0.12, 0.12).translate(px, (H + 0.12) / 2, FZ));
+          railMat.push(new THREE.BoxGeometry(0.2, 0.14, 0.2).translate(px, H + 0.08, FZ));
+        }
+        XF.world.addBox(mid, FZ, len, 0.3, -1, H, 'school_fence');
+      });
+      // 东侧（沿操场）与北侧同样加护栏，别从侧面包抄
+      var sideLen = 100, sideX = 700;
+      railMat.push(new THREE.BoxGeometry(0.09, 0.09, sideLen).translate(sideX, 1.78, -656));
+      railMat.push(new THREE.BoxGeometry(0.07, 0.07, sideLen).translate(sideX, 0.95, -656));
+      for (var sz = 0; sz <= Math.round(sideLen / 0.35); sz++) railMat.push(new THREE.BoxGeometry(0.045, H - 0.95, 0.045).translate(sideX, 0.95 + (H - 0.95) / 2, -606 - sz * 0.35));
+      XF.world.addBox(sideX, -656, 0.3, sideLen, -1, H, 'school_fence');
+      var backLen = 160, backZ = -706;
+      railMat.push(new THREE.BoxGeometry(backLen, 0.09, 0.09).translate(620, 1.78, backZ));
+      railMat.push(new THREE.BoxGeometry(backLen, 0.07, 0.07).translate(620, 0.95, backZ));
+      for (var bx2 = 0; bx2 <= Math.round(backLen / 0.35); bx2++) railMat.push(new THREE.BoxGeometry(0.045, H - 0.95, 0.045).translate(540 + bx2 * 0.35, 0.95 + (H - 0.95) / 2, backZ));
+      XF.world.addBox(620, backZ, backLen, 0.3, -1, H, 'school_fence');
+      // 侧门（保留人行出入口，从校门进）
+      railMat.push(new THREE.BoxGeometry(0.12, H + 0.12, 0.12).translate(540, (H + 0.12) / 2, FZ));
+      railMat.push(new THREE.BoxGeometry(0.12, H + 0.12, 0.12).translate(700, (H + 0.12) / 2, FZ));
+    })();
     // 操场（东侧）
     var track = new THREE.PlaneGeometry(120, 70); track.rotateX(-Math.PI / 2); track.translate(770, 0.03, -650); batch('track').push(track);
     var field = new THREE.PlaneGeometry(84, 42); field.rotateX(-Math.PI / 2); field.translate(770, 0.05, -650); batch('field').push(field);
+    // R89：操场草坪也接入草叶系统（修剪短草）
+    if (C.lawns) C.lawns.push({ x0: 728, x1: 812, z0: -671, z1: -629, y: 0.06, kind: 'field' });
     // 旗杆
     batch('gateWhite').push(new THREE.CylinderGeometry(0.1, 0.14, 12, 6).translate(770, 6, -690));
     // 体育馆群：R22 真玻璃环带（透明玻璃 + 一圈真立柱分格 + 上下横梁），玻璃后可见馆内实景；朝南真门厅可走进
@@ -1460,9 +1544,19 @@
       G(18, wallTop - 3.6, 0.08, SX, FL1 + 3.6 + (wallTop - 3.6) / 2, SZ + D / 2, gl2); // 门楣上玻璃
       [-9.15, 9.15].forEach(function (mx) { G(0.34, 4.2, 0.42, SX + mx, FL1 + 2.1, SZ + D / 2, mt2); });
       G(18.8, 0.36, 0.46, SX, FL1 + 4.25, SZ + D / 2, mt2);
-      // 北/东/西立面
-      G(W, wallTop, 0.08, SX, wallMid, SZ - D / 2, gl2);
-      for (var i = 0; i <= 19; i++) G(0.16, wallTop, 0.24, SX - W / 2 + i * W / 19, wallMid, SZ - D / 2, mt2);
+      // 北立面（R107：二层留两个 6.8m 宽「北出站口」→ 连廊 A/B 通往真空管道 1/2 站台）
+      [[-44.85, 62.3], [44.85, 62.3]].forEach(function (sw) {
+        G(sw[1], wallTop, 0.08, SX + sw[0], wallMid, SZ - D / 2, gl2);
+        for (var ni = 0; ni <= 14; ni++) G(0.16, wallTop, 0.24, SX + sw[0] - sw[1] / 2 + ni * sw[1] / 14, wallMid, SZ - D / 2, mt2);
+      });
+      G(13.8, wallTop, 0.08, SX, wallMid, SZ - D / 2, gl2);
+      for (var ni2 = 1; ni2 <= 3; ni2++) G(0.16, wallTop, 0.24, SX - 6.9 + ni2 * 3.45, wallMid, SZ - D / 2, mt2);
+      [-10.3, 10.3].forEach(function (qx) {
+        G(6.8, wallTop - 3.5, 0.08, SX + qx, FL2 + 3.5 + (wallTop - 3.5) / 2, SZ - D / 2, gl2);
+        [-3.4, 3.4].forEach(function (dx) { G(0.38, 3.8, 0.44, SX + qx + dx, FL2 + 1.9, SZ - D / 2, mt2); });
+        G(7.3, 0.38, 0.48, SX + qx, FL2 + 3.62, SZ - D / 2, mt2);
+      });
+      // 东/西立面
       [-1, 1].forEach(function (sg) {
         G(0.08, wallTop, D, SX + sg * W / 2, wallMid, SZ, gl2);
         for (var j = 0; j <= 8; j++) G(0.22, wallTop, 0.16, SX + sg * W / 2, wallMid, SZ - D / 2 + j * D / 8, mt2);
@@ -1491,7 +1585,11 @@
       // 墙体碰撞：南墙留主入口 x∈[-9,9]，其余三面全封
       col(-42.5, SZ + D / 2 - 0.15, 67, 0.5, 0, 22, 'st_wall');
       col(42.5, SZ + D / 2 - 0.15, 67, 0.5, 0, 22, 'st_wall');
-      col(0, SZ - D / 2 + 0.2, 152, 0.5, 0, 22, 'st_wall');
+      col(0, SZ - D / 2 + 0.2, 152, 0.5, 0, 10.2, 'st_wall');
+      col(-44.85, SZ - D / 2 + 0.2, 62.3, 0.5, 10.2, 22, 'st_wall');
+      col(44.85, SZ - D / 2 + 0.2, 62.3, 0.5, 10.2, 22, 'st_wall');
+      col(0, SZ - D / 2 + 0.2, 13.8, 0.5, 10.2, 22, 'st_wall');
+      [-10.3, 10.3].forEach(function (qx) { col(qx, SZ - D / 2 + 0.2, 6.8, 0.5, 13.9, 22, 'st_wall'); });
       col(-W / 2 + 0.2, SZ, 0.5, 69, 0, 22, 'st_wall');
       col(W / 2 - 0.2, SZ, 0.5, 69, 0, 22, 'st_wall');
 
@@ -1750,6 +1848,72 @@
         G(0.22, 0.26, 0.36, gx, FL1 + 1.5, -902, blackB);
         col(gx, -902, 0.65, 1.75, FL1, FL1 + 1.12, 'st_gate');
       }
+      // R84：安检区封闭——z=-870.4 除 4 道安检门（±11 / ±16.5）外，两侧与中段全部玻璃隔断封到侧墙，不能再绕行
+      [[-74.6, -17.45], [-10.05, -1.375], [1.375, 10.05], [17.45, 74.6]].forEach(function (gp) {
+        var len = gp[1] - gp[0], mid = (gp[0] + gp[1]) / 2;
+        G(len, 2.35, 0.1, mid, FL1 + 1.18, secZ, gl2);
+        G(len, 0.1, 0.16, mid, FL1 + 2.4, secZ, white);
+        G(len, 0.12, 0.16, mid, FL1 + 0.08, secZ, white);
+        var npost = Math.max(2, Math.round(len / 3.2));
+        for (var pk = 0; pk <= npost; pk++) G(0.14, 2.4, 0.18, gp[0] + len * pk / npost, FL1 + 1.2, secZ, white);
+        col(mid, secZ, len, 0.28, FL1, FL1 + 2.45, 'st_secwall');
+      });
+      inter('st_security', 0, -867.9, FL1 + 0.9, 3.2, '安检 · 请把行李放上 X 光机', function () {
+        if (XF.game && XF.game.setFlag) XF.game.setFlag('st_security', true);
+        toast('安检通过：请拿好随身物品，前往候车区等候');
+      });
+
+      // R84：检票线封闭——两侧封到侧墙，8 条通道只留 1A~4A 四条并装真实闸翼；未检票过不去候车廊
+      var _ticketOpen = false, _ticketFlaps = [], _ticketCols = [];
+      function openTickets() {
+        if (_ticketOpen) return false;
+        _ticketOpen = true;
+        for (var fi2 = 0; fi2 < _ticketCols.length; fi2++) _ticketCols[fi2].maxY = -5;
+        for (var fj = 0; fj < _ticketFlaps.length; fj++) {
+          var ch2 = _ticketFlaps[fj].children;
+          for (var fk = 0; fk < ch2.length; fk++) { ch2[fk].scale.x = 0.18; ch2[fk].position.x = (fk ? 1 : -1) * 0.58; }
+        }
+        return true;
+      }
+      [[-74.6, -24.4], [24.4, 74.6]].forEach(function (gp) {
+        var len = gp[1] - gp[0], mid = (gp[0] + gp[1]) / 2;
+        G(len, 1.3, 0.1, mid, FL1 + 0.66, -902, gl2);
+        G(len, 0.1, 0.16, mid, FL1 + 1.34, -902, white);
+        var npost = Math.max(2, Math.round(len / 3.4));
+        for (var pk = 0; pk <= npost; pk++) G(0.14, 1.38, 0.18, gp[0] + len * pk / npost, FL1 + 0.69, -902, white);
+        col(mid, -902, len, 0.28, FL1, FL1 + 1.42, 'st_gatewall');
+      });
+      [-15, -3, 3, 15].forEach(function (lx) {
+        G(5.2, 1.3, 0.1, lx, FL1 + 0.66, -902, gl2);
+        G(5.2, 0.1, 0.16, lx, FL1 + 1.34, -902, white);
+        G(0.14, 1.38, 0.18, lx, FL1 + 0.69, -902, white);
+        col(lx, -902, 5.3, 0.28, FL1, FL1 + 1.42, 'st_gatewall');
+      });
+      var _flapMat = new THREE.MeshStandardMaterial({ color: 0xbfe6f5, roughness: 0.25, metalness: 0.2, transparent: true, opacity: 0.9 });
+      [['1A', -21], ['2A', -9], ['3A', 9], ['4A', 21]].forEach(function (gl) {
+        var cx2 = gl[1];
+        [-1, 1].forEach(function (sd2) {
+          var bx = cx2 + sd2 * 2.0;
+          G(1.3, 1.25, 0.1, bx, FL1 + 0.64, -902, gl2);
+          G(1.3, 0.1, 0.16, bx, FL1 + 1.3, -902, white);
+          G(0.14, 1.38, 0.18, bx + sd2 * 0.65, FL1 + 0.69, -902, white);
+          col(bx, -902, 1.32, 0.28, FL1, FL1 + 1.34, 'st_gatewall');
+        });
+        var fg = new THREE.Group(); fg.position.set(cx2, FL1, -902);
+        [-1, 1].forEach(function (sd3) {
+          var leaf = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.95, 0.08), _flapMat);
+          leaf.position.set(sd3 * 0.33, 0.52, 0); fg.add(leaf);
+        });
+        _SC.add(fg); _ticketFlaps.push(fg);
+        _ticketCols.push({ type: 'box', minX: cx2 - 0.7, maxX: cx2 + 0.7, minZ: -902.3, maxZ: -901.7, minY: FL1, maxY: FL1 + 1.2, tag: 'st_ticketflap' });
+        XF.world.colliders.push(_ticketCols[_ticketCols.length - 1]);
+        inter('st_ticket_' + gl[0], cx2, -900.1, FL1 + 0.9, 3.4, '检票口 ' + gl[0] + ' · 刷身份证 / 车票进站', function () {
+          if (_ticketOpen) { toast('检票口已开，请进站候车'); return; }
+          openTickets();
+          toast('嘀——检票通过，请前往站台候车廊');
+        });
+      });
+
       // 检票口上方标牌 + 悬挂方向牌
       [['1A', -21], ['2A', -9], ['3A', 9], ['4A', 21]].forEach(function (gl) {
         textSign('检票口 ' + gl[0] + ' ↓', 7.0, 0.7, gl[1], FL1 + 2.65, -901.6, 0, '#0d4e6a', '#ffe9a8', 48);
@@ -1967,7 +2131,7 @@
       makeShop(1, -863.0, 14.0, 59.5, FL2, 3.4, '伴手礼', 'gift');
 
       // 二层北侧观景台（北环廊 z -913..-900）：长椅、望远镜、绿植、打卡牌
-      [-14, 14].forEach(function (bx) {
+      [-30, 30].forEach(function (bx) {   // R107：长椅让开 ±10.3 的北出站口通道
         G(10, 0.1, 0.9, bx, FL2 + 0.46, -908.6, swd); col(bx, -908.6, 10.1, 1.0, FL2, FL2 + 0.5, 'st_bench');
         G(10, 0.65, 0.1, bx, FL2 + 0.82, -909.0, swdD);
         [-4.4, 0, 4.4].forEach(function (lg) { G(0.16, 0.46, 0.74, bx + lg, FL2 + 0.23, -908.6, steel); });
@@ -1976,7 +2140,7 @@
         G(0.26, 1.35, 0.26, kx, FL2 + 0.68, -909.4, blackB); G(0.36, 0.26, 0.72, kx, FL2 + 1.45, -909.2, steel);
         Cyl(0.18, 0.22, 0.95, kx, FL2 + 0.48, -909.4, blackB, 10);
       });
-      textSign('方岛中央车站 · 二层观景台', 15, 1.1, 0, FL2 + 2.2, -913.2, 0, '#0c3b5a', '#ffe9a8', 58);
+      textSign('方岛中央车站 · 二层观景台', 12.4, 1.0, 0, FL2 + 2.2, -913.2, 0, '#0c3b5a', '#ffe9a8', 54);
       textSign('从这里看见整个水晶穹顶与候车大厅', 11, 0.5, 0, FL2 + 1.35, -913.2, 0, '#134f6c', '#d8f1ff', 38);
       [[-28, -856], [28, -856], [-56, -905], [56, -905]].forEach(function (pp) {
         G(2.0, 0.56, 0.9, pp[0], FL2 + 0.28, pp[1], creamB);
@@ -2110,6 +2274,45 @@
         for (var pk = 0; pk < 2; pk++) G(2.0, 0.12, 1.4, -66, 0.1 + pk * 0.18, SZ - 82, wd);
         G(0.9, 0.7, 0.9, -64, 0.35, SZ - 92, cv);
         G(0.7, 0.55, 0.7, -62.5, 0.28, SZ - 90.5, cv);
+      })();
+
+      // ---------- R107：二层北出站口 → 真空管道站台 玻璃连廊 A/B（跨站后停车场上空）----------
+      (function () {
+        var HW = batch('hospWhite'), HT = batch('hospTeal'), HGl = batch('hospGlass'), HWa = batch('hospWarm');
+        function B(b, w, h, d, x, y, z) { b.push(new THREE.BoxGeometry(w, h, d).translate(x, y, z)); }
+        [-10.3, 10.3].forEach(function (bx, bi) {
+          // 廊桥地面（z -914..-944 平段 y=10.4）+ 12 级台阶（z -944..-954.8 升到 12.3）+ 平台（到 z -958）
+          B(HGl, 6.4, 0.3, 30, bx, 10.25, -929);
+          pad(bx - 3.2, bx + 3.2, -944, -914, 10.4, 'st_bridge');
+          for (var s = 0; s < 12; s++) {
+            var sy = 10.4 + (s + 1) * 0.1583, sz0 = -944 - (s + 1) * 0.9, sz1 = -944 - s * 0.9;
+            B(HW, 6.4, sy - 10.05, 0.92, bx, (sy + 10.05) / 2, (sz0 + sz1) / 2);
+            pad(bx - 3.2, bx + 3.2, sz0, sz1, sy, 'st_step');
+          }
+          B(HW, 6.4, 0.55, 3.2, bx, 12.02, -956.4);
+          pad(bx - 3.2, bx + 3.2, -958, -954.8, 12.3, 'st_bridge');
+          // 两侧玻璃 + 白框 + 顶棚 + 青色檐口 + 暖光灯带
+          [-3.24, 3.24].forEach(function (dx) {
+            B(HGl, 0.1, 2.95, 44.2, bx + dx, 11.86, -936);
+            col(bx + dx, -936, 0.22, 44.4, 10.4, 13.5, 'st_bridge_rail');
+            for (var pz = -914.4; pz >= -957.8; pz -= 4.8) B(mt2, 0.24, 3.0, 0.24, bx + dx, 11.9, pz);
+          });
+          B(HW, 7.1, 0.3, 44.8, bx, 13.72, -936);
+          B(HT, 7.2, 0.3, 0.34, bx, 13.72, -913.7); B(HT, 7.2, 0.3, 0.34, bx, 13.72, -958.3);
+          B(HT, 0.34, 0.3, 44.8, bx - 3.53, 13.72, -936); B(HT, 0.34, 0.3, 44.8, bx + 3.53, 13.72, -936);
+          [-1.35, 1.35].forEach(function (lx2) { B(HWa, 0.5, 0.07, 40, bx + lx2, 13.54, -936); });
+          // 廊桥立柱（落在停车场平台上）
+          [-920, -930, -940].forEach(function (pz2) {
+            [-2.55, 2.55].forEach(function (dx2) {
+              B(HW, 0.46, 2.3, 0.46, bx + dx2, 8.85, pz2);
+              col(bx + dx2, pz2, 0.55, 0.55, 7.7, 10.0, 'st_bridge_col');
+            });
+          });
+          // 入口两侧引导牌（二层站厅内朝南）
+          textSign(bi === 0 ? '← 1 站台 · 天空王国（信风号）' : '2 站台 · 康岛（信天翁号）→', 11, 0.95, bx, FL2 + 4.55, -912.86, 0, '#0d4e6a', '#ffe9a8', 50);
+        });
+        textSign('北出站口 NORTH EXIT · 真空管道站台 VACUUM PLATFORM', 26, 1.0, 0, FL2 + 6.25, -912.86, 0, '#0c3b5a', '#9fe8ff', 48);
+        C.exclRect(-30, 30, -1064, -944);
       })();
 
       C.addLandmark({ id: 'central_station', x: SX, z: SZ, door: [SX, SZ + D / 2 + 2] });
@@ -2554,10 +2757,13 @@
     // 轨道食堂 · 碧波湾店（640, 975）
     C.exclRect(600, 680, 940, 1010);
     C.addBuilding({ x: 640, z: 975, w: 52, d: 30, h: 9, style: 'shop', tone: 1, door: true });
-    // 贝壳屋顶（几个弧面）
+    // R83h：贝壳屋顶（几个弧面）——原三个大球壳 x 范围 596..673.5，西端直接压到碧波湾站站台
+    // （站台中心 596，z 995±20），从站台看是一颗土黄色大土包堵住视线 + 堵住去食堂的路。
+    // 改为贴在食堂楼顶上的小贝壳：半径缩到 10/8/6，水平缩放 1.5/0.55/1.0，整体收进楼体范围 (614..666) 之内。
+    var ROOF_Y = 9 * 1.42 + 0.3;   // 楼高 h = spec.h*1.42 = 12.78，壳底坐在楼顶
     for (var sh = 0; sh < 3; sh++) {
-      var sg2 = new THREE.SphereGeometry(16 - sh * 3.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-      sg2.scale(1.5, 0.55, 1.0); sg2.translate(640 + (sh - 1) * 20, 9, 975);
+      var sg2 = new THREE.SphereGeometry(10 - sh * 2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+      sg2.scale(1.5, 0.55, 1.0); sg2.translate(640 + (sh - 1) * 15, ROOF_Y, 975);
       batch('shellRoof').push(sg2);
     }
     addSignQuad(640, 10.5, 990.2, 22, 1.8, 'S', '轨道食堂 · 碧波湾店');
@@ -2653,6 +2859,13 @@
       })();
       var lawnMesh = new THREE.Mesh(lawnGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }));
       lawnMesh.name = 'westCoastLawn'; lawnMesh.receiveShadow = true; _SC.add(lawnMesh);
+      // 海岸绿道草坪接入草叶系统（一撮一撮的 3D 草叶），按 x 分条近似弯曲岸线，避开外侧步道与沙带
+      if (C.lawns) for (var gi = 0; gi + 4 < COLS; gi += 4) {
+        var gx0 = XS + gi * DX, gx1 = XS + Math.min(COLS - 1, gi + 4) * DX;
+        var gz1 = Math.min(shoreZ[gi], shoreZ[Math.min(COLS - 1, gi + 4)]) - 4.6;
+        // R89：绿道草坪贴地高度 0.055~0.08，草叶基部改到 0.085（原 0.165 会浮空 10cm，0.065 会被草皮埋住）
+        if (gz1 > 1062) C.lawns.push({ x0: gx0, x1: gx1, z0: 1060.5, z1: gz1, y: 0.085, kind: 'greenway' });
+      }
 
       // ---- 2) 沿海步道（紧贴沙带内侧的浅色海堤步道）----
       var promGeo = makeGeo(function (x) { return szAt(x) - 5.4; }, function (x) { return szAt(x) - 1.0; }, 1,
@@ -2911,7 +3124,9 @@
     }
     eyeKiosk(190.8, 240, 9.4, 11, 'W', '云端咖啡 Cloud Café', 'awningGreen', 'gateWhite');
     eyeKiosk(190.8, 269, 9.4, 11, 'W', '方岛手信 · 观光纪念', 'awningRed', 'stStone');
-    eyeKiosk(114.6, 252, 6.4, 11, 'E', '方岛之眼 · 售票厅', 'awningBlue', 'gateWhite');
+    // R98：售票厅原来 face='E'（门朝塔心）→ 门脸正卡在石圈上、从广场内看是背面（单面材质=看不到门），
+    // 用户说「这个店门是反着的」。改成朝西（面向广场外圈行人动线）。
+    eyeKiosk(114.6, 252, 6.4, 11, 'W', '方岛之眼 · 售票厅', 'awningBlue', 'gateWhite');
     eyeKiosk(131, 301, 8, 5.4, 'N', '滨海茶饮', 'awningYellow', 'gateWhite');
     eyeKiosk(169, 301, 8, 5.4, 'N', '云端冰淇淋', 'awningGreen', 'stStone');
     // 入口导览牌 + 垃圾桶
@@ -3001,45 +3216,292 @@
 
     // ---------- 1) 方岛医院（三甲）----------
     C.exclRect(536, 786, -596, -524);
-    paveRect(548, 764, -560, -527.5, 'promPave', 4.5, 0.16);
-    var HB = C.addBuilding({ x: 650, z: -570, w: 148, d: 28, h: 33, style: 'hospital', tone: 0, door: true, noCap: true });
-    var hbH = 33 * 1.42;
-    // 门前雨棚 / 落客车道（正对学院路与学院站）
-    gl.push(new THREE.BoxGeometry(22, 0.18, 8).translate(650, 5.7, -552.4));
-    mt.push(new THREE.BoxGeometry(22.4, 0.24, 0.22).translate(650, 5.84, -548.4));
-    [-9.8, 9.8].forEach(function (dx) { mt.push(new THREE.CylinderGeometry(0.2, 0.2, 5.5, 10).translate(650 + dx, 2.75, -548.6)); XF.world.addBox(650 + dx, -548.6, 0.55, 0.55, -1, 5.6, 'hosp_col'); });
-    // 雨棚顶红色“急诊/门诊”十字灯箱
-    bx('awningRed', 2.6, 0.78, 0.35, 650, 6.36, -550.2); bx('awningRed', 0.78, 2.6, 0.35, 650, 6.36, -550.2);
+    // R101：医院前广场被一整块 promPave 铺满 → 医院旁「一大片草地没有草」（用户实拍）。
+    // 改为：门前中轴硬地落客区 + 西侧草坪 + 东侧急诊/救护车落客车道（原东侧草坪让位）。
+    paveRect(600, 704, -560, -527.5, 'promPave', 4.5, 0.16);
+    paveRect(704, 774, -560, -530, 'promPave', 4.0, 0.18);
+    lawnRect(548, 598, -558, -528);
+    lawnRect(548, 764, -524, -520.5);
     // 落客环道标线、斑马线
     lnY.push(new THREE.BoxGeometry(26, 0.02, 0.3).translate(616, 0.2, -542)); lnY.push(new THREE.BoxGeometry(26, 0.02, 0.3).translate(684, 0.2, -542));
     lnY.push(new THREE.BoxGeometry(14, 0.02, 0.3).translate(650, 0.2, -533)); lnY.push(new THREE.BoxGeometry(14, 0.02, 0.3).translate(650, 0.2, -551));
     for (var zi = 0; zi < 5; zi++) lnW.push(new THREE.BoxGeometry(0.55, 0.02, 4.6).translate(620 + zi * 15, 0.2, -531.2));
-    // 门诊主招牌 / 副招牌
-    addSignQuad(650, hbH - 3.4, -555.75, 54, 3.8, 'S', '方岛医院');
-    addSignQuad(650, hbH - 6.9, -555.75, 42, 1.7, 'S', '三级甲等综合医院 · 门诊 · 急诊 · 住院部');
-    addSignQuad(650, 7.6, -548.1, 21, 1.25, 'S', '门诊 · 急诊 · 住院部');
-    addSignQuad(728, 4.6, -555.9, 12, 1.1, 'S', '急诊通道');
-    // 楼顶红十字 + 直升机停机坪
-    bx('metal', 0.28, 4.8, 0.28, 643, hbH + 2.9, -559.2); bx('metal', 0.28, 4.8, 0.28, 657, hbH + 2.9, -559.2);
-    bx('awningRed', 5.0, 1.15, 0.34, 650, hbH + 4.2, -558.9); bx('awningRed', 1.15, 5.0, 0.34, 650, hbH + 4.2, -558.9);
-    wh.push(new THREE.CylinderGeometry(10.5, 10.5, 0.16, 28).translate(650, hbH + 0.9, -570));
-    wh.push(new THREE.CylinderGeometry(8.6, 8.6, 0.05, 28).translate(650, hbH + 1.0, -570));
-    bx('awningRed', 0.7, 0.1, 5.4, 647.8, hbH + 1.06, -570); bx('awningRed', 0.7, 0.1, 5.4, 652.2, hbH + 1.06, -570); bx('awningRed', 4.4, 0.1, 0.7, 650, hbH + 1.06, -570);
-    var ring = new THREE.TorusGeometry(9.6, 0.22, 6, 28); ring.rotateX(Math.PI / 2); ring.translate(650, hbH + 1.03, -570); red.push(ring);
+    // R102：旧版 addBuilding 生成的 148×28 方盒子像宿舍楼（用户实拍差评）。
+    // 重做成三甲医院组成式体量：5 层门诊医技裙楼（白铝板 + 横向玻璃带 + 竖向遮阳肋）
+    // + 通高玻璃门诊大厅 + 钢结构大雨棚 + 后部 10 层住院部塔楼（屋顶十字灯箱 + 停机坪）
+    // + 东端急诊部（红雨棚 / 24H / 红十字）+ 西端住院部入口。
+    (function () {
+      var HW = batch('hospWhite'), HG = batch('hospGray'), HT = batch('hospTeal'), HR = batch('hospRed'), HGl = batch('hospGlass'), HGlT = batch('hospGlassT'), HWa = batch('hospWarm');
+      var FX = 650, ZF = -556.4;
+      function put(b, w, h, d, x, y, z) { b.push(new THREE.BoxGeometry(w, h, d).translate(x, y, z)); }
+      function signPlane(tex, w, h, x, y, z, ry, both) {
+        var mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+        var g = new THREE.Group(); g.position.set(x, y, z); if (ry) g.rotation.y = ry;
+        g.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat));
+        if (both) { var bk = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); bk.rotation.y = Math.PI; g.add(bk); }
+        _SC.add(g); return g;
+      }
+      // ===== A. 门诊医技裙楼两翼（x 576..617 / 683..724，z -584..-556.4，顶 23.4）=====
+      put(HW, 41, 23.4, 27.6, 596.5, 11.7, -570.2);
+      put(HW, 41, 23.4, 27.6, 703.5, 11.7, -570.2);
+      put(HG, 40.4, 0.16, 27.0, 596.5, 23.48, -570.2);
+      put(HG, 40.4, 0.16, 27.0, 703.5, 23.48, -570.2);
+      function wingFacade(x0, x1) {
+        var w = x1 - x0, cx = (x0 + x1) / 2;
+        put(HGl, w - 1.6, 3.9, 0.2, cx, 2.55, ZF + 0.05);          // 底层通透诊室玻璃带
+        put(HW, w, 1.15, 0.95, cx, 5.0, ZF + 0.02);                // 一层顶白色腰带（挑出）
+        put(HT, w, 0.26, 1.0, cx, 5.02, ZF + 0.02);                // 腰带青色线
+        var nBay = Math.max(2, Math.round(w / 6.6));
+        for (var bi = 0; bi <= nBay; bi++) put(HW, 0.95, 5.42, 0.75, x0 + w * bi / nBay, 2.71, ZF + 0.12);
+        for (var fi = 0; fi < 4; fi++) {
+          var yb = 5.6 + fi * 4.25;
+          put(HGl, w - 0.3, 2.55, 0.2, cx, yb + 1.78, ZF + 0.05);
+          put(HW, w + 0.1, 0.6, 1.0, cx, yb + 0.15, ZF + 0.28);    // 层间白色挑板（挑出 0.8m）
+          put(HG, w - 0.5, 0.46, 0.14, cx, yb + 3.32, ZF + 0.06);
+        }
+        put(HW, w + 0.6, 1.55, 1.7, cx, 22.62, ZF + 0.1);          // 女儿墙挑檐
+        put(HT, w + 0.6, 0.3, 1.76, cx, 23.42, ZF + 0.1);          // 青色压顶线
+        var nFin = Math.round((w - 2.4) / 4.4);
+        for (var gi = 0; gi <= nFin; gi++) put(HW, 0.42, 17.3, 0.66, x0 + 1.2 + (w - 2.4) * gi / nFin, 13.95, ZF + 0.2);
+      }
+      wingFacade(576, 617); wingFacade(683, 724);
+      // 东西山墙收口（玻璃带 + 白柱墩 + 挑檐，避免两侧是大白板）
+      [[575.95, -1], [724.05, 1]].forEach(function (sf2) {
+        var xf = sf2[0], dr = sf2[1];
+        put(HGl, 0.2, 3.9, 24, xf, 2.55, -570.5);
+        for (var lv = 0; lv < 4; lv++) { var yb2 = 5.6 + lv * 4.25; put(HGl, 0.2, 2.55, 24, xf, yb2 + 1.78, -570.5); put(HW, 1.0, 0.6, 27.7, xf + dr * 0.2, yb2 + 0.15, -570.2); }
+        for (var pb = 0; pb < 5; pb++) put(HW, 0.75, 22.9, 0.95, xf + dr * 0.1, 11.65, -582.6 + pb * 6.1);
+        put(HW, 1.7, 1.55, 27.9, xf + dr * 0.1, 22.62, -570.2);
+        put(HT, 1.76, 0.3, 27.9, xf + dr * 0.1, 23.42, -570.2);
+      });
+      // ===== B. 通高玻璃门诊大厅（x 617..683，z -568..-553.4，挑高 17.6）=====
+      (function () {
+        var AX0 = 617, AX1 = 683, ACX = 650, AW = 66;
+        put(HW, 0.5, 21.4, 14.6, AX0 + 0.25, 10.7, -560.7);
+        put(HW, 0.5, 21.4, 14.6, AX1 - 0.25, 10.7, -560.7);
+        put(HG, AW, 0.3, 14.8, ACX, 0.16, -560.6);
+        put(HW, AW, 0.5, 14.8, ACX, 17.85, -560.6);                 // 大厅顶板（17.6）
+        put(HW, AW, 3.6, 14.4, ACX, 19.9, -560.6);                  // 顶板上白色封板（到门楣底）
+        put(HG, AW, 0.4, 0.5, ACX, 21.6, -553.9);
+        var lob = U.canvas(1024, 256, function (c, w, h) {
+          var g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#fff7e6'); g.addColorStop(0.55, '#f2e8d4'); g.addColorStop(1, '#cfc6b3');
+          c.fillStyle = g; c.fillRect(0, 0, w, h);
+          c.fillStyle = '#fff3d0'; c.fillRect(0, 0, w, 24);
+          for (var i = 0; i < 22; i++) { c.fillStyle = '#ffe9b0'; c.fillRect(18 + i * 46, 28, 22, 5); }
+          c.fillStyle = '#1e7f93'; c.fillRect(52, 66, 360, 32);
+          c.fillStyle = '#ffffff'; c.font = 'bold 22px "Microsoft YaHei"'; c.textAlign = 'center';
+          c.fillText('门诊大厅 · 挂号 / 收费 / 取药', 232, 90);
+          for (var k = 0; k < 6; k++) { c.fillStyle = k % 2 ? '#c9b998' : '#d8c9a8'; c.fillRect(60 + k * 58, 150, 50, 58); c.fillStyle = '#8a7a5c'; c.fillRect(60 + k * 58, 144, 50, 8); }
+          c.fillStyle = '#3a6a7c'; c.fillRect(560, 128, 300, 78);
+          for (var j = 0; j < 8; j++) { c.fillStyle = '#4f8ba0'; c.fillRect(568 + j * 36, 108, 28, 36); }
+          c.save(); c.translate(910, 200); c.rotate(-0.62); c.fillStyle = '#98a8b2'; c.fillRect(-10, -140, 20, 210); c.restore();
+          // R111b：照着小方（FangActor）的建模画——正方形身体（圆角仅 7.5% 边长的微圆角，不是胶囊/人形）、
+          // 正面一对竖胶囊黑眼（宽 0.114、高 0.262 边长，±0.18 居中偏上 0.675）、额头右上白色高光小方块；
+          // 无腿无臂，方族蓝配色（小方本人 #18c4e8）
+          function rr2(x, y, w2, h2, r2) { c.beginPath(); c.moveTo(x + r2, y); c.lineTo(x + w2 - r2, y); c.quadraticCurveTo(x + w2, y, x + w2, y + r2); c.lineTo(x + w2, y + h2 - r2); c.quadraticCurveTo(x + w2, y + h2, x + w2 - r2, y + h2); c.lineTo(x + r2, y + h2); c.quadraticCurveTo(x, y + h2, x, y + h2 - r2); c.lineTo(x, y + r2); c.quadraticCurveTo(x, y, x + r2, y); c.closePath(); }
+          // [中心x, 底边y, 边长, 身体色]（站在大厅地面上，候诊/排队）
+          [[298, 224, 48, '#1fa6d4'], [360, 223, 56, '#18c4e8'], [422, 224, 52, '#2bb5e0'], [470, 223, 60, '#1e93c2'],
+           [528, 224, 46, '#3cc6ea'], [612, 224, 52, '#18c4e8'], [674, 223, 48, '#2aaedb'], [736, 224, 54, '#1fa6d4']].forEach(function (p) {
+            var fx = p[0], by = p[1], s = p[2], R2 = s * 0.075, bx = fx - s / 2, ty = by - s;
+            // 身体：正方形微圆角方块（= FangActor body 0.86³ 圆角 0.075）
+            c.fillStyle = p[3];
+            rr2(bx, ty, s, s, R2); c.fill();
+            // 额头右上白色高光小方块（x -0.24s，底起 0.84s，0.1s × 0.045s）
+            c.fillStyle = 'rgba(255,255,255,.34)';
+            rr2(fx - s * 0.29, by - s * 0.885, s * 0.116, s * 0.052, s * 0.02); c.fill();
+            // 一对竖胶囊黑眼（宽 0.114s 高 0.262s，中心 x ±0.18s，中心距底 0.675s）
+            var ew = s * 0.114, eh = s * 0.262, ey = by - s * 0.675 - eh / 2;
+            [-1, 1].forEach(function (sg) {
+              var ex = fx + sg * s * 0.18 - ew / 2;
+              c.fillStyle = '#1b2531';
+              rr2(ex, ey, ew, eh, ew * 0.5); c.fill();
+              // 眼内高光点（右上）
+              c.fillStyle = 'rgba(234,247,255,.88)';
+              rr2(ex + ew * 0.52, ey + eh * 0.12, ew * 0.34, eh * 0.22, ew * 0.16); c.fill();
+            });
+          });
+        }, false);
+        signPlane(U.tex(lob, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }), AW - 2, 16.8, ACX, 8.9, -567.9, 0, false);
+        [-3.6, -7.2, -10.8].forEach(function (lz) { put(HWa, 46, 0.1, 0.42, ACX, 17.5, lz); });
+        signPlane(M.textTexture('门诊大厅  OUTPATIENT HALL', { w: 1024, h: 112, bg: '#0d5a72', fg: '#ffffff', size: 62, border: false }), 22, 2.4, ACX, 12.5, -562.4, 0, false);
+        // 玻璃幕墙（透明，能看到里面的暖光门诊大厅）+ 白色竖梃 / 横梃
+        put(HGlT, AW - 0.8, 19.6, 0.16, ACX, 9.82, -553.42);
+        for (var gx = AX0 + 3.1; gx < AX1 - 1; gx += 2.35) put(HW, 0.17, 19.6, 0.34, gx, 9.82, -553.38);
+        for (var gy = 2.5; gy < 19.4; gy += 2.42) put(HW, AW - 0.6, 0.17, 0.34, ACX, gy, -553.38);
+        // 入口玻璃门（中轴 15m）+ 门套 + 门楣灯带
+        put(HG, 15.2, 0.36, 0.5, ACX, 4.3, -553.3);
+        [-7.4, -3.7, 0, 3.7, 7.4].forEach(function (dx) { put(HW, 0.22, 3.9, 0.4, ACX + dx, 1.95, -553.28); });
+        put(HWa, 11, 0.1, 0.12, ACX, 4.05, -553.1);
+        // 白色门廊巨框：两侧巨柱 + 3.3m 高门楣（挂医院大字招牌）
+        [AX0 - 0.1, AX1 + 0.1].forEach(function (px) {
+          put(HW, 2.8, 22.8, 2.6, px, 11.4, -553.2);
+          put(HT, 3.0, 1.1, 2.8, px, 17.2, -553.2);
+        });
+        put(HW, 74.4, 3.3, 2.6, ACX, 21.15, -553.2);
+        put(HT, 74.8, 0.3, 2.7, ACX, 19.62, -553.2);
+        var sgn = U.canvas(2048, 176, function (c, w, h) {
+          var g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#12566f'); g.addColorStop(1, '#0b3c50');
+          c.fillStyle = g; c.fillRect(0, 0, w, h);
+          c.fillStyle = '#ffffff'; c.beginPath(); c.arc(140, h / 2, 54, 0, 6.3); c.fill();
+          c.fillStyle = '#d2352a'; c.fillRect(140 - 33, h / 2 - 10, 66, 20); c.fillRect(140 - 10, h / 2 - 33, 20, 66);
+          c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'middle';
+          c.font = '900 132px "Microsoft YaHei", "PingFang SC", sans-serif'; c.fillText('方岛医院', 232, h / 2 - 4);
+          c.fillStyle = '#9fe8ff'; c.font = '700 44px "Microsoft YaHei", sans-serif'; c.fillText('FANGDAO HOSPITAL', 830, 56);
+          c.fillStyle = '#e8f4f8'; c.font = '600 40px "Microsoft YaHei", sans-serif'; c.fillText('三级甲等综合医院 · 门诊 / 急诊 / 住院部', 830, 122);
+        }, false);
+        signPlane(U.tex(sgn, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }), 38, 3.266, ACX, 21.15, -551.88, 0, false);
+      })();
+      // ===== C. 门诊钢结构大雨棚（42×13.4m）+ 4 根白圆柱 + 顶部采光带 + 暖光筒灯 =====
+      (function () {
+        var CW = 42, CD = 13.4, CY = 8.0, CZ = -549.3;
+        put(HW, CW, 0.42, CD, FX, CY, CZ);
+        put(HT, CW + 0.2, 0.72, 0.3, FX, CY + 0.08, CZ + CD / 2 - 0.15);
+        put(HT, CW + 0.2, 0.72, 0.3, FX, CY + 0.08, CZ - CD / 2 + 0.15);
+        put(HT, 0.3, 0.72, CD, FX - CW / 2 + 0.15, CY + 0.08, CZ);
+        put(HT, 0.3, 0.72, CD, FX + CW / 2 - 0.15, CY + 0.08, CZ);
+        for (var ri = -4; ri <= 4; ri++) put(HW, 0.2, 0.3, CD - 0.6, FX + ri * 4.6, CY + 0.34, CZ);
+        put(HGl, 36, 0.12, 2.6, FX, CY + 0.3, CZ - 2.6);
+        put(HGl, 36, 0.12, 2.6, FX, CY + 0.3, CZ + 2.6);
+        for (var li = -4; li <= 4; li++) {
+          put(HWa, 0.55, 0.08, 0.55, FX + li * 4.3, CY - 0.24, CZ - 2.6);
+          put(HWa, 0.55, 0.08, 0.55, FX + li * 4.3, CY - 0.24, CZ + 2.6);
+        }
+        [[631.5, -545.4], [668.5, -545.4], [631.5, -552.6], [668.5, -552.6]].forEach(function (q) {
+          HW.push(new THREE.CylinderGeometry(0.42, 0.5, CY - 0.2, 14).translate(q[0], (CY - 0.2) / 2, q[1]));
+          HT.push(new THREE.CylinderGeometry(0.52, 0.52, 0.5, 14).translate(q[0], 1.1, q[1]));
+          XF.world.addBox(q[0], q[1], 1.0, 1.0, -1, CY - 0.2, 'hosp_col');
+        });
+        signPlane(M.textTexture('门诊 · 急诊 · 住院部  OUTPATIENT / EMERGENCY / INPATIENT', { w: 1536, h: 80, bg: '#1c7e92', fg: '#ffffff', size: 40, border: false }), 15, 0.78, FX, CY + 0.08, CZ + CD / 2 + 0.02, 0, false);
+      })();
+      // ===== D. 西端 住院部·出入院入口（青色雨棚 + 标识）=====
+      (function () {
+        var PX = 596.5, PW = 13, PD = 5.4, PY = 5.35, PZ = -553.4;
+        put(HW, PW, 0.34, PD, PX, PY, PZ);
+        put(HT, PW + 0.16, 0.95, 0.28, PX, PY + 0.12, PZ + PD / 2 - 0.14);
+        put(HT, 0.28, 0.95, PD, PX - PW / 2 + 0.14, PY + 0.12, PZ);
+        put(HT, 0.28, 0.95, PD, PX + PW / 2 - 0.14, PY + 0.12, PZ);
+        [PX - PW / 2 + 0.5, PX + PW / 2 - 0.5].forEach(function (px) {
+          HW.push(new THREE.CylinderGeometry(0.16, 0.16, PY - 0.2, 10).translate(px, (PY - 0.2) / 2, PZ + PD / 2 - 0.5));
+          XF.world.addBox(px, PZ + PD / 2 - 0.5, 0.4, 0.4, -1, PY, 'hosp_col');
+        });
+        signPlane(M.textTexture('住院部 · 出入院办理  INPATIENT', { w: 1024, h: 80, bg: '#1c7e92', fg: '#ffffff', size: 42, border: false }), 11.2, 0.875, PX, PY + 0.12, PZ + PD / 2 + 0.02, 0, false);
+        put(HWa, 9.6, 0.07, 0.3, PX, PY - 0.2, PZ + 1.4); put(HWa, 9.6, 0.07, 0.3, PX, PY - 0.2, PZ - 1.4);
+      })();
+      // ===== E. 东端 急诊部（红色雨棚 + 24H + 立面红十字灯箱）=====
+      (function () {
+        var EX = 703.5, EW = 15, ED = 6.0, EY = 5.2, EZ = -553.2;
+        put(HW, EW, 0.34, ED, EX, EY, EZ);
+        put(HR, EW + 0.2, 0.95, 0.3, EX, EY + 0.12, EZ + ED / 2 - 0.15);
+        put(HR, 0.3, 0.95, ED, EX - EW / 2 + 0.15, EY + 0.12, EZ);
+        put(HR, 0.3, 0.95, ED, EX + EW / 2 - 0.15, EY + 0.12, EZ);
+        signPlane(M.textTexture('急诊 · EMERGENCY · 24H', { w: 1024, h: 80, bg: '#c2352b', fg: '#ffffff', size: 44, border: false }), 12.8, 1.0, EX, EY + 0.12, EZ + ED / 2 + 0.02, 0, false);
+        [EX - EW / 2 + 0.7, EX + EW / 2 - 0.7].forEach(function (px) { put(HR, 0.5, EY, 0.55, px, EY / 2, EZ + ED / 2 - 0.4); XF.world.addBox(px, EZ + ED / 2 - 0.4, 0.6, 0.6, -1, EY, 'hosp_col'); });
+        var disc = new THREE.CylinderGeometry(1.75, 1.75, 0.22, 26); disc.rotateX(Math.PI / 2); disc.translate(EX, 9.6, ZF + 0.85); HW.push(disc);
+        put(HR, 2.3, 0.7, 0.3, EX, 9.6, ZF + 0.98); put(HR, 0.7, 2.3, 0.3, EX, 9.6, ZF + 0.98);
+        put(HWa, 0.5, 0.24, 0.2, EX - EW / 2 + 0.35, 4.0, ZF + 0.5); put(HWa, 0.5, 0.24, 0.2, EX + EW / 2 - 0.35, 4.0, ZF + 0.5);
+        put(HR, EW - 1.2, 0.04, 0.42, EX, 0.2, -547.6);            // 急诊门前红色引导带
+      })();
+      // ===== F. 住院部塔楼（x 604..696，z -594..-562，顶 67m；竖向白肋 + 玻璃带 + 腰线）=====
+      (function () {
+        var TX0 = 604, TX1 = 696, TZ0 = -594, TZ1 = -562, TY0 = 23.4, TY1 = 67.0, TH = TY1 - TY0, TMY = (TY0 + TY1) / 2;
+        put(HW, TX1 - TX0, TH, TZ1 - TZ0, 650, TMY, (TZ0 + TZ1) / 2);
+        put(HG, TX1 - TX0 - 1.0, 0.18, TZ1 - TZ0 - 1.0, 650, TY1 + 0.1, (TZ0 + TZ1) / 2);
+        var gy0 = TY0 + 0.7, gh = TH - 2.2;
+        var nS = 20, SW = (TX1 - TX0 - 1.6) / nS;
+        for (var si = 0; si <= nS; si++) put(HW, 0.72, TH - 0.6, 0.72, TX0 + 0.8 + SW * si, TMY, TZ1 + 0.1);
+        for (var sj = 0; sj < nS; sj++) put(HGl, SW - 0.72, gh, 0.22, TX0 + 0.8 + SW * (sj + 0.5), gy0 + gh / 2, TZ1 + 0.02);
+        for (var sb = 0; sb < 9; sb++) put(HW, TX1 - TX0, 0.5, 0.3, 650, TY0 + 2.0 + sb * 4.65, TZ1 + 0.16);
+        [TX0, TX1].forEach(function (fxm, fi2) {
+          var dir = fi2 === 0 ? -1 : 1, nS2 = 7, SW2 = (TZ1 - TZ0 - 2.0) / nS2;
+          for (var ei = 0; ei <= nS2; ei++) put(HW, 0.72, TH - 0.6, 0.72, fxm + dir * 0.1, TMY, TZ0 + 1.0 + SW2 * ei);
+          for (var ej = 0; ej < nS2; ej++) put(HGl, 0.22, gh, SW2 - 0.72, fxm + dir * 0.02, gy0 + gh / 2, TZ0 + 1.0 + SW2 * (ej + 0.5));
+          for (var eb = 0; eb < 9; eb++) put(HW, 0.3, 0.5, TZ1 - TZ0, fxm + dir * 0.16, TY0 + 2.0 + eb * 4.65, (TZ0 + TZ1) / 2);
+        });
+        put(HT, TX1 - TX0 + 0.5, 1.3, 0.42, 650, TY1 - 2.4, TZ1 + 0.12);
+        put(HW, TX1 - TX0 + 0.7, 1.0, 1.0, 650, TY1 - 0.2, TZ1 + 0.05);
+        put(HW, 1.0, 1.0, TZ1 - TZ0 + 0.4, TX0 - 0.1, TY1 - 0.2, (TZ0 + TZ1) / 2);
+        put(HW, 1.0, 1.0, TZ1 - TZ0 + 0.4, TX1 + 0.1, TY1 - 0.2, (TZ0 + TZ1) / 2);
+        put(HW, TX1 - TX0 + 0.6, 0.9, 0.9, 650, TY1 - 0.2, TZ0 - 0.05);
+        signPlane(M.textTexture('住院部 · INPATIENT CENTER', { w: 1024, h: 96, bg: '#f5f8f9', fg: '#0e4a63', size: 52, border: false }), 21, 1.97, 650, TY1 - 6.2, TZ1 + 0.36, 0, false);
+        put(HR, 0.85, 1.9, 0.24, 638.4, TY1 - 6.2, TZ1 + 0.34); put(HR, 1.9, 0.85, 0.24, 638.4, TY1 - 6.2, TZ1 + 0.34);
+        // 屋顶：停机坪（圆盘 + 红 H + 红环）+ 巨型红十字灯箱
+        var hp = new THREE.CylinderGeometry(11.2, 11.2, 0.22, 32); hp.translate(650, TY1 + 0.42, -578); HG.push(hp);
+        var hp2 = new THREE.CylinderGeometry(8.9, 8.9, 0.08, 32); hp2.translate(650, TY1 + 0.56, -578); HW.push(hp2);
+        put(HR, 0.85, 6.4, 0.1, 647.3, TY1 + 0.62, -578); put(HR, 0.85, 6.4, 0.1, 652.7, TY1 + 0.62, -578); put(HR, 5.4, 0.85, 0.1, 650, TY1 + 0.62, -578);
+        var ringH = new THREE.TorusGeometry(10.1, 0.28, 6, 34); ringH.rotateX(Math.PI / 2); ringH.translate(650, TY1 + 0.58, -578); HR.push(ringH);
+        put(HW, 3.4, 1.1, 1.6, 650, TY1 + 0.9, -564.6);
+        put(HR, 10.4, 2.9, 0.7, 650, TY1 + 7.6, -563.6);
+        put(HR, 2.9, 10.4, 0.7, 650, TY1 + 7.6, -563.6);
+        [-4.4, 4.4].forEach(function (dx) { put(HW, 0.8, 3.0, 0.8, 650 + dx, TY1 + 1.5, -563.6); });
+      })();
+      // ===== G. 碰撞 + 小地图楼块 =====
+      XF.world.addBox(650, -570.2, 148.2, 27.8, -2, 23.5, 'building');
+      XF.world.addBox(650, -555.5, 62, 4.4, -2, 22.6, 'building');
+      XF.world.addBox(616.9, -553.2, 2.9, 2.7, -1, 22.8, 'hosp_pier');
+      XF.world.addBox(683.1, -553.2, 2.9, 2.7, -1, 22.8, 'hosp_pier');
+      XF.world.addBox(650, -578, 92.2, 32.2, 20, 67.2, 'building');
+      C.foot = C.foot || [];
+      [{ x: 650, z: -570.2, w: 148, d: 27.8, h: 23.4 }, { x: 650, z: -578, w: 92, d: 32, h: 67 }].forEach(function (fr) { if (C.foot.length < 9000) { C.foot.push(fr); footAdd(fr); } });
+    })();
     // 救护车 ×2
+    // R101：用户「你他二大爷奶奶的管这叫救护车」——旧版是白石头方盒 + 红条，没有车头/玻璃/灯。
+    // 重做成：方正厢式救护车（白色货箱 + 驾驶室 + 深色挡风玻璃 + 蓝色警灯 + 红十字 + 后门双开门缝 + 侧裙 + 轮眉）。
+    // 朝向：车头朝 +z（停在医院东侧，出车朝北/南都顺）。
     function amb(x, z) {
-      bx('gateWhite', 2.35, 2.25, 5.6, x, 1.85, z); bx('gateWhite', 2.3, 1.2, 1.7, x, 2.25, z + 3.2);
-      bx('awningRed', 0.06, 0.55, 5.2, x - 1.19, 1.95, z); bx('awningRed', 0.06, 0.55, 5.2, x + 1.19, 1.95, z);
-      bx('awningRed', 1.25, 0.2, 0.06, x, 1.95, z + 4.06); bx('awningRed', 0.22, 0.9, 0.06, x, 1.95, z + 4.06);
-      bx('awningBlue', 1.35, 0.18, 0.35, x, 3.05, z + 2.9); bx('stDarkGray', 2.36, 0.75, 0.08, x, 2.45, z + 4.06);
-      wheel(x - 1.12, z - 1.9, 0.48, 0.48); wheel(x + 1.12, z - 1.9, 0.48, 0.48); wheel(x - 1.12, z + 2.0, 0.48, 0.48); wheel(x + 1.12, z + 2.0, 0.48, 0.48);
+      var W = 2.32, L = 5.6, H = 2.15;   // 货箱尺寸
+      // 货箱（白色，顶略圆角用双层板做出层次）
+      bx('gateWhite', W, H, L * 0.72, x, 0.62 + H / 2, z - L * 0.14);
+      bx('gateWhite', W + 0.05, 0.16, L * 0.74, x, 0.62 + H + 0.08, z - L * 0.14);   // 顶盖
+      // 驾驶室（更矮更窄，车头朝 +z）
+      bx('gateWhite', W - 0.16, 1.55, 1.85, x, 0.62 + 0.78, z + L * 0.36);
+      // 前挡风玻璃（深色，略后仰）+ 侧窗
+      bx('stDarkGray', W - 0.42, 0.72, 0.06, x, 2.05, z + L * 0.36 + 0.93);
+      bx('stDarkGray', 0.05, 0.62, 0.9, x - (W - 0.16) / 2 - 0.01, 2.0, z + L * 0.36 + 0.2);
+      bx('stDarkGray', 0.05, 0.62, 0.9, x + (W - 0.16) / 2 + 0.01, 2.0, z + L * 0.36 + 0.2);
+      // 引擎盖 + 前格栅 + 前大灯
+      bx('gateWhite', W - 0.3, 0.34, 0.5, x, 1.0, z + L * 0.36 + 1.05);
+      bx('stDarkGray', 1.1, 0.26, 0.06, x, 0.86, z + L * 0.36 + 1.31);
+      bx('metal', 0.34, 0.2, 0.05, x - 0.78, 1.12, z + L * 0.36 + 1.3);
+      bx('metal', 0.34, 0.2, 0.05, x + 0.78, 1.12, z + L * 0.36 + 1.3);
+      // 前保险杠
+      bx('stDarkGray', W - 0.12, 0.22, 0.16, x, 0.66, z + L * 0.36 + 1.28);
+      // 侧面红色腰线（两道，车身视觉识别）
+      bx('awningRed', 0.05, 0.22, L * 0.7, x - W / 2 - 0.01, 1.5, z - L * 0.14);
+      bx('awningRed', 0.05, 0.22, L * 0.7, x + W / 2 + 0.01, 1.5, z - L * 0.14);
+      // 车厢侧面的红十字（白底红十）
+      bx('gateWhite', 0.05, 0.62, 0.62, x - W / 2 - 0.02, 1.9, z - 0.55);
+      bx('awningRed', 0.06, 0.16, 0.56, x - W / 2 - 0.03, 1.9, z - 0.55);
+      bx('awningRed', 0.06, 0.56, 0.16, x - W / 2 - 0.03, 1.9, z - 0.55);
+      // 车尾：双开后门缝 + 后窗 + 尾灯 + 后杠
+      bx('stDarkGray', 0.74, 0.5, 0.06, x - 0.42, 1.95, z - L * 0.5);
+      bx('stDarkGray', 0.74, 0.5, 0.06, x + 0.42, 1.95, z - L * 0.5);
+      bx('stDarkGray', 0.04, 1.5, 0.05, x, 1.6, z - L * 0.5 - 0.01);        // 中缝
+      bx('awningRed', 0.26, 0.14, 0.05, x - 0.86, 1.05, z - L * 0.5);        // 尾灯
+      bx('awningRed', 0.26, 0.14, 0.05, x + 0.86, 1.05, z - L * 0.5);
+      bx('stDarkGray', W - 0.1, 0.2, 0.14, x, 0.66, z - L * 0.5 - 0.04);
+      // 蓝色警灯（车头 + 货箱前后各一组小方灯，做成红蓝双色交替）
+      bx('awningBlue', 0.78, 0.16, 0.3, x, 0.62 + H + 0.24, z + L * 0.36 - 0.1);
+      bx('awningRed', 0.34, 0.17, 0.26, x - 0.42, 0.62 + H + 0.24, z + L * 0.36 - 0.1);
+      bx('awningBlue', 0.34, 0.17, 0.26, x + 0.42, 0.62 + H + 0.24, z + L * 0.36 - 0.1);
+      bx('awningBlue', 0.5, 0.14, 0.24, x, 0.62 + H + 0.2, z - L * 0.36);
+      // 侧裙 + 轮眉
+      bx('stDarkGray', 0.08, 0.24, L * 0.6, x - W / 2 - 0.02, 0.78, z - L * 0.14);
+      bx('stDarkGray', 0.08, 0.24, L * 0.6, x + W / 2 + 0.02, 0.78, z - L * 0.14);
+      // 后视镜
+      bx('stDarkGray', 0.13, 0.22, 0.06, x - W / 2 - 0.12, 2.05, z + L * 0.36 + 0.55);
+      bx('stDarkGray', 0.13, 0.22, 0.06, x + W / 2 + 0.12, 2.05, z + L * 0.36 + 0.55);
+      // 四个轮子（带轮眉）
+      wheel(x - 1.12, z - 1.9, 0.48, 0.48); wheel(x + 1.12, z - 1.9, 0.48, 0.48);
+      wheel(x - 1.12, z + 2.0, 0.48, 0.48); wheel(x + 1.12, z + 2.0, 0.48, 0.48);
       XF.world.addBox(x, z, 2.6, 7.2, -1, 3.2, 'ambulance');
     }
     amb(738, -539); amb(738, -548.6);
-    // 门前绿化、长椅、路灯、指示牌
-    [[568, -532], [574, -552], [724, -554], [756, -534], [756, -552]].forEach(function (q) { P.addTree(q[0], q[1], 0.95); });
+    // 门前绿化、长椅、路灯、指示牌（西侧草坪保留乔木，东侧让位给急诊/救护车落客湾）
+    [[556, -534], [562, -551], [764, -526]].forEach(function (q) { P.addTree(q[0], q[1], 0.95); });
     P.addBench(586, -552, 0); P.addBench(598, -552, 0); P.addBench(700, -552, 0);
-    P.addLamp(582, -531, 0); P.addLamp(718, -531, 0); P.addBin(590, -530);
+    P.addLamp(582, -531, 0); P.addLamp(712, -526, 0); P.addBin(590, -530);
+    // 急诊落客湾地面红色标线（救护车泊位）
+    for (var ebi = 0; ebi < 3; ebi++) lnY.push(new THREE.BoxGeometry(7.4, 0.02, 0.26).translate(739, 0.21, -533.4 - ebi * 6.4));
     addSignQuad(574, 3.2, -530.2, 7.6, 1.0, 'S', '方岛医院 · 院区导览');
     C.addLandmark({ id: 'hospital', x: 650, z: -566, door: [650, -554.4] });
 
@@ -3748,6 +4210,7 @@
     C.excl = C.excl.filter(function (e) { return !(e.x0 === -260 && e.x1 === 320 && e.z0 === 250 && e.z1 === 600); });
     // 老城两条窄巷的走廊（避免房屋压住巷子）
     C.exclRect(-104, -96, 250, 600); C.exclRect(146, 154, 250, 600); C.exclRect(92, 98, 480, 560);
+    C.exclRect(29, 91, 476, 524);      // R74 老街菜市场新址（civic.js 建）——老城填充前先让出整块地
     fillBlock(-260, -66, 260, 595, { styles: ['old'], hMin: 6, hMax: 13, dMin: 8, dMax: 12, wMin: 7, wMax: 13, shop: 0.85, seed: 311, edges: 'ew', towers: 0, core: false });
     fillBlock(-74, 45, 260, 595, { styles: ['old'], hMin: 6, hMax: 13, dMin: 8, dMax: 12, wMin: 7, wMax: 13, shop: 0.85, seed: 313, edges: 'w', towers: 0, core: false });
     fillBlock(75, 142, 260, 595, { styles: ['old'], hMin: 6, hMax: 13, dMin: 8, dMax: 12, wMin: 7, wMax: 13, shop: 0.85, seed: 312, edges: 'ew', towers: 0, core: false });
@@ -3901,6 +4364,13 @@
       fountainJet: function () { return new THREE.MeshStandardMaterial({ color: 0xd6f1ff, emissive: 0x5aa8d8, emissiveIntensity: 0.26, roughness: 0.1, metalness: 0.05, transparent: true, opacity: 0.5, depthWrite: false }); },
       fStone: function () { return new THREE.MeshStandardMaterial({ color: 0xd9d2c3, roughness: 0.58, metalness: 0.06 }); },
       stoneWall: function () { return new THREE.MeshStandardMaterial({ color: 0x948e80, roughness: 0.95 }); },
+      hospWhite: function () { return new THREE.MeshStandardMaterial({ color: 0xeef0ec, roughness: 0.62, metalness: 0.05 }); },
+      hospGray: function () { return new THREE.MeshStandardMaterial({ color: 0xb9c3c8, roughness: 0.72, metalness: 0.08 }); },
+      hospTeal: function () { return new THREE.MeshStandardMaterial({ color: 0x1c7e92, roughness: 0.42, metalness: 0.22, emissive: 0x08262e, emissiveIntensity: 0.4 }); },
+      hospRed: function () { return new THREE.MeshStandardMaterial({ color: 0xc63a2e, roughness: 0.45, metalness: 0.12, emissive: 0x4a0d08, emissiveIntensity: 0.55 }); },
+      hospGlass: function () { return new THREE.MeshStandardMaterial({ color: 0x2f6480, roughness: 0.14, metalness: 0.62 }); },
+      hospGlassT: function () { return new THREE.MeshStandardMaterial({ color: 0x9fd0e6, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide }); },
+      hospWarm: function () { return new THREE.MeshBasicMaterial({ color: 0xfff0cf, toneMapped: false }); },
       sand: function () { return new THREE.MeshStandardMaterial({ color: 0xd9c8a0, roughness: 1 }); },
       metal: function () { return M.metal; },
       alley: function () { return new THREE.MeshStandardMaterial({ color: 0x6f6a62, roughness: 0.95 }); },
@@ -3931,8 +4401,8 @@
     // 不再把整城几万个小盒子源几何一直攒到构建结束（峰值内存长期高位）。
     // 同名网格（city_<key>）可能有多块，材质/阴影规则与原一次性合并完全一致。
     var FLUSH_AT = 1600;
-    var castSet = { roof: 0, roofB: 0, roofC: 0, roofOld0: 0, roofOld1: 0, roofOld2: 0, roofStuff: 1, gateWhite: 1, fence: 1, shellRoof: 1, stationRib: 1, bridgePillar: 1, stRoof: 1, stStone: 1, stDarkGray: 1 };
-    var noShadow = { lineWhite: 1, lineYellow: 1, curb: 1, pond: 1, fountainJet: 1, shopfront: 1, door: 1, holo: 1, tunnelGlass: 1, mat: 1, parkCars: 1, water: 1, edgeBlend: 1 };
+    var castSet = { roof: 0, roofB: 0, roofC: 0, roofOld0: 0, roofOld1: 0, roofOld2: 0, roofStuff: 1, gateWhite: 1, fence: 1, shellRoof: 1, stationRib: 1, bridgePillar: 1, stRoof: 1, stStone: 1, stDarkGray: 1, hospWhite: 1, hospGray: 1, hospTeal: 1, hospRed: 1 };
+    var noShadow = { lineWhite: 1, lineYellow: 1, curb: 1, pond: 1, fountainJet: 1, shopfront: 1, door: 1, holo: 1, tunnelGlass: 1, mat: 1, parkCars: 1, water: 1, edgeBlend: 1, hospWarm: 1, hospGlassT: 1 };
     function cityMatFor(k) {
       if (k.indexOf('f_') === 0) {
         var parts = k.split('_');
@@ -3970,7 +4440,8 @@
     C.exclRect(-118, -22, 155, 240);    // R66 方岛全民游泳馆（waterplay.js 建）
     C.exclRect(-332, -252, 648, 728);   // R66 方岛市民服务中心（civic.js 建）
     C.exclRect(1078, 1172, -732, -658);// R66 方岛食品厂（civic.js 建）
-    C.exclRect(148, 218, 298, 358);     // R66 老街菜市场（civic.js 建）
+    C.exclRect(29, 91, 476, 524);      // R74 老街菜市场（civic.js 建 · 从 (183,328) 搬到老城区 (60,500)，旧址压塔基广场与老城巷红线）
+    C.exclRect(158, 218, 298, 358);    // R74 方岛之眼观光广场南延伸（老菜市场旧址，civic.js buildEyePlaza 建）
     C.exclRect(328, 398, 636, 700);     // R66 方岛大饭店（civic.js 建）
     C.exclRect(-1500, 1200, 1090, 1310); // 海滨公园 + 码头 + 排档
     C.exclRect(-240, -110, 1090, 1310);
@@ -3984,6 +4455,13 @@
       for (var ri = 0; ri < 300; ri++) { var rp = cv.getPointAt(ri / 300); C.exclRect(rp.x - 6.8, rp.x + 6.8, rp.z - 6.8, rp.z + 6.8); }
       sp.forEach(function (s) { C.exclRect(s[0] - 17, s[0] + 17, s[1] - 17, s[1] + 17); });
     })();
+    // 方岛中央真空站（transit.js 建）旋转 96m 站台西端 + 出站真空管道走廊：避免高楼压在站台、站厅与导轨/管道上
+    C.exclRect(-36, -17, -315, -257);
+    C.exclRect(-42, -17, -392, -318);
+    // R85：康岛线方岛站（kangdao_play.js 建，站前广场 52..76 / -166..-150、电梯塔 64,-176、高架站台 x 0..40 / z -238..-172）
+    // 原来整站被 6 栋 26~85m 高楼压住，站前广场与进站交互点 (64,-146.5) 落在写字楼实心盒里根本走不到——清出站区用地
+    C.exclRect(44, 84, -186, -134);
+    C.exclRect(-6, 44, -244, -168);
 
     // 建路（先把每条路裁到城区内：城区外是荒岛荒野/海滩和海，路不能悬在荒野与海面上）
     (function () {
@@ -3999,10 +4477,38 @@
           while (a < b - 24 && !(T.sd(r.pos, a + 5) < -pad && inUrb(r.pos, a + 5)) && guard++ < 400) a += 8;
           while (b > a + 24 && !(T.sd(r.pos, b - 5) < -pad && inUrb(r.pos, b - 5)) && guard++ < 800) b -= 8;
         }
+        var a0 = r.from, b0 = r.to;
         r.from = a; r.to = b;
+        // R98：路面到头直接消失——道路被裁到城区边界后是一个硬切口（尽头是悬空断面）。
+        // 给两端各补一块 16m 的沥青「收尾段」+ 端头圆角，让路在视野里自然收住而不是凭空断掉。
+        if (a > a0 + 1 || b < b0 - 1) { r._capA = (a > a0 + 1) ? a : 0; r._capB = (b < b0 - 1) ? b : 0; }
       });
     })();
-    XF.data.roads.forEach(function (r) { buildRoad(r); flushCityBatches(false); });
+    XF.data.roads.forEach(function (r) {
+      buildRoad(r); flushCityBatches(false);
+      // 收尾段：把沥青面再往外延 14m 并在末端做半圆收边（视觉上「路到头」而不是被切掉）
+      if (r._capA || r._capB) {
+        var isEW = r.dir === 'ew';
+        var capY = isEW ? 0.018 : 0.024;
+        function capAt(end) {
+          var dirS = end === 'a' ? -1 : 1, c = (end === 'a' ? r.from : r.to);
+          var g = new THREE.PlaneGeometry(14, r.hw * 2);
+          g.rotateX(-Math.PI / 2);
+          if (!isEW) g.rotateY(Math.PI / 2);
+          g.translate(isEW ? c + dirS * 7 : r.pos, capY, isEW ? r.pos : c + dirS * 7);
+          batch('asphalt').push(g);
+          // 端头半圆
+          var cn = new THREE.CircleGeometry(r.hw, 18, 0, Math.PI);
+          cn.rotateX(-Math.PI / 2);
+          if (isEW) cn.rotateY(dirS > 0 ? -Math.PI / 2 : Math.PI / 2);
+          else cn.rotateY(dirS > 0 ? 0 : Math.PI);
+          cn.translate(isEW ? c + dirS * 14 : r.pos, capY, isEW ? r.pos : c + dirS * 14);
+          batch('asphalt').push(cn);
+        }
+        if (r._capA) capAt('a');
+        if (r._capB) capAt('b');
+      }
+    });
 
     // 交叉口列表
     C.intersections = [];
@@ -4216,6 +4722,8 @@
   C.groundHeight = function (x, z) {
     // R46：跨海大桥桥面 + 观景带外挑平台
     if (x >= 1340 && x <= 2100 && Math.abs(z - 250) <= 13.2) return 6.06;
+    // R75：桥东端下桥引道（全桥宽）与 3 号岛衔接，不能再落回海床
+    if (x > 2100 && x <= 2220 && Math.abs(z - 250) <= 13.2) return 6.06 - ((x - 2100) / 120) * 5.4;
     if (x >= 1372 && x <= 1472 && z >= 227.4 && z <= 237.2) return 6.2;
     var roads = XF.data.roads;
     // 先判车行道：只要在任一条路的车行道内（含十字路口），就是沥青路面 0 高度，不会被另一条路的人行道带抬高

@@ -313,6 +313,8 @@
       HZ._count++;
     }
     for (var li = 0; li < lms.length; li++) {
+      // 方岛之眼不使用远景替身：主场景的真 3D 塔体恒显，避免远近切换时与代理重叠闪烁
+      if (lms[li].id === 'eye') continue;
       var mm = buildLandmarkMesh(lms[li]);
       if (mm) { rec.lms.push(mm); HZ._count++; }
     }
@@ -386,6 +388,7 @@
       }
       var eyeOff = XF.world && XF.world.transit && XF.world.transit.eye;
       if (eyeOff && !eyeOff.visible) eyeOff.visible = true;
+      HZ._syncEyeCam();
       HZ._tierCounts = { 1: 0, 2: 0, 3: 0, lm: 0 };
       return;
     }
@@ -423,19 +426,21 @@
       }
     }
     HZ._tierCounts = cnt;
-    // 3b) 方岛之眼主体：100m 内用主场景真模型，100m 外切到地平线专用轮廓（避免双重绘制）
+    // 3b) 方岛之眼主体：任何时候都显示主场景的真 3D 塔体，不再切换成远景替身
     var eyeG = XF.world && XF.world.transit && XF.world.transit.eye;
     if (eyeG) {
       HZ._eye = eyeG;
-      var ed = Math.hypot(P.x - 150, P.z - 255);
-      var ev = !outdoor || ed < near;
-      if (eyeG.visible !== ev) eyeG.visible = ev;
+      if (!eyeG.visible) eyeG.visible = true;
     }
-    // 4) 相机/天色/雾同步
+    // 4) 相机/天色/雾同步（裁剪面也必须与主相机一致，否则共享深度时会产生远距闪烁）
     var cam = E.camera, hz = HZ.cam;
     hz.position.copy(cam.position);
     hz.quaternion.copy(cam.quaternion);
-    if (hz.fov !== cam.fov || Math.abs(hz.aspect - cam.aspect) > 0.001) { hz.fov = cam.fov; hz.aspect = cam.aspect; hz.updateProjectionMatrix(); }
+    if (hz.near !== cam.near) hz.near = cam.near;
+    if (hz.far !== cam.far) hz.far = cam.far;
+    if (hz.fov !== cam.fov || Math.abs(hz.aspect - cam.aspect) > 0.001 || hz._projDirty) {
+      hz.fov = cam.fov; hz.aspect = cam.aspect; hz._projDirty = false; hz.updateProjectionMatrix();
+    }
     var S = XF.sky, st = S && S.state;
     if (st) {
       HZ._fog.color.copy(st.fogColor || st.horizonColor);
@@ -445,6 +450,14 @@
       HZ._sun.color.copy(st.sunColor || HZ._sun.color);
       HZ._sun.intensity = Math.max(0.15, st.sunIntensity || 0.8);
     }
+  };
+
+  HZ._syncEyeCam = function () {
+    var cam = XF.engine && XF.engine.camera, hz = HZ.cam;
+    if (!cam || !hz) return;
+    if (hz.near !== cam.near) { hz.near = cam.near; hz._projDirty = true; }
+    if (hz.far !== cam.far) { hz.far = cam.far; hz._projDirty = true; }
+    if (hz._projDirty) { hz.updateProjectionMatrix(); hz._projDirty = false; }
   };
 
   HZ.render = function (r) {

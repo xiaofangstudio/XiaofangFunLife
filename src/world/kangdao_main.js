@@ -182,6 +182,7 @@
 
     // R66：酒店前庭石材广场 + 三级大台阶 + 花坛（避免酒店孤零零立在草地上）
     box(g, 112, 0.12, 42, HX, 1.02, -59, M.pathWhite);
+    K.pavedBox(HX, -59, 112, 42);
     box(g, 34, 0.45, 1.5, HX, 1.14, -79.2, M.stone);
     box(g, 34, 0.45, 1.5, HX, 1.59, -78.2, M.stone);
     box(g, 34, 0.45, 1.5, HX, 2.04, -77.2, M.stone);
@@ -293,6 +294,7 @@
     var g = new THREE.Group(); g.name = 'kd_backstreet'; root.add(g);
     var sy = gy(-40, -160);
     box(g, 100, 0.14, 22, -38, sy - 0.02, -161, M.pathSlate).receiveShadow = true;
+    K.pavedBox(-38, -161, 100, 22);
     // 南侧一排小店（面朝北）
     var shops = [
       { n: '老陈记猪脚饭', bg: '#7a2e1e', fg: '#ffe6b0', awn: M.red, x: -70, w: 15 },
@@ -878,6 +880,7 @@
     // ---- 碰碰车棚（(190, 140)）----
     var bx = 192, bz = 143, by = gy(bx, bz);
     box(g, 24, 0.2, 16, bx, by, bz, M.pathSlate).receiveShadow = true;
+    K.pavedBox(bx, bz, 24, 16);
     [[-11, -7], [11, -7], [-11, 7], [11, 7], [0, -7], [0, 7]].forEach(function (p) { cyl(g, 0.28, 0.28, 4.6, bx + p[0], by, bz + p[1], M.red, 10); });
     box(g, 26, 0.6, 18, bx, by + 4.6, bz, M.teal);
     box(g, 26.6, 0.35, 18.6, bx, by + 5.2, bz, M.white);

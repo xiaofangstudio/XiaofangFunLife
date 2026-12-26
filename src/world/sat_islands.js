@@ -84,6 +84,16 @@
   }
   function tree(x, z, s, mat, kind) {
     s = s || 1; mat = mat || MAT.leaf;
+    var sc = W.scene || XF.engine.scene;
+    // R111：改用主城同一套高模树（分树种：松/樱/香樟/银杏/红枫/榕树/棕榈），不再是球+锥低模
+    var P0 = XF.world && XF.world.props;
+    if (P0 && P0.makeTreeMesh) {
+      var h = Math.abs(Math.sin(x * 12.9898 + z * 78.233 + s * 37.719) * 43758.5453) % 1;
+      var tk = kind === 'pine' ? 'pine' : (mat === MAT.sakura ? 'sakura' : (h < 0.34 ? 'camphor' : h < 0.52 ? 'ginkgo' : h < 0.7 ? 'maple' : (s >= 1.05 && h < 0.86 ? 'banyan' : (h > 0.93 ? 'palm' : 'camphor'))));
+      var g2 = P0.makeTreeMesh(tk, s * 0.95);
+      g2.position.set(x, 0.85, z); g2.rotation.y = h * 6.283;
+      sc.add(g2); return g2;
+    }
     var g = new THREE.Group();
     var tr = new THREE.Mesh(new THREE.CylinderGeometry(0.5 * s, 0.72 * s, 5 * s, 8), MAT.trunk); tr.position.y = 2.5 * s; g.add(tr);
     if (kind === 'pine') {
@@ -93,7 +103,7 @@
       var s2 = new THREE.Mesh(new THREE.SphereGeometry(2.4 * s, 10, 8), mat); s2.position.set(1.8 * s, 5.6 * s, 0.6 * s); g.add(s2);
       var s3 = new THREE.Mesh(new THREE.SphereGeometry(2.2 * s, 10, 8), mat); s3.position.set(-1.7 * s, 5.9 * s, -0.8 * s); g.add(s3);
     }
-    g.position.set(x, 0.85, z); (W.scene || XF.engine.scene).add(g); return g;
+    g.position.set(x, 0.85, z); sc.add(g); return g;
   }
   function bench(x, z, ry) {
     var g = new THREE.Group();
@@ -209,22 +219,22 @@
     var track = add(new THREE.TorusGeometry(1, 0.06, 4, 48), MAT.red, cx + 100, 0.82, cz + 42); track.rotation.x = Math.PI / 2; track.scale.set(56, 36, 1);
     var infield = add(new THREE.CircleGeometry(1, 36), MAT.leaf2, cx + 100, 0.78, cz + 42); infield.rotation.x = -Math.PI / 2; infield.scale.set(46, 28, 1);
     cyl(0.28, 0.35, 26, cx + 100, 13.5, cz + 42, MAT.white, null, 8); box(15, 9, 0.3, cx + 100 + 7.5, 23, cz + 42, MAT.red);
-    box(72, 24, 30, cx - 118, 12.6, cz + 28, MAT.gray, null, true); box(76, 1.6, 34, cx - 118, 25.4, cz + 28, MAT.white);
-    for (var w2 = 0; w2 < 6; w2++) box(64, 1.4, 0.4, cx - 118, 5.2 + w2 * 3.4, cz + 43.2, MAT.glass);
+    box(72, 24, 30, cx - 118, 12.6, cz - 25, MAT.gray, null, true); box(76, 1.6, 34, cx - 118, 25.4, cz - 25, MAT.white);
+    for (var w2 = 0; w2 < 6; w2++) box(64, 1.4, 0.4, cx - 118, 5.2 + w2 * 3.4, cz - 9.8, MAT.glass);
     // 大门 + 围栏 + 警车
     box(6, 14, 6, cx - 12, 7.6, cz + 96, MAT.gray, null, true); box(6, 14, 6, cx + 42, 7.6, cz + 96, MAT.gray, null, true);
     box(60, 2.4, 3, cx + 15, 15.2, cz + 96, MAT.blue); sign('3号岛 · 方岛警察学院', 54, 4.8, cx + 15, 15.2, cz + 97.7, 0, '#1d4e7a', '#ffffff');
     for (var f = -16; f <= 16; f++) box(0.4, 3.2, 0.4, cx + 15 + f * 4, 2.1, cz + 96, MAT.dark);
     box(8, 3.2, 16, cx + 10, 2.4, cz + 76, MAT.white); box(7, 2.0, 8, cx + 10, 4.0, cz + 76, MAT.glass); box(2.4, 0.55, 1.2, cx + 10, 5.35, cz + 76, MAT.red);
     // 校园树阵 + 灯
-    for (var tr = 0; tr < 26; tr++) { var tx = cx - 170 + (tr % 13) * 29, tz = cz + (tr < 13 ? 72 : -72); tree(tx, tz, 0.85 + (tr % 3) * 0.1, tr % 2 ? MAT.leaf : MAT.leaf2, 'round'); }
+    for (var tr = 0; tr < 26; tr++) { var tx = cx - 170 + (tr % 13) * 29, tz = cz + (tr < 13 ? 72 : -72); if (tr < 13 && ((tx > cx - 114 && tx < cx - 64) || (tx > cx - 10 && tx < cx + 45))) continue; tree(tx, tz, 0.85 + (tr % 3) * 0.1, tr % 2 ? MAT.leaf : MAT.leaf2, 'round'); }
     for (var l = 0; l < 10; l++) lamp(cx - 135 + l * 30, cz + 58, 7);
     // ===== R61：把 3 号岛警校真正做成《小方趣生活2》第83/84章研学场景 =====
     // 建筑碰撞（原来只有岛面碰撞，建筑可以穿进去）
     W.addBox && W.addBox(cx - 12, cz - 28, 114, 36, 0.6, 30, 'police_main');
     W.addBox && W.addBox(cx - 52, cz + 14, 36, 94, 0.6, 27, 'police_wing_l');
     W.addBox && W.addBox(cx + 52, cz + 14, 36, 94, 0.6, 27, 'police_wing_r');
-    W.addBox && W.addBox(cx - 118, cz + 28, 74, 32, 0.6, 26, 'police_dorm');
+    W.addBox && W.addBox(cx - 118, cz - 25, 74, 32, 0.6, 26, 'police_dorm');
     // 学校大门内外：深蓝制服站岗、岗亭、减速带、校内主干道和修剪草坪
     box(20, 0.14, 110, cx + 15, 0.76, cz + 44, MAT.path);
     box(140, 0.12, 18, cx - 12, 0.75, cz + 12, MAT.path);
@@ -234,13 +244,20 @@
       box(3.1, 2.3, 0.08, gx, 2.8, gz + 1.36, MAT.glass);
     }
     sentry(cx - 18, cz + 90); sentry(cx + 50, cz + 90);
-    [[-6, 74], [36, 74], [8, 84], [22, 84]].forEach(function (gp) {
+    // R111：原来是「长方躯干 + 方块头」的积木人；改成方族警校学员（方族圆角方块身 + 大檐帽 + 深蓝作训服）
+    [[-6, 74], [36, 74], [8, 84], [22, 84]].forEach(function (gp, gi) {
       var px = cx + gp[0], pz = cz + gp[1];
-      box(1.05, 1.5, 0.7, px, 1.5, pz, stdMat(0x1d3f63, 0.82), null, true); // 深蓝作训服躯干
-      box(0.95, 0.82, 0.86, px, 2.75, pz, MAT.white, null, true); // 浅蓝方块头
-      box(1.02, 0.3, 0.96, px, 3.18, pz, MAT.dark);                // 大檐帽
-      box(0.32, 0.7, 0.32, px - 0.32, 0.86, pz, MAT.dark); box(0.32, 0.7, 0.32, px + 0.32, 0.86, pz, MAT.dark);
-      box(0.63, 0.2, 0.7, px - 0.58, 1.78, pz, stdMat(0x1d3f63, 0.82)); box(0.63, 0.2, 0.7, px + 0.58, 1.78, pz, stdMat(0x1d3f63, 0.82));
+      if (XF.actors && XF.actors.FangActor) {
+        var ga = new XF.actors.FangActor({ name: '警校学员', color: 0x24486e, outfit: 0x1d3f63, outfitStyle: 'police', hair: 'buzz', hairColor: 0x1a1614, acc: 'cap', accColor: 0x16293d, scale: 1.0 });
+        ga.group.position.set(px, 0.82, pz);
+        ga.group.rotation.y = gi % 2 ? 0.18 : -0.18;
+        ga.setPose(gi % 2 ? 'cool' : 'idle');
+        (W.scene || XF.engine.scene).add(ga.group);
+      } else {
+        box(1.05, 1.5, 0.7, px, 1.5, pz, stdMat(0x1d3f63, 0.82), null, true);
+        box(0.95, 0.82, 0.86, px, 2.75, pz, MAT.white, null, true);
+        box(1.02, 0.3, 0.96, px, 3.18, pz, MAT.dark);
+      }
     });
     // 主楼屋顶最高处巨大红色立体字：方岛训练驻留警校（第83章原文）
     redSign('方岛训练驻留警校', 106, 9.2, cx - 12, 35.6, cz - 9.8, 0);
@@ -255,12 +272,12 @@
         box(7.6, 0.2, 0.5, wx, wy - 1.35, cz + 43.35, MAT.gray);
       });
     }
-    box(6.6, 8.8, 1.0, cx - 118, 5.0, cz + 43.7, MAT.gray, null, true);
-    box(5.0, 7.2, 0.3, cx - 118, 4.7, cz + 44.25, stdMat(0x6e563e, 0.6), null, true);
-    sign('学员宿舍 · 307', 18, 2.6, cx - 118, 10.4, cz + 44.35, 0, '#315f8f', '#ffffff');
-    box(120, 0.2, 18, cx - 118, 0.76, cz + 51, MAT.path);
+    box(6.6, 8.8, 1.0, cx - 118, 5.0, cz - 9.3, MAT.gray, null, true);
+    box(5.0, 7.2, 0.3, cx - 118, 4.7, cz - 8.75, stdMat(0x6e563e, 0.6), null, true);
+    sign('学员宿舍 · 307', 18, 2.6, cx - 118, 10.4, cz - 8.65, 0, '#315f8f', '#ffffff');
+    box(120, 0.2, 18, cx - 118, 0.76, cz - 2, MAT.path);
     // 宿舍前水磨石台阶 + 集合空地（第83章：宿舍楼前台阶与集合空地）
-    for (var dstep = 0; dstep < 3; dstep++) box(18, 0.26, 1.4, cx - 118, 0.78 + dstep * 0.18, cz + 47.2 + dstep * 1.3, MAT.stone || MAT.gray);
+    for (var dstep = 0; dstep < 3; dstep++) box(18, 0.26, 1.4, cx - 118, 0.78 + dstep * 0.18, cz - 5.8 + dstep * 1.3, MAT.stone || MAT.gray);
     // 靶场（第84章：灰白水泥墙 + 尖刺铁丝网 + 绿铁门岗亭；展示区/靶道/犬舍）
     var rx = cx + 172, rz = cz - 88;
     box(96, 0.18, 74, rx, 0.74, rz, MAT.sand);
@@ -286,9 +303,9 @@
     // 大巴停车场：两辆黄色研学大巴
     yellowBus(cx + 28, cz + 112, 0, 0.42); yellowBus(cx - 28, cz + 116, 0.12, 0.42);
     // 交互点：307 宿舍 / 综合楼大厅 / 靶场 / 陈正教官 / 返程
-    reg('school_dorm307', cx - 118, cz + 45.6, 1.3, 3.6, '进入学员宿舍 307（研学住宿）', function () {
+    reg('school_dorm307', cx - 118, cz - 7.4, 1.3, 3.6, '进入学员宿舍 307（研学住宿）', function () {
       var I = XF.world && XF.world.interiors; if (!I) return;
-      var def = I.list['police_dorm307']; if (def) def.exitPos = { x: cx - 118, z: cz + 46.8, y: 0.74, ry: Math.PI };
+      var def = I.list['police_dorm307']; if (def) def.exitPos = { x: cx - 118, z: cz - 6.2, y: 0.74, ry: Math.PI };
       I.enter('police_dorm307');
     });
     reg('school_hall', cx - 12, cz - 8.6, 1.3, 3.8, '进入综合楼 · 学员事务大厅', function () {
@@ -367,19 +384,71 @@
   // R61：主岛 ↔ 五座附属岛交通 + 各岛可玩内容 / 建筑物碰撞
   function buildTravel() {
     var f = ISLES[0], s2 = ISLES[1], s3 = ISLES[2], s4 = ISLES[3], s5 = ISLES[4];
-    // ---- 跨海大桥东端 → 3号岛下桥引道（13 级缓坡，每级 0.41m，可步行上岛）----
-    for (var i = 0; i < 13; i++) {
-      var top = 6.02 - (i + 1) * 0.412, rxp = 2098 + i * 10;
-      box(10.2, 0.5, 17, rxp, top - 0.25, 250, MAT.dark, null, true);
-      box(10.2, 0.06, 0.25, rxp, top + 0.03, 241.6, MAT.white); box(10.2, 0.06, 0.25, rxp, top + 0.03, 258.4, MAT.white);
-      W.addBox && W.addBox(rxp, 250, 10.2, 17, -1.2, top, 'sat_bridge_ramp');
-      if (i % 2 === 0) { box(0.12, 1.0, 0.12, rxp, top + 0.5, 241.4, MAT.gray); box(0.12, 1.0, 0.12, rxp, top + 0.5, 258.6, MAT.gray); }
-    }
-    // 下桥后的校内柏油路（通往警校正门）
-    box(130, 0.12, 14, 2295, 0.68, 250, MAT.dark);
+    // ---- 跨海大桥东端 → 3号岛下桥引道 ----
+    // R75：改回全桥宽 26m 的连续沥青下坡道（x 2100→2220，y 6.06→0.66）。
+    // 此前只有 10.2m 宽、逐级 0.41m 的窄台阶，桥面外侧车道在 x>2100 悬空入海，走上去会掉下去。
+    (function () {
+      var RAMP_X0 = 2100, RAMP_X1 = 2220, RAMP_L = 120, RAMP_DROP = 5.4, RAMP_SLOPE = Math.atan2(RAMP_DROP, RAMP_L);
+      var rampLen = Math.sqrt(RAMP_L * RAMP_L + RAMP_DROP * RAMP_DROP);
+      function rampY(x) { return 6.06 - Math.max(0, Math.min(1, (x - RAMP_X0) / RAMP_L)) * RAMP_DROP; }
+      var roadMat = new THREE.MeshStandardMaterial({ color: 0x3c464f, roughness: 0.88 });
+      var g = new THREE.Group(); g.position.set(RAMP_X0, 6.06, 250); g.rotation.z = -RAMP_SLOPE;
+      (W.scene || XF.engine.scene).add(g);
+      // 路面板（顶面与物理坡面一致）
+      var deck = box(rampLen + 0.3, 0.5, 26, rampLen / 2, -0.25, 0, roadMat, g, true); deck.receiveShadow = true;
+      // 标线：中央双黄线、两条车道虚线、两侧白边线
+      box(rampLen, 0.03, 0.16, rampLen / 2, 0.02, -0.15, MAT.yellow, g);
+      box(rampLen, 0.03, 0.16, rampLen / 2, 0.02, 0.15, MAT.yellow, g);
+      box(rampLen, 0.03, 0.18, rampLen / 2, 0.02, -12.35, MAT.white, g);
+      box(rampLen, 0.03, 0.18, rampLen / 2, 0.02, 12.35, MAT.white, g);
+      for (var k = 0; k < 10; k++) {
+        box(6.2, 0.03, 0.14, 5.4 + k * 12, 0.02, -5.8, MAT.white, g);
+        box(6.2, 0.03, 0.14, 5.4 + k * 12, 0.02, 5.8, MAT.white, g);
+      }
+      // 护栏横梁（随坡倾斜）+ 立柱 / 路灯 / 桥墩（竖直，按坡面高度落位）
+      [-12.94, 12.94].forEach(function (rz) {
+        box(rampLen, 0.16, 0.16, rampLen / 2, 1.0, rz, MAT.white, g);
+        box(rampLen, 0.1, 0.1, rampLen / 2, 0.62, rz, MAT.gray, g);
+      });
+      for (var px = RAMP_X0 + 2; px <= RAMP_X1; px += 8) {
+        var py = rampY(px);
+        [-12.94, 12.94].forEach(function (rz) {
+          box(0.14, 1.1, 0.14, px, py + 0.5, 250 + rz, MAT.gray);
+        });
+      }
+      for (var lx = RAMP_X0 + 20; lx <= RAMP_X1 - 10; lx += 40) {
+        var ly = rampY(lx);
+        [237.0, 263.0].forEach(function (lz) {
+          cyl(0.09, 0.12, 5.4, lx, ly + 2.7, lz, MAT.gray, null, 6);
+          box(0.9, 0.14, 0.34, lx + (lz < 250 ? 0.35 : -0.35), ly + 5.3, lz, MAT.gray);
+        });
+      }
+      for (var bx = RAMP_X0 + 15; bx < RAMP_X1; bx += 25) {
+        var by = rampY(bx), hh = by + 0.9;
+        [243, 257].forEach(function (bz) {
+          box(2.2, hh, 2.2, bx, by - 0.55 - hh / 2, bz, MAT.gray);
+        });
+      }
+      // 坡面支撑碰撞：每 2m 一段、全宽 26m，级差 0.09m（远小于 0.45 步高），确保岛面走上坡道与桥上行走一样平顺
+      for (var cx = RAMP_X0; cx < RAMP_X1; cx += 2) {
+        var topY = rampY(cx + 1);
+        W.addBox && W.addBox(cx + 1, 250, 2.05, 26, topY - 0.6, topY, 'sat_bridge_ramp');
+      }
+      // 护栏碰撞（只挡两侧，不挡路面）
+      for (var sx = RAMP_X0; sx < RAMP_X1; sx += 15) {
+        var sy = rampY(sx + 7.5);
+        [237.06, 262.94].forEach(function (sz) {
+          W.addBox && W.addBox(sx + 7.5, sz, 15.2, 0.25, sy - 0.8, sy + 1.05, 'sat_bridge_rail');
+        });
+      }
+    })();
+    // 下桥后的校内柏油路：绕过西翼楼西侧接南侧校内路与正门（R75：不再穿过宿舍与教学楼）
+    box(66, 0.12, 14, 2242, 0.68, 250, MAT.dark);
+    box(14, 0.12, 78, 2273, 0.68, 285, MAT.dark);
+    box(100, 0.12, 14, 2323, 0.68, 320, MAT.dark);
     box(14, 0.12, 104, 2352, 0.68, 292, MAT.dark);
     sign('方岛训练驻留警校 →', 28, 3.2, 2246, 4.2, 260.5, 0, '#1d4e7a', '#fff4cf');
-    box(1.4, 4.4, 1.4, 2240, 2.8, 266, MAT.gray); box(1.4, 4.4, 1.4, 2268, 2.8, 266, MAT.gray);
+    box(1.4, 4.4, 1.4, 2234, 2.8, 261, MAT.gray); box(1.4, 4.4, 1.4, 2258, 2.8, 261, MAT.gray);
     // ---- 方岛学院门口：五岛研学专线候车亭（五个站牌，可直达每座岛）----
     box(190, 0.16, 12, 620, 0.24, -602, MAT.path);
     box(188, 0.22, 13, 620, 4.2, -604, MAT.blue, null, true);

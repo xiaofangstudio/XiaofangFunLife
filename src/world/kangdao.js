@@ -94,15 +94,30 @@
       w: o.tw || 512, h: o.th || 128, bg: o.bg || '#123a4a', fg: o.fg || '#ffffff', size: o.size || 64,
       border: o.border !== false, borderColor: o.borderColor || 'rgba(255,255,255,0.75)', bgGrad: o.bgGrad, glow: o.glow
     });
-    var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: !!o.alpha, side: THREE.DoubleSide, toneMapped: false });
+    // R94：默认仍双面；o.two=true 时改成正/背两块单面牌（两面都是正字，背面不再镜像反字）
+    var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: !!o.alpha, side: o.two ? THREE.FrontSide : THREE.DoubleSide, toneMapped: false });
     var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     m.position.set(x, y, z); m.rotation.y = ry || 0; m.userData.noMerge = true;
-    parent.add(m); return m;
+    parent.add(m);
+    if (o.two) {
+      var mat2 = new THREE.MeshBasicMaterial({ map: tex, transparent: !!o.alpha, side: THREE.FrontSide, toneMapped: false });
+      var m2 = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat2);
+      var a = ry || 0, off = o.backOff === undefined ? 0.04 : o.backOff;
+      m2.position.set(x - Math.sin(a) * off, y, z - Math.cos(a) * off); m2.rotation.y = a + Math.PI; m2.userData.noMerge = true;
+      parent.add(m2);
+    }
+    return m;
   };
   function noMerge(o) { o.traverse(function (c) { c.userData.noMerge = true; }); return o; }
   K.noMerge = noMerge;
 
   // 贴地飘带（步道/车道）：pts = [[lx, lz], ...] 局部坐标；自动贴合地形高度
+  // R89：顺带把飘带中心线登记到 K._paved（世界坐标圆），草叶系统据此避开所有步道。
+  K._paved = [];
+  K._pavedBox = [];
+  K.pavedBox = function (lx, lz, w, d) {
+    if (K._pavedBox.length < 400) K._pavedBox.push({ x0: K.x + lx - w / 2 - 0.4, x1: K.x + lx + w / 2 + 0.4, z0: K.z + lz - d / 2 - 0.4, z1: K.z + lz + d / 2 + 0.4 });
+  };
   K.ribbon = function (parent, pts, width, mat, yOff, opts) {
     opts = opts || {};
     var curve = new THREE.CatmullRomCurve3(pts.map(function (p) { return new THREE.Vector3(p[0], 0, p[1]); }));
@@ -112,6 +127,7 @@
       var t = i / n, p = curve.getPoint(t), tg = curve.getTangent(t);
       var nx = -tg.z, nz = tg.x, l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
       var w = typeof width === 'function' ? width(t) : width;
+      if ((i % 2 === 0) && K._paved.length < 12000) K._paved.push({ x: K.x + p.x, z: K.z + p.z, r: w / 2 + 0.55 });
       var ax = p.x + nx * w / 2, az = p.z + nz * w / 2, bx = p.x - nx * w / 2, bz = p.z - nz * w / 2;
       var ay = K.groundLocal(ax, az), by = K.groundLocal(bx, bz);
       if (ay === null || ay < 0) ay = opts.flat !== undefined ? opts.flat : 0;

@@ -40,7 +40,7 @@
     body.instanceColor = new THREE.InstancedBufferAttribute(col.slice(0, 30), 3);
     wl.instanceColor = new THREE.InstancedBufferAttribute(col.slice(0, 30), 3);
     wr.instanceColor = new THREE.InstancedBufferAttribute(col.slice(0, 30), 3);
-    var centers = [[-570, 1030], [30, 1120], [-70, 197], [470, 1200], [183, 328], [900, -300]];
+    var centers = [[-570, 1030], [30, 1120], [-70, 197], [470, 1200], [60, 500], [900, -300]];
     for (var b = 0; b < 10; b++) {
       var c = centers[b % centers.length];
       W.birds.push({

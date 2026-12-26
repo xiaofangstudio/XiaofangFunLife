@@ -35,6 +35,113 @@
     g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
   }
   var glass = [0.09, 0.14, 0.2], tire = [0.07, 0.07, 0.08], silver = [0.72, 0.76, 0.8], lampF = [1, 0.96, 0.82], lampR = [0.85, 0.12, 0.12], trim = [0.12, 0.13, 0.15];
+  // R76 建模升级调色板
+  var chrome = [0.86, 0.89, 0.92], darkChrome = [0.34, 0.37, 0.4], carbon = [0.16, 0.17, 0.19],
+    tire2 = [0.11, 0.11, 0.12], rimL = [0.78, 0.81, 0.84], rimD = [0.36, 0.39, 0.42],
+    drl = [1, 1, 0.92], amber = [1, 0.62, 0.16], plateB = [0.16, 0.36, 0.78], plateY = [0.96, 0.82, 0.22],
+    redL = [1, 0.2, 0.16], glassT = [0.05, 0.08, 0.12], cloth = [0.2, 0.22, 0.26];
+
+  // R76：立体车轮——胎面 / 胎肩 / 轮毂辐条 / 中心盖 / 刹车盘，比原来的两根圆柱精致得多
+  function addWheel(g, x, y, z, r, w, style) {
+    var sx = x > 0 ? 1 : -1;
+    g.push(colorCyl(r, r, w, 16, x, y, z, tire, true));
+    g.push(colorCyl(r * 0.93, r * 0.93, w + 0.02, 16, x - sx * 0.01, y, z, tire2, true));
+    g.push(colorCyl(r * 0.62, r * 0.62, w + 0.04, 14, x, y, z, style === 'steel' ? darkChrome : rimD, true));
+    g.push(colorCyl(r * 0.55, r * 0.55, w + 0.06, 14, x + sx * 0.005, y, z, style === 'steel' ? [0.5, 0.52, 0.55] : rimL, true));
+    g.push(colorCyl(r * 0.2, r * 0.2, w + 0.09, 8, x + sx * 0.008, y, z, chrome, true));
+    if (style !== 'steel') {
+      for (var i = 0; i < 5; i++) {
+        var a = i * Math.PI * 2 / 5;
+        g.push(colorBoxR(w * 1.06, r * 0.5, r * 0.12, x + sx * 0.004, y + Math.cos(a) * r * 0.3, z + Math.sin(a) * r * 0.3, rimL, a + Math.PI / 2));
+      }
+    }
+  }
+  // R76：轮眉 + 侧裙 + 门把手 + 腰线，各车型共用
+  function addBodyKit(g, L, W, paint, o) {
+    o = o || {};
+    var wz = o.wz != null ? o.wz : L * 0.3, r = o.r || 0.36, y = o.wy != null ? o.wy : 0.3;
+    // 轮眉（深色弧形饰板，贴在翼子板外侧）
+    [[wz, 1], [-wz, 1], [wz, -1], [-wz, -1]].forEach(function (p) {
+      g.push(colorBox(W + 0.04, 0.08, r * 2.5, 0, y + r + 0.02, p[0], o.archCol || carbon));
+      g.push(colorBox(0.05, r * 1.1, r * 2.2, p[1] * (W / 2 - 0.03), y + r * 0.45, p[0], o.archCol || carbon));
+    });
+    // 侧裙
+    g.push(colorBox(W + 0.03, 0.1, L * 0.58, 0, y + 0.02, 0, o.sill || carbon));
+    // 门把手（前后门各一）
+    var hy = o.hy != null ? o.hy : 0.98, hz = o.hz || [L * 0.14, -L * 0.08];
+    for (var i = 0; i < 2; i++) {
+      g.push(colorBox(0.05, 0.045, 0.2, W / 2 + 0.01, hy, hz[i], o.handle || chrome));
+      g.push(colorBox(0.05, 0.045, 0.2, -(W / 2 + 0.01), hy, hz[i], o.handle || chrome));
+    }
+    // 腰线饰条（车侧贯穿的镀铬线）
+    if (o.belt !== false) {
+      g.push(colorBox(0.02, 0.035, L * 0.8, W / 2 + 0.012, o.beltY != null ? o.beltY : 1.02, 0, o.beltCol || chrome));
+      g.push(colorBox(0.02, 0.035, L * 0.8, -(W / 2 + 0.012), o.beltY != null ? o.beltY : 1.02, 0, o.beltCol || chrome));
+    }
+    // 门缝（细黑线，让侧门有分区感）
+    if (o.seams !== false) {
+      for (var s = 0; s < 3; s++) {
+        var zz = (s - 1) * L * 0.2 + (o.seamOff || 0);
+        g.push(colorBox(W + 0.025, o.seamH || 0.5, 0.022, 0, o.seamY != null ? o.seamY : 1.0, zz, [0.05, 0.05, 0.06]));
+      }
+    }
+  }
+  // R76：车头/车尾灯组（透镜 + 灯带 + 转向灯）与格栅条
+  function addLightSet(g, L, W, y, o) {
+    o = o || {};
+    var ly = y != null ? y : 0.74, lx = W / 2 - (o.inset || 0.3);
+    [-1, 1].forEach(function (sgn) {
+      // 前大灯：主透镜 + 上沿日行灯带 + 外侧琥珀转向灯
+      g.push(colorBox(o.lw || 0.4, o.lh || 0.15, 0.08, sgn * lx, ly, L / 2 + 0.03, lampF));
+      g.push(colorBox((o.lw || 0.4) + 0.04, 0.045, 0.09, sgn * lx, ly + (o.lh || 0.15) / 2 + 0.03, L / 2 + 0.035, drl));
+      g.push(colorBox(0.09, (o.lh || 0.15) * 0.9, 0.09, sgn * (lx + (o.lw || 0.4) / 2 - 0.02), ly, L / 2 + 0.035, amber));
+      // 尾灯：贯穿感灯块 + 倒车白条
+      var ty = o.tailY != null ? o.tailY : 0.78;
+      g.push(colorBox(o.tw || 0.44, o.th || 0.14, 0.07, sgn * (W / 2 - (o.tinset || 0.28)), ty, -L / 2 - 0.03, lampR));
+      g.push(colorBox((o.tw || 0.44) * 0.55, 0.035, 0.08, sgn * (W / 2 - (o.tinset || 0.28)), ty - (o.th || 0.14) / 2 - 0.02, -L / 2 - 0.035, redL));
+      if (o.reverse !== false) g.push(colorBox(0.08, 0.05, 0.085, sgn * (W / 2 - (o.inset || 0.3)), ty - 0.02, -L / 2 - 0.04, [0.95, 0.96, 0.92]));
+    });
+    // 格栅（多条横栅 + 外框）
+    if (o.grille !== false) {
+      var gw = o.gw || W * (o.gwK || 0.5), gh = o.gh || 0.22, gy = o.gy != null ? o.gy : ly - 0.04;
+      g.push(colorBox(gw + 0.04, gh + 0.04, 0.05, 0, gy, L / 2 + 0.04, o.grilleCol || carbon));
+      for (var i = 0; i < 4; i++) {
+        g.push(colorBox(gw, 0.022, 0.07, 0, gy - gh / 2 + (i + 0.5) * gh / 4, L / 2 + 0.045, o.slat || chrome));
+      }
+      // 下进气口（梯形感：两层递减）
+      g.push(colorBox(W * 0.72, 0.13, 0.05, 0, gy - gh / 2 - 0.19, L / 2 + 0.035, carbon));
+      g.push(colorBox(W * 0.6, 0.06, 0.06, 0, gy - gh / 2 - 0.11, L / 2 + 0.04, carbon));
+    }
+    // 牌照（前蓝后蓝 / 货车黄）与徽标
+    g.push(colorBox(0.42, 0.13, 0.035, 0, o.plateY != null ? o.plateY : 0.5, L / 2 + 0.055, o.plate || plateB));
+    g.push(colorBox(0.42, 0.13, 0.035, 0, o.plateY != null ? o.plateY : 0.56, -L / 2 - 0.055, o.plate || plateB));
+    g.push(colorBox(0.1, 0.1, 0.04, 0, gy + gh / 2 + 0.1, L / 2 + 0.05, chrome));
+  }
+  // R76：后视镜（镜壳 + 支臂 + 反光片）与鲨鱼鳍天线
+  function addMirrors(g, L, W, z, y, paint, big) {
+    [-1, 1].forEach(function (sgn) {
+      g.push(colorBox(0.14, 0.05, 0.1, sgn * (W / 2 + 0.04), y - 0.03, z, carbon));
+      g.push(colorBox(0.16, 0.12, 0.24, sgn * (W / 2 + 0.1), y, z - 0.02, paint));
+      g.push(colorBox(0.02, 0.09, 0.2, sgn * (W / 2 + 0.181), y, z - 0.02, [0.55, 0.68, 0.8]));
+    });
+    g.push(colorBox(0.06, 0.1, 0.22, 0, 1.86, -L * 0.16, paint));
+  }
+  // R76：车顶细节（天窗 / 行李架 / 鲨鱼鳍 / 雨刮）
+  function addRoof(g, L, W, ro, paint) {
+    ro = ro || {};
+    var ry = ro.y != null ? ro.y : 1.5;
+    if (ro.sunroof) g.push(colorBox(W * 0.5, 0.03, L * 0.24, 0, ry + 0.025, ro.z || -0.2, glassT));
+    if (ro.rails) {
+      [-1, 1].forEach(function (sgn) {
+        g.push(colorBox(0.06, 0.06, L * (ro.railL || 0.5), sgn * W * 0.33, ry + 0.1, ro.z || -0.3, silver));
+        for (var i = 0; i < 3; i++) g.push(colorBox(0.07, 0.07, 0.08, sgn * W * 0.33, ry + 0.06, (ro.z || -0.3) + (i - 1) * L * 0.17, darkChrome));
+      });
+    }
+    // 雨刮（前风挡下沿两条）
+    [-0.34, 0.34].forEach(function (sx) {
+      g.push(colorBox(0.5, 0.03, 0.04, sx, ro.wy || 1.02, ro.wz || 0.98, carbon));
+    });
+  }
 
   // 车辆模板（车头朝 +Z，长 L 宽 W）
   function buildCarGeo(type, paint) {
@@ -134,11 +241,15 @@
     var wr = type === 'bus' ? 0.5 : type === 'truck' ? 0.48 : 0.34;
     var wz = type === 'bus' || type === 'truck' ? L * 0.32 : L * 0.3;
     var wx = W / 2 - 0.06;
+    var wStyle = (type === 'van' || type === 'bus' || type === 'truck') ? 'steel' : 'alloy';
     [[wx, wz], [-wx, wz], [wx, -wz], [-wx, -wz]].forEach(function (p) {
-      g.push(colorCyl(wr, wr, 0.26, 10, p[0], wy, p[1], tire, true));
-      // 轮毂（银灰，略宽一点从轮胎外侧露出来）
-      g.push(colorCyl(wr * 0.56, wr * 0.56, 0.28, 10, p[0], wy, p[1], silver, true));
+      addWheel(g, p[0], wy, p[1], wr, 0.27, wStyle);
     });
+    // 货车后轮双胎（外侧再加一只）
+    if (type === 'truck') {
+      addWheel(g, wx + 0.28, wy, -wz, wr, 0.24, 'steel');
+      addWheel(g, -(wx + 0.28), wy, -wz, wr, 0.24, 'steel');
+    }
     // 驾驶员（方族：一个蓝色方块身体 + 深蓝头块，坐在前部左侧：中国左舵）
     if (type !== 'bus' && type !== 'truck') {
       var cabZ = type === 'van' ? L * 0.28 : L * 0.1;
@@ -151,7 +262,130 @@
       g.push(colorBox(0.5, 0.6, 0.35, -0.55, 1.9, L / 2 - 1.6, [0.42, 0.66, 0.82]));
       g.push(colorBox(0.36, 0.36, 0.34, -0.55, 2.42, L / 2 - 1.6, [0.22, 0.55, 0.75]));
     }
+    g = g.concat(detailParts(type, paint, L, W));
     return { geo: U.mergeGeoms(g), L: L, W: W };
+  }
+
+  // R76：各车型专属的建模升级件（灯组 / 车身套件 / 车顶件 / 后视镜 / 排气 / 尾翼等）
+  function detailParts(type, paint, L, W) {
+    var g = [];
+    if (type === 'sedan') {
+      addBodyKit(g, L, W, paint, { wz: L * 0.3, r: 0.36, wy: 0.34, hy: 0.98, beltY: 1.02, seamY: 0.98 });
+      addLightSet(g, L, W, 0.72, { lw: 0.44, lh: 0.15, tailY: 0.78, tw: 0.46, gy: 0.68, gwK: 0.52, gh: 0.24, plateY: 0.5 });
+      addMirrors(g, L, W, 0.48, 1.12, paint);
+      addRoof(g, L, W, { y: 1.48, sunroof: true, z: -0.2, wy: 0.95, wz: 1.06 }, paint);
+      // 车顶弧线：叠两层收窄的车顶盖，做出圆润过渡
+      g.push(colorBox(W * 0.72, 0.07, L * 0.42, 0, 1.5, -0.18, paint));
+      g.push(colorBox(W * 0.56, 0.05, L * 0.34, 0, 1.53, -0.18, paint));
+      // C 柱三角窗 + 窗框镀铬
+      [-1, 1].forEach(function (sgn) {
+        g.push(colorBox(0.04, 0.3, 0.3, sgn * (W * 0.44), 1.26, -0.92, paint));
+        g.push(colorBox(0.025, 0.03, L * 0.46, sgn * (W * 0.452), 1.08, -0.14, chrome));
+      });
+      // 前唇 / 后扩散器 / 双出排气
+      g.push(colorBox(W * 0.94, 0.07, 0.28, 0, 0.235, L / 2 - 0.1, carbon));
+      g.push(colorBox(W * 0.9, 0.1, 0.32, 0, 0.26, -L / 2 + 0.12, carbon));
+      [-0.42, 0.42].forEach(function (x) { g.push(colorCyl(0.055, 0.055, 0.16, 8, x, 0.27, -L / 2 - 0.03, chrome, true)); });
+    } else if (type === 'suv') {
+      addBodyKit(g, L, W, paint, { wz: L * 0.3, r: 0.4, wy: 0.38, hy: 1.12, hz: [L * 0.16, -L * 0.1], beltY: 1.14, seamY: 1.1, sill: darkChrome });
+      addLightSet(g, L, W, 0.92, { lw: 0.42, lh: 0.17, tailY: 0.98, tw: 0.34, th: 0.24, gy: 0.88, gwK: 0.56, gh: 0.28, plateY: 0.6 });
+      addMirrors(g, L, W, 0.62, 1.32, paint);
+      addRoof(g, L, W, { y: 1.82, rails: true, z: -0.3, railL: 0.56, wy: 1.18, wz: 1.0 }, paint);
+      g.push(colorBox(W * 0.8, 0.07, L * 0.58, 0, 1.83, -0.3, paint));
+      // 车顶行李横杆（两横）
+      [0.5, -0.9].forEach(function (z) { g.push(colorBox(W * 0.72, 0.05, 0.07, 0, 1.9, z, carbon)); });
+      // 前护板 / 后护板 / 侧踏板
+      g.push(colorBox(W * 0.86, 0.16, 0.2, 0, 0.36, L / 2 - 0.06, silver));
+      g.push(colorBox(W * 0.86, 0.16, 0.2, 0, 0.38, -L / 2 + 0.06, silver));
+      [-1, 1].forEach(function (sgn) {
+        g.push(colorBox(0.14, 0.05, L * 0.42, sgn * (W / 2 + 0.09), 0.3, 0, darkChrome));
+        g.push(colorBox(0.025, 0.03, L * 0.6, sgn * (W * 0.452), 1.14, -0.3, chrome));
+        // D 柱
+        g.push(colorBox(0.05, 0.34, 0.26, sgn * (W * 0.45), 1.5, -L * 0.44, paint));
+      });
+    } else if (type === 'van') {
+      addBodyKit(g, L, W, paint, { wz: L * 0.3, r: 0.37, wy: 0.34, hy: 1.02, hz: [L * 0.3, -L * 0.02], belt: false, sill: darkChrome, seamY: 1.1, seamH: 0.7 });
+      addLightSet(g, L, W, 0.86, { lw: 0.42, lh: 0.17, tailY: 1.0, tw: 0.26, th: 0.34, gy: 0.82, gwK: 0.5, gh: 0.24, plateY: 0.56 });
+      addMirrors(g, L, W, L / 2 - 0.44, 1.36, paint);
+      // 车顶弧面 + 顶置空调/行李架 + 侧滑门导轨
+      g.push(colorBox(W * 0.84, 0.08, L * 0.78, 0, 1.9, -0.3, paint));
+      g.push(colorBox(W * 0.6, 0.12, 0.9, 0, 1.99, -0.9, [0.85, 0.87, 0.9]));
+      g.push(colorBox(W * 0.56, 0.03, 0.7, 0, 2.06, -0.9, [0.5, 0.52, 0.55]));
+      [-1, 1].forEach(function (sgn) {
+        g.push(colorBox(0.035, 0.05, L * 0.34, sgn * (W / 2 + 0.01), 1.32, -0.9, carbon));
+        g.push(colorBox(0.03, 0.04, L * 0.72, sgn * (W / 2 + 0.012), 1.12, -0.4, darkChrome));
+      });
+      // 后门中缝 + 高位刹车灯
+      g.push(colorBox(0.04, 1.1, 0.04, 0, 1.2, -L / 2 - 0.035, [0.05, 0.05, 0.06]));
+      g.push(colorBox(0.5, 0.05, 0.06, 0, 2.0, -L / 2 - 0.015, redL));
+      g.push(colorBox(W * 0.9, 0.09, 0.26, 0, 0.3, L / 2 - 0.14, carbon));
+      g.push(colorBox(W * 0.92, 0.1, 0.24, 0, 0.34, -L / 2 + 0.1, carbon));
+    } else if (type === 'bus') {
+      addLightSet(g, L, W, 0.86, { lw: 0.48, lh: 0.2, tailY: 1.02, tw: 0.3, th: 0.42, gy: 0.86, gwK: 0.5, gh: 0.22, plateY: 0.62, plate: plateY, reverse: false });
+      // 车窗立柱（把整条黑玻璃切成逐扇窗）
+      for (var i = 0; i < 7; i++) {
+        var zz = (i - 3) * L * 0.125;
+        [-1, 1].forEach(function (sgn) {
+          g.push(colorBox(0.04, 0.96, 0.14, sgn * (W / 2 + 0.035), 2.05, zz, paint));
+          g.push(colorBox(0.03, 0.03, L * 0.9, sgn * (W / 2 + 0.035), 1.6, 0, chrome));
+        });
+      }
+      // 前后门（双开门框 + 玻璃）
+      [-1, 1].forEach(function (sgn) {
+        [L * 0.34, -L * 0.05].forEach(function (z) {
+          g.push(colorBox(0.05, 1.86, 1.05, sgn * (W / 2 + 0.02), 1.35, z, carbon));
+          g.push(colorBox(0.06, 1.2, 0.86, sgn * (W / 2 + 0.025), 1.72, z, glassT));
+          g.push(colorBox(0.07, 0.14, 0.03, sgn * (W / 2 + 0.03), 1.4, z, chrome));
+        });
+      });
+      // 后视镜（长臂）+ 车顶空调 + 路线屏 + 轮拱
+      addMirrors(g, L, W, L / 2 - 0.25, 2.0, paint);
+      g.push(colorBox(W * 0.7, 0.22, 2.4, 0, 3.16, -1.6, [0.86, 0.88, 0.91]));
+      g.push(colorBox(W * 0.62, 0.06, 2.0, 0, 3.3, -1.6, [0.52, 0.54, 0.57]));
+      g.push(colorBox(2.0, 0.34, 0.06, 0, 3.02, L / 2 - 0.02, [0.06, 0.08, 0.1]));
+      g.push(colorBox(1.9, 0.24, 0.075, 0, 3.02, L / 2 - 0.015, [1, 0.78, 0.3]));
+      g.push(colorBox(W * 0.96, 0.14, 0.3, 0, 0.36, L / 2 - 0.04, carbon));
+      g.push(colorBox(W * 0.96, 0.14, 0.3, 0, 0.36, -L / 2 + 0.04, carbon));
+      // 车尾散热格栅 + 高位灯
+      g.push(colorBox(W * 0.6, 0.3, 0.05, 0, 1.35, -L / 2 - 0.02, carbon));
+      g.push(colorBox(0.5, 0.06, 0.06, 0, 2.88, -L / 2 - 0.02, redL));
+    } else if (type === 'truck') {
+      // 驾驶室：挡风上沿遮阳板 + 车顶导流罩 + 侧窗 + 门把手 + 后视镜 + 登车踏板
+      g.push(colorBox(W * 0.92, 0.1, 0.4, 0, 2.62, L / 2 - 0.2, paint));
+      g.push(colorBoxR(W * 0.86, 0.8, 0.1, 0, 2.95, L / 2 - 0.85, paint, 0.5));
+      [-1, 1].forEach(function (sgn) {
+        g.push(colorBox(0.05, 0.52, 0.8, sgn * (W / 2 + 0.005), 2.05, L / 2 - 1.1, glassT));
+        g.push(colorBox(0.04, 0.5, 0.1, sgn * (W / 2 + 0.015), 2.05, L / 2 - 1.5, paint));
+        g.push(colorBox(0.05, 0.05, 0.2, sgn * (W / 2 + 0.02), 1.72, L / 2 - 0.7, chrome));
+        // 后视镜：粗臂 + 双镜片
+        g.push(colorBox(0.1, 0.05, 0.5, sgn * (W / 2 + 0.16), 2.28, L / 2 - 0.28, carbon));
+        g.push(colorBox(0.12, 0.46, 0.2, sgn * (W / 2 + 0.26), 2.1, L / 2 - 0.06, carbon));
+        g.push(colorBox(0.03, 0.38, 0.16, sgn * (W / 2 + 0.325), 2.1, L / 2 - 0.06, [0.6, 0.72, 0.84]));
+        g.push(colorBox(0.12, 0.3, 0.2, sgn * (W / 2 + 0.26), 1.72, L / 2 - 0.06, carbon));
+      });
+      addLightSet(g, L, W, 0.9, { lw: 0.46, lh: 0.18, tailY: 1.0, tw: 0.32, th: 0.2, gy: 0.86, gwK: 0.56, gh: 0.34, plateY: 0.56, plate: plateY });
+      // 前保险杠 + 防钻撞杠 + 踏板
+      g.push(colorBox(W + 0.06, 0.3, 0.26, 0, 0.5, L / 2 + 0.06, [0.2, 0.21, 0.23]));
+      g.push(colorBox(W * 0.9, 0.14, 0.12, 0, 0.42, L / 2 + 0.2, silver));
+      [-1, 1].forEach(function (sgn) { g.push(colorBox(0.26, 0.12, 0.5, sgn * (W / 2 - 0.02), 0.44, L / 2 - 0.86, carbon)); });
+      // 货厢：加强筋、侧板分段、尾门锁杆、后防撞梁、尾灯、挡泥板、备胎
+      for (var k = 0; k < 8; k++) {
+        var rz = -L / 2 + 0.7 + k * 0.55;
+        [-1, 1].forEach(function (sgn) { g.push(colorBox(0.05, 2.45, 0.07, sgn * (W / 2 + 0.045), 1.9, rz, [0.72, 0.75, 0.79])); });
+      }
+      g.push(colorBox(W + 0.1, 0.12, 4.42, 0, 3.22, -L / 2 + 2.3, [0.72, 0.75, 0.79]));
+      g.push(colorBox(W + 0.08, 0.16, 4.4, 0, 0.6, -L / 2 + 2.3, carbon));
+      [-0.5, 0.5].forEach(function (x) { g.push(colorBox(0.06, 2.3, 0.06, x, 1.9, -L / 2 - 0.0, darkChrome)); });
+      g.push(colorBox(W, 0.18, 0.2, 0, 0.58, -L / 2 - 0.02, [0.22, 0.23, 0.25]));
+      [-1, 1].forEach(function (sgn) {
+        g.push(colorBox(0.36, 0.14, 0.06, sgn * (W / 2 - 0.32), 0.92, -L / 2 - 0.12, lampR));
+        g.push(colorBox(0.3, 0.08, 0.07, sgn * (W / 2 - 0.32), 0.82, -L / 2 - 0.125, amber));
+        g.push(colorBox(0.32, 0.06, 0.32, sgn * (W / 2 - 0.1), 0.62, -L * 0.32, carbon));
+      });
+      g.push(colorCyl(0.42, 0.42, 0.3, 12, 0, 1.1, -L / 2 + 0.45, tire, false));
+      g.push(colorCyl(0.2, 0.2, 0.34, 8, 0, 1.1, -L / 2 + 0.45, silver, false));
+    }
+    return g;
   }
 
   var PAINTS = {
@@ -178,6 +412,28 @@
     [[wx, wz], [-wx, wz], [wx, -wz], [-wx, -wz]].forEach(function (p) { g.push(colorCyl(0.34, 0.34, 0.26, 10, p[0], 0.34, p[1], tire, true)); });
     g.push(colorBox(0.42, 0.5, 0.3, -0.4, 1.2, 0.4, [0.42, 0.66, 0.82]));
     g.push(colorBox(0.32, 0.32, 0.3, -0.4, 1.62, 0.4, [0.22, 0.55, 0.75]));
+    // R76：出租车升级——白顶蓝身双色、腰线格纹条、顶灯+支架、车身套件、镜组
+    addBodyKit(g, L, W, paint, { wz: L * 0.3, r: 0.36, wy: 0.34, hy: 0.98, beltY: 1.02, seamY: 0.98 });
+    addLightSet(g, L, W, 0.72, { lw: 0.44, lh: 0.15, tailY: 0.78, tw: 0.46, gy: 0.68, gwK: 0.52, gh: 0.24, plateY: 0.5 });
+    addMirrors(g, L, W, 0.48, 1.12, paint);
+    g.push(colorBox(W * 0.72, 0.07, L * 0.42, 0, 1.5, -0.18, [0.95, 0.96, 0.97]));
+    g.push(colorBox(W * 0.56, 0.05, L * 0.34, 0, 1.53, -0.18, [0.95, 0.96, 0.97]));
+    // 顶灯：底座 + 发光牌 + 两端灯珠
+    g.push(colorBox(0.86, 0.06, 0.36, 0, 1.55, -0.15, carbon));
+    g.push(colorBox(0.74, 0.2, 0.26, 0, 1.66, -0.15, [1, 0.93, 0.52]));
+    g.push(colorBox(0.78, 0.05, 0.3, 0, 1.77, -0.15, [1, 0.98, 0.8]));
+    [-1, 1].forEach(function (sgn) {
+      g.push(colorBox(0.05, 0.14, 0.2, sgn * 0.4, 1.65, -0.15, [1, 0.55, 0.2]));
+      // 棋盘格腰线（前后门位置各 6 格）
+      for (var i = 0; i < 6; i++) {
+        g.push(colorBox(0.025, 0.09, 0.16, sgn * (W / 2 + 0.012), 0.86, -0.95 + i * 0.31, i % 2 ? [0.95, 0.96, 0.97] : [0.16, 0.2, 0.26]));
+      }
+      g.push(colorBox(0.04, 0.3, 0.3, sgn * (W * 0.44), 1.26, -0.92, [0.95, 0.96, 0.97]));
+    });
+    g.push(colorBox(W * 0.94, 0.07, 0.28, 0, 0.235, L / 2 - 0.1, carbon));
+    g.push(colorBox(W * 0.9, 0.1, 0.32, 0, 0.26, -L / 2 + 0.12, carbon));
+    g.push(colorBox(0.46, 0.04, 0.04, -0.4, 0.98, 1.02, carbon));
+    g.push(colorBox(0.46, 0.04, 0.04, 0.4, 0.98, 1.02, carbon));
     return { geo: U.mergeGeoms(g), L: L, W: W };
   }
 
@@ -185,7 +441,9 @@
     var roads = XF.data.roads;
     var _rngF = U.rng(20260718);
     var rng = { next: _rngF, range: function (a, b) { return a + _rngF() * (b - a); } };
-    var mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.45 });
+    // R111：原来 roughness 0.34 / metalness 0.45，会被 realism_fx 自动挂上天空环境贴图，车身反射太阳/天空，
+    // 配合泛光在路面上形成跟着车走的「一大团光斑」；改成哑光车漆（metalness<0.35 不再挂 envMap），光斑消失
+    var mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.12 });
     var templates = {};
     ['sedan', 'suv', 'van', 'bus', 'truck', 'taxi'].forEach(function (k) {
       var arr = [];
@@ -621,8 +879,13 @@
       }
       c.speed = U.damp(c.speed, target, target < c.speed ? 4.5 : 1.4, dtc);
       c.s += c.speed * dtc * dir;
-      if (c.s > r.to) c.s = r.from + 4 + (c.s - r.to);
-      if (c.s < r.from) c.s = r.to - 4 - (r.from - c.s);
+      // R98：车辆到头「瞬间消失」——原实现到路尾直接 c.s 跳回起点（r.from+4），
+      // 用户看到「车开过去立马消失」。改为到尽头**原地掉头**（方向取反、换另一条车道），
+      // 车头反向沿来路开回去，全程在视野里可见。
+      if (c.s > r.to - 6) { c.s = r.to - 6; c.dir = -c.dir; c._flipT = 0.6; }
+      if (c.s < r.from + 6) { c.s = r.from + 6; c.dir = -c.dir; c._flipT = 0.6; }
+      if (c._flipT > 0) { c._flipT -= dtc; }
+      dir = c.dir;
 
       // 摆放
       var laneOff = (r.dir === 'ew' ? (dir > 0 ? 1 : -1) : (dir > 0 ? -1 : 1)) * c.offset;

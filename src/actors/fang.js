@@ -28,9 +28,11 @@
   }
   XF.actors.roundedBox = roundedBox;
 
-  var EYE_MAT = new THREE.MeshBasicMaterial({ color: 0x12161c });
+  // R98：眼睛颜色在 fixColorSpace 里被 sRGB→线性转换后几乎变成纯黑（010202），在亮蓝脸上对比很低、
+  // 远看像「只剩白色高光」；改用中性深蓝灰并略提亮，保证黑眼睛在亮色身体上始终看得清。
+  var EYE_MAT = new THREE.MeshBasicMaterial({ color: 0x2a3242 });
   // 方方是深色小方：深色身体上用亮色胶囊眼，才看得清表情
-  var DARK_BODY_EYE_MAT = new THREE.MeshBasicMaterial({ color: 0x070a0f }); // R45：方方（深蓝身体 darkBody）用黑眼睛
+  var DARK_BODY_EYE_MAT = new THREE.MeshBasicMaterial({ color: 0x141a26 }); // R45/R98：方方（深蓝身体）用黑眼睛（提亮一档避免死黑）
   // 贴地软阴影：黑色径向渐变，只留 alpha。没有腿脚的角色靠它「压」在地面上，避免看着像悬空。
   var SHADOW_TEX = (function () {
     var c = document.createElement('canvas'); c.width = 64; c.height = 64; var x = c.getContext('2d');
@@ -97,18 +99,13 @@
     // 高光小方块（额头右上，和封面一样的一点点反光）
     var shine = new THREE.Mesh(roundedBox(0.1, 0.045, 0.02, 0.022, 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.26, depthWrite: false }));
     shine.position.set(-bw * 0.24, LIFT + bh * 0.84, bd / 2 + 0.008); face.add(shine);
-    // R31：眼睛按 README 铁律三重新起模——宽约头宽 12%、高约 28%、内距约 22%
-    // 并在眼睛外圈做一圈略深于身体的「眼窝凹槽」，黑眼略微内嵌，不再像两块贴片浮在脸上
+    // R95：按封面铁律——干净方块脸 + 一对黑色竖胶囊眼，去掉旧版眼睛外圈那层深蓝「眼窝凹槽」
+    // （远看像蓝眼袋），黑眼直接贴在正面，不额外加任何外框。
     var eyeW = bw * 0.114, eyeH = bh * 0.262;
     var eyeGeo = roundedBox(eyeW, eyeH, 0.03, eyeW * 0.5, 3);
     var eyeX = bw * 0.18, eyeY = LIFT + bh * 0.675;
-    var socketMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).offsetHSL(0, 0.02, opts.darkBody ? -0.13 : -0.075), roughness: 0.52, metalness: 0.02 });
-    var socketGeo = roundedBox(eyeW * 1.42, eyeH * 1.23, 0.022, eyeW * 0.62, 3);
     var eyeMat = opts.darkBody ? DARK_BODY_EYE_MAT : EYE_MAT;
     var eyeL = new THREE.Mesh(eyeGeo, eyeMat), eyeR = new THREE.Mesh(eyeGeo, eyeMat);
-    [-1, 1].forEach(function (sg) {
-      var sk = new THREE.Mesh(socketGeo, socketMat); sk.position.set(sg * eyeX, eyeY + 0.004, bd / 2 + 0.006); sk.castShadow = false; sk.receiveShadow = true; face.add(sk);
-    });
     eyeL.position.set(-eyeX, eyeY, bd / 2 + 0.008); eyeR.position.set(eyeX, eyeY, bd / 2 + 0.008);
     eyeL.castShadow = false; eyeR.castShadow = false;
     face.add(eyeL); face.add(eyeR);
@@ -208,6 +205,25 @@
         cm(roundedBox(bw * 0.36, 0.07, 0.03, 0.025, 2), midMat, 0, bandTop - 0.03, fz + 0.01);
         cm(roundedBox(bw * 0.32, bh * 0.19, 0.025, 0.02, 2), accentMat, 0, bandTop - bandH * 0.56, fz + 0.012);
         cm(roundedBox(bw * 0.14, bh * 0.07, 0.02, 0.01, 2), lightMat, 0, bandTop - bandH * 0.56, fz + 0.026);
+      } else if (style === 'police') {
+        // R101 警员制服：藏蓝上衣 + 深色肩章 + 白衬衫领口 + 胸前银色警徽 + 黑腰带 + 反光条
+        // （用户：「这群警察的建模你觉得对？」——之前警员只是蓝方块 + 一顶帽子）
+        cm(roundedBox(bw * 0.30, 0.09, 0.03, 0.02, 2), lightMat, 0, bandTop - bandH * 0.05, fz + 0.012);      // 衬衫领口
+        [-bw * 0.42, bw * 0.42].forEach(function (ex) { cm(roundedBox(0.2, 0.075, 0.04, 0.02, 2), darkMat, ex, bandTop + 0.01, fz + 0.005); }); // 肩章
+        cm(roundedBox(0.12, 0.14, 0.03, 0.02, 2), lightMat, -bw * 0.26, bandTop - bandH * 0.44, fz + 0.02);       // 警徽
+        cm(roundedBox(0.05, 0.05, 0.02, 0.01, 2), accentMat, -bw * 0.26, bandTop - bandH * 0.44, fz + 0.032);
+        cm(roundedBox(bw * 1.03, 0.075, bd * 1.03, 0.025, 2), new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.6 }), 0, bandTop - bandH * 0.93, 0); // 腰带
+        cm(roundedBox(bw * 0.9, 0.035, 0.02, 0.01, 2), lightMat, 0, bandTop - bandH * 0.5, fz + 0.008);          // 反光条
+        [-bw * 0.3, bw * 0.3].forEach(function (px2) { cm(roundedBox(0.16, 0.14, 0.02, 0.012, 2), darkMat, px2, bandTop - bandH * 0.74, fz + 0.014); }); // 胸袋
+        cm(roundedBox(0.045, bandH * 0.5, 0.02, 0.01, 2), darkMat, 0, bandTop - bandH * 0.56, fz + 0.012);        // 门襟
+      } else if (style === 'fire') {
+        // R101 消防员战斗服：橙黄上衣 + 银灰反光条（胸前/袖口/下摆）+ 深色腰带 + 领口
+        cm(roundedBox(bw * 1.03, 0.06, bd * 1.03, 0.02, 2), lightMat, 0, bandTop - bandH * 0.16, 0);
+        cm(roundedBox(bw * 1.03, 0.06, bd * 1.03, 0.02, 2), lightMat, 0, bandTop - bandH * 0.86, 0);
+        cm(roundedBox(0.05, bandH * 0.9, 0.02, 0.01, 2), darkMat, 0, bandTop - bandH * 0.52, fz + 0.012);
+        cm(roundedBox(bw * 0.30, 0.1, 0.03, 0.02, 2), darkMat, 0, bandTop - bandH * 0.05, fz + 0.012);
+        cm(roundedBox(bw * 1.03, 0.08, bd * 1.03, 0.025, 2), new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.6 }), 0, bandTop - bandH * 0.58, 0);
+        cm(roundedBox(0.14, 0.14, 0.03, 0.02, 2), lightMat, -bw * 0.26, bandTop - bandH * 0.34, fz + 0.02);
       }
     }
     // 贴地软阴影（真实太阳阴影由 shadowMap 负责，这里只是让方块脚底有接触感）
@@ -260,17 +276,19 @@
       return g;
     }
     if (hairStyle === 'ponytail') {
-      // 方佳：头顶一小片顶发 + 一撮刘海 + 一束细长高马尾（蓝蝴蝶结系在发根）
+      // 方佳：浅棕高马尾——厚实的一整束从后脑扎起，垂到背中，发尾微微翘起（R77f 加粗加厚）
       var longHair = opts.hairLong !== false;
       hairDome(0.13, 0.035, 0.58, 0.60);
       hairFringe(hMatHi, top - 0.008, bd / 2 + 0.03, bw * 0.42, 0.095, 0.09, 0.042).position.x = -bw * 0.06;
-      var curveL = [[0, 0.00, 0.00], [0, 0.115, -0.075], [0, 0.128, -0.185], [0, 0.035, -0.275], [0, -0.13, -0.305], [0, -0.31, -0.305], [0, -0.50, -0.275]];
-      var curveS = [[0, 0.00, 0.00], [0, 0.10, -0.07], [0, 0.10, -0.17], [0, 0.02, -0.245], [0, -0.115, -0.265]];
-      var radL = [0.052, 0.066, 0.064, 0.058, 0.050, 0.040, 0.026], radS = [0.050, 0.064, 0.058, 0.048, 0.028];
+      // 马尾：更粗更厚的束+发尾向上翘（末端往上弯）
+      var curveL = [[0, 0.00, 0.00], [0, 0.15, -0.09], [0, 0.17, -0.22], [0, 0.06, -0.34], [0, -0.13, -0.38], [0, -0.33, -0.37], [0, -0.50, -0.33], [0, -0.60, -0.27], [0, -0.63, -0.19]];
+      var curveS = [[0, 0.00, 0.00], [0, 0.13, -0.08], [0, 0.14, -0.20], [0, 0.03, -0.31], [0, -0.14, -0.34], [0, -0.27, -0.31], [0, -0.33, -0.25]];
+      var radL = [0.062, 0.082, 0.086, 0.080, 0.072, 0.062, 0.050, 0.036, 0.020];
+      var radS = [0.060, 0.076, 0.076, 0.068, 0.056, 0.040, 0.020];
       var tail = buildTailGroup(0, top + 0.05, -bd * 0.44, longHair ? curveL : curveS, longHair ? radL : radS);
       this.tail = tail;
       var tieMat = new THREE.MeshStandardMaterial({ color: 0x173f63, roughness: 0.5 });
-      var tieRing = addMesh(tail, new THREE.TorusGeometry(0.062, 0.026, 8, 16), tieMat, 0, 0.02, -0.012);
+      var tieRing = addMesh(tail, new THREE.TorusGeometry(0.072, 0.030, 8, 16), tieMat, 0, 0.02, -0.012);
       tieRing.rotation.x = 0.5;
       if (opts.hairBow) {
         var hbMat = new THREE.MeshStandardMaterial({ color: opts.accColor || 0x2a8fe0, roughness: 0.38, emissive: 0x0c3d7c, emissiveIntensity: 0.35 });
@@ -280,7 +298,7 @@
         var hk = new THREE.Mesh(roundedBox(0.085, 0.085, 0.075, 0.022, 2), hbMat); hb.add(hk);
         this.hairBow = hb;
       }
-    } else if (hairStyle === 'twintails') {
+    } else if (hairStyle === 'braid') {
       // 玲阅等双马尾：顶发 + 两侧包脸鬓发（头发包住左右两边）+ 左右两束下垂的双马尾
       hairDome(0.16, 0.05, 0.95, 0.96);
       hairFringe(hMatHi, top + 0.01, bd / 2 + 0.032, bw * 0.76, 0.105, 0.10, 0.048);
@@ -443,6 +461,11 @@
       py = baseY + 0.62 + Math.sin(t * 13) * 0.006 * Math.min(1, sp / 6) + rp * 0.10;
       ry = 0;
     }
+    // R75：躺床姿态——正面朝上平躺（头朝 -z 枕头一侧），被子里安静呼吸
+    else if (pose === 'lie') {
+      rx = -Math.PI / 2; rz = 0; ry = 0;
+      py = baseY + Math.sin(t * 1.3) * 0.004;
+    }
     // R66：游泳姿态——身体放平趴在水面，随水波轻微起伏
     if (swim) {
       rx = -1.16;
@@ -452,7 +475,7 @@
     // 呼吸：静止时胸口约 1.5%~2.5% 的细微缩放（跳跃挤压阶段由 hop 覆盖）
     var breath = 1 + Math.sin(t * (Math.PI * 2 / 3.5)) * 0.02 * (1 - mv);
     // 待机左右看：body.rotation.y 极小角度；spin/cool 已有自身朝向，不被覆盖
-    var idleRy = Math.sin(t * 0.7) * 0.06 * (1 - mv);
+    var idleRy = pose === 'lie' ? 0 : Math.sin(t * 0.7) * 0.06 * (1 - mv);
     this.body.position.y = py;
     this.body.position.z = XF.util.damp(this.body.position.z || 0, pose === 'ride' ? -0.22 : 0, 8, dt);
     // 前倾 / 倾斜
@@ -481,19 +504,25 @@
     if (pose === 'wave') { hRy = 0.24 + Math.sin(t * 12) * 0.08; hRz = -0.25; outRX = bw / 2 + 0.12; }
     else if (pose === 'cheer') { hLy = 0.28; hRy = 0.28; outLX = -bw / 2 - 0.12; outRX = bw / 2 + 0.12; }
     else if (pose === 'cool') { outRX = bw / 2 + 0.1; hRy = 0.12; }
-    // 走路姿态的手臂：自然垂在身侧，左右反相前后摆动
+    // R101：手臂回归「走路摆动、停下收回」——
+    //   用户：「小芳的手会一直在这里晃，不缩回去」——R98 把手臂改成常驻悬空，结果站着也一直在晃。
+    //   现在：走动时手臂从身体两侧探出（保留 0.14m 悬空缝，不贴身子），停下时按 wa→0 平滑收回身侧内部。
     var wAmp = 0.10 + mv * 0.14;
     var wLZ = Math.sin(ph) * wAmp, wRZ = -Math.sin(ph) * wAmp;
-    var wLX = -bw / 2 - 0.06, wRX = bw / 2 + 0.06;
-    var wLy = -0.05 + Math.abs(Math.sin(ph)) * 0.015, wRy = -0.05 + Math.abs(Math.sin(ph)) * 0.015;
-    var reveal = swim ? 1 : Math.max(ho, wa);
+    var HAND_GAP = 0.14;                       // 手臂与身体侧面的悬空缝（m）
+    var wLX = -bw / 2 - HAND_GAP, wRX = bw / 2 + HAND_GAP;
+    var wLy = 0.06 + Math.abs(Math.sin(ph)) * 0.015, wRy = 0.06 + Math.abs(Math.sin(ph)) * 0.015;
+    var reveal = swim ? 1 : 1;
     var useWalk = !swim && wa > ho;
     this.handL.visible = reveal > 0.02; this.handR.visible = reveal > 0.02;
     if (useWalk) {
-      this.handL.position.set(-0.02 + (wLX + 0.02) * wa, wLy * wa, wLZ * wa);
-      this.handR.position.set(0.02 + (wRX - 0.02) * wa, wRy * wa, wRZ * wa);
-      this.handL.rotation.set(Math.sin(ph) * 0.18, 0, 0.10);
-      this.handR.rotation.set(-Math.sin(ph) * 0.18, 0, -0.10);
+      // 悬空位 × 走路混入系数 wa：停下时 wa→0 自动收回身侧，不再一直悬着晃
+      var kx = Math.max(0, Math.min(1, wa));
+      var ix = -bw / 2 + 0.02, ix2 = bw / 2 - 0.02;      // 收回后的位置（贴身体里侧）
+      this.handL.position.set(ix + (wLX - ix) * kx, wLy * kx, wLZ * kx);
+      this.handR.position.set(ix2 + (wRX - ix2) * kx, wRy * kx, wRZ * kx);
+      this.handL.rotation.set(Math.sin(ph) * 0.18 * kx, 0, 0.10 * kx);
+      this.handR.rotation.set(-Math.sin(ph) * 0.18 * kx, 0, -0.10 * kx);
     } else if (swim) {
       // 自由泳划水：左右手反相前后抡
       var s1 = Math.sin(t * 5.0), s2 = Math.sin(t * 5.0 + Math.PI);
@@ -501,6 +530,13 @@
       this.handR.position.set(bw / 2 + 0.05, 0.16 + s2 * 0.08, 0.26 + s2 * 0.24);
       this.handL.rotation.set(0.5 + s1 * 0.5, 0, 0);
       this.handR.rotation.set(0.5 + s2 * 0.5, 0, 0);
+    } else if (pose === 'idle' && !this.handsOut) {
+      // R101：站立待机——手臂收回身侧（用户：「手会一直在这晃，不缩回去」）。
+      // 只有在走路（useWalk 分支）或举手/拿东西时才露出；这里把手藏回身体最内部。
+      this.handL.position.set(-bw / 2 + 0.02, -0.06, 0);
+      this.handR.position.set(bw / 2 - 0.02, -0.06, 0);
+      this.handL.rotation.set(0, 0, 0);
+      this.handR.rotation.set(0, 0, 0);
     } else {
       this.handL.position.set(-0.02 + (outLX + 0.02) * ho, hLy * ho, (0.08 + Math.cos(t * 2.7) * 0.04) * ho);
       this.handR.position.set(0.02 + (outRX - 0.02) * ho, hRy * ho, (0.08 + Math.cos(t * 2.9 + 1) * 0.04) * ho);
@@ -558,7 +594,11 @@
     else { this.eyes[0].rotation.z = XF.util.damp(this.eyes[0].rotation.z, 0, 8, dt); this.eyes[1].rotation.z = XF.util.damp(this.eyes[1].rotation.z, 0, 8, dt); }
     // 说话时眼睛缩放
     if (this.talkT > 0) { this.talkT -= dt; eyeY *= 0.85 + 0.2 * Math.abs(Math.sin(t * 16)); }
+    // R101：「坐完车之后是个白眼」——眼睛若被缩放/旋转算成 0 或 NaN（换乘/上下车那几帧），
+    // 黑色胶囊会被压扁到看不见，只剩白色高光 = 白眼。兜底：eyeY 非法就复位成 1。
+    if (!(eyeY > 0.02) || !isFinite(eyeY)) eyeY = 1;
     this.eyes[0].scale.y = eyeY; this.eyes[1].scale.y = eyeY;
+    if (this.eyes) { for (var eI = 0; eI < 2; eI++) { var ech = this.eyes[eI]; if (ech && (!isFinite(ech.scale.x) || ech.scale.x < 0.01)) ech.scale.x = 1; } }
     // R31：高光点跟着眼睛一起眨/一起转/一起缩放
     if (this._glints) { for (var gi = 0; gi < this._glints.length; gi++) { this._glints[gi].scale.y = eyeY; this._glints[gi].rotation.z = this.eyes[gi].rotation.z; this._glints[gi].visible = eyeY > 0.42; } }
     // 起跳挤压
@@ -713,6 +753,16 @@
     if (prof.outfit !== undefined && prof.outfit !== null && (id === 'mom' || id === 'dad')) {
       opt.outfit = prof.outfit; opt.outfitStyle = prof.outfitStyle || 'casual';
     }
+    // R101：警员 / 消防员穿制服（用户：「这群警察的建模你觉得对？」）。
+    // npc_life 的角色表在运行时才知道谁是警察，这里按 passer 编号匹配 ROLE 表（编号固定）。
+    try {
+      var NL = XF.npcLife;
+      if (NL && NL.ROLE && NL.ROLE[id.replace('passer', '')]) {
+        var rl0 = NL.ROLE[id.replace('passer', '')].role;
+        if (rl0 === 'police') { opt.outfit = 0x1e3a5f; opt.outfitStyle = 'police'; }
+        else if (rl0 === 'fire') { opt.outfit = 0xc9691f; opt.outfitStyle = 'fire'; }
+      }
+    } catch (eRl) { }
     return new FangActor(opt);
   };
 })();

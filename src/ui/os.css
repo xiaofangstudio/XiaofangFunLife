@@ -50,7 +50,7 @@
 .os-di .os-ic { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; box-shadow: 0 4px 10px rgba(24,62,104,.18); }
 .os-di .os-ic svg { width: 25px; height: 25px; }
 .os-di.run::after { content: ''; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 4px; height: 4px; border-radius: 50%; background: var(--os-ac); }
-.os-di .tt { position: absolute; bottom: 58px; left: 50%; transform: translateX(-50%); background: rgba(26,42,62,.92); color: #fff; font-size: 11.5px; padding: 3px 8px; border-radius: 7px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.os-di .tt { position: absolute; bottom: 58px; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,.94); color: #123447; border: 1px solid rgba(14,168,207,.3); font-size: 11.5px; padding: 3px 8px; border-radius: 7px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; }
 .os-di:hover .tt { opacity: 1; }
 .os-dock .os-div { width: 1px; height: 34px; background: rgba(30,60,95,.14); margin: 0 4px; }
 
@@ -137,7 +137,8 @@
 .os-cdots { display: flex; gap: 8px; }
 .os-cdots button { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #d3dfeb; cursor: pointer; padding: 0; }
 .os-cdots button.on { box-shadow: 0 0 0 2px var(--os-ac); }
-.os-toast { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); background: rgba(26,42,64,.92); color: #fff; padding: 8px 16px; border-radius: 10px; font-size: 12.5px; font-weight: 600; z-index: 96; opacity: 0; transition: opacity .2s; pointer-events: none; }
+/* R98：提示统一浅色玻璃（用户：所有提示只能浅色） */
+.os-toast { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); background: rgba(255,255,255,.94); color: #123447; border: 1px solid rgba(14,168,207,.35); box-shadow: 0 10px 26px rgba(22,72,104,.2); padding: 8px 16px; border-radius: 10px; font-size: 12.5px; font-weight: 600; z-index: 96; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .os-toast.on { opacity: 1; }
 
 /* ============ 文件 ============ */

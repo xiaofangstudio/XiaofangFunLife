@@ -208,7 +208,7 @@
     explore: { lx: 506, lz: -92, ry: -1.35, y: null },
     lotus: { lx: -505, lz: 200, ry: 0, y: null },
     mainSt: { lx: 46, lz: -8, ry: 0, y: null },
-    hubArr: { lx: -1000, lz: 236, ry: 0, y: 1.95 },
+    hubArr: { lx: -1000, lz: 236, ry: 0, y: 1.9 },
     hubHallN: { lx: -1000, lz: 184, ry: PI, y: 1.85 },
     hubHallE: { lx: -972, lz: 196, ry: PI / 2, y: 1.85 },
     foodPier: { lx: 30, lz: 350, ry: PI, y: null },
@@ -1412,6 +1412,48 @@
   // 三·F、康岛站 · 真空管道列车站（中转枢纽南缘，K 局部坐标；hub 中心 = (-1000,140)）
   // ============================================================
   var HUBV = null;   // { cv: 管道曲线(K 局部), tubeMesh }
+  // R95：「信天翁号」高铁化外观（多节编组 + 真实车窗带 + 窗间立柱 + 车门 + 深色风挡 + 流线车头），局部 +z 为车头、y=0 为车厢地板
+  function kdHSR(cars, carLen, noseLen, name) {
+    var t = new THREE.Group(); t.name = name;
+    var mBody = mat(0xf6fafc, 0.22, 0.45), mWin = mat(0x16374d, 0.08, 0.55, 0x0c2233), mWinD = mat(0x1d4257, 0.08, 0.5, 0x0e2838), mBand = mat(0x1d8fb0, 0.35, 0.35), mDark = mat(0x27323a, 0.5, 0.3), mSteel = mat(0xb9c6d0, 0.35, 0.5);
+    var mLamp = new THREE.MeshBasicMaterial({ color: 0xfff3d0, toneMapped: false });
+    var W = 3.8, WB = -0.55, WT = 3.35, W0 = 1.68, W1 = 2.64, JT = 1.15;
+    var bodyLen = cars * carLen, z0 = -bodyLen / 2;
+    for (var c = 0; c < cars; c++) {
+      var a = z0 + c * carLen + (c ? JT / 2 : 0), b = z0 + (c + 1) * carLen - (c < cars - 1 ? JT / 2 : 0);
+      var len = b - a, mid = (a + b) / 2;
+      K.box(t, W, WT - WB, len, 0, WB, mid, mBody);                       // 车体
+      K.box(t, W + 0.04, W1 - W0, len, 0, W0, mid, mWin);                 // 车窗带（整条深色玻璃）
+      K.box(t, W + 0.06, 0.1, len, 0, W0 - 0.1, mid, mSteel);             // 窗下饰条
+      K.box(t, W + 0.06, 0.1, len, 0, W1, mid, mSteel);                   // 窗上饰条
+      K.box(t, W + 0.05, 0.22, len, 0, W0 - 0.36, mid, mBand);            // 窗下蓝腰线
+      K.box(t, W + 0.05, 0.09, len, 0, W1 + 0.1, mid, mBand);             // 窗上蓝线
+      var nP = Math.max(2, Math.round(len / 2.03));
+      for (var pi2 = 0; pi2 <= nP; pi2++) K.box(t, W + 0.08, W1 - W0 + 0.1, 0.16, 0, W0 - 0.05, a + len * (pi2 / nP), mBody);   // 窗间立柱
+      [-len * 0.27, len * 0.27].forEach(function (dz2) {                    // 车门（每节两处，双开深色门）
+        var zd = mid + dz2;
+        K.box(t, W + 0.06, 2.28, 0.95, 0, 0.02, zd, mWinD);
+        K.box(t, W + 0.08, 2.28, 0.05, 0, 0.02, zd, mSteel);
+        K.box(t, W + 0.07, 0.1, 0.42, 0, 2.38, zd, mLamp);
+      });
+      K.box(t, W - 0.2, 0.55, len, 0, WB - 0.02, mid, mDark);             // 悬浮裙板
+      K.box(t, 2.2, 0.3, len * 0.32, 0, WT, mid, mSteel);                 // 车顶空调罩
+    }
+    for (var j = 1; j < cars; j++) {                                       // 车厢间深色风挡
+      var zj = z0 + j * carLen;
+      K.box(t, W - 0.14, WT - WB - 0.22, JT + 0.12, 0, WB + 0.11, zj, mDark);
+      [-0.32, 0, 0.32].forEach(function (o) { K.box(t, W - 0.06, WT - WB - 0.16, 0.1, 0, WB + 0.08, zj + o, mDark); });
+    }
+    var nose = new THREE.SphereGeometry(1, 16, 12);
+    [1, -1].forEach(function (sd) {
+      var ze = sd * bodyLen / 2;
+      var ns = new THREE.Mesh(nose, mBody); ns.scale.set(W / 2, (WT - WB) / 2, noseLen); ns.position.set(0, (WT + WB) / 2, ze); t.add(ns);
+      var ws = new THREE.Mesh(nose, mWin); ws.scale.set(1.55, 0.6, noseLen * 0.62); ws.position.set(0, 2.4, ze + sd * noseLen * 0.42); t.add(ws);
+      var bs = new THREE.Mesh(nose, mBand); bs.scale.set(W / 2 + 0.02, 0.15, noseLen * 1.01); bs.position.set(0, 0.52, ze); t.add(bs);
+    });
+    nm(t);
+    return t;
+  }
   function buildKangVacStation(root) {
     var g = new THREE.Group(); g.name = 'kd_vac_station'; root.add(g);
     var M = K.M, HX = -1000, HZ = 140, DY = 1.8;
@@ -1423,33 +1465,48 @@
     K.box(g, 96, 0.5, 34, HX, DY - 0.02, HZ + 90, mat(0xdfe6ea, 0.7)).receiveShadow = true;   // 站台面 y≈2.28? -> 顶 1.8+(-0.02)+0.5? compute: box y center = y+h/2 → 1.78+0.25=2.03 top 2.28. adjust below
     // 修正：站台面顶 = 1.84（与甲板齐平）
     g.children[g.children.length - 1].position.y = 1.84 - 0.25;
-    K.box(g, 94, 0.18, 30, HX, 1.84, HZ + 91, mat(0xeef3f6, 0.6)).receiveShadow = true;          // 浅色石材站台面
-    K.box(g, 94, 0.05, 0.55, HX, 1.86, HZ + 104.2, mYellow);                                    // 盲道/安全黄线
-    K.box(g, 94, 0.04, 0.16, HX, 1.86, HZ + 106.2, mGlow);
-    // 屏蔽门立柱 + 玻璃（沿南缘 z 107.5，留 4 个登车口）
+    // R76：K.box 的 y 是底边。石材面底边 1.66、厚 0.18 → 顶面 1.84，与可行走甲板 1.84 / NPC 脚底 1.85 对齐
+    // （之前底边写成 1.84，顶面 2.02 把站台 NPC 的脚和小腿全埋进地板里，看起来像只剩一个躯干盒）
+    K.box(g, 94, 0.18, 30, HX, 1.66, HZ + 91, mat(0xeef3f6, 0.6)).receiveShadow = true;          // 浅色石材站台面（顶 1.84）
+    K.box(g, 94, 0.05, 0.55, HX, 1.84, HZ + 104.2, mYellow);                                    // 盲道/安全黄线
+    K.box(g, 94, 0.04, 0.16, HX, 1.84, HZ + 105.3, mGlow);
+    // 屏蔽门立柱 + 玻璃（沿南缘站台边 z 106.2，留 3 个登车口；R95 内移到站台边、让开玻璃管道）
     for (var px = -46; px <= 46; px += 4.6) {
       if (Math.abs(px + 27) < 3.2 || Math.abs(px - 3) < 3.2 || Math.abs(px - 33) < 3.2) continue;
-      K.box(g, 0.22, 2.7, 0.22, HX + px, 1.9, HZ + 107.6, mSteel);
+      K.box(g, 0.22, 2.7, 0.22, HX + px, 1.9, HZ + 106.2, mSteel);
     }
-    K.box(g, 92, 0.26, 0.3, HX, 4.6, HZ + 107.6, mWhite);
-    [[-38, 14], [-12, 12], [18, 12], [44, 10]].forEach(function (s2) { K.box(g, s2[1], 1.25, 0.08, HX + s2[0], 3.1, HZ + 107.6, mGlass2); });
-    K.sign(g, '🚄 1 站台 · 信天翁号 → 方岛（G-21 次）', HX - 27, 4.35, HZ + 107.78, 0, 9.6, 0.95, { tw: 768, th: 88, bg: '#0f4f6e', fg: '#e8fbff', size: 46 });
-    K.sign(g, '🚄 康岛站 · 真空管道列车', HX + 3, 4.35, HZ + 107.78, 0, 11, 0.95, { tw: 768, th: 88, bg: '#f5f9fc', fg: '#0f4f6e', size: 48 });
-    // ---- 大跨拱形雨棚（跨度 34m，弧顶 13m，钢肋每 8m 一道 + 玻璃）----
-    var cX = HX, cZ0 = HZ + 88, archR = 20, archK = 0.62, segZ = 27;
-    for (var rz = 0; rz <= 6; rz++) {
-      var zz = cZ0 - segZ + rz * 9;
-      var rib = new THREE.Mesh(new THREE.TorusGeometry(archR, 0.26, 6, 22, PI), mSteel);
+    // R95：门楣/玻璃/门牌整体抬高（原 4.35 正好挡住高铁车窗带 y 4.1..5.06），让旅客一眼看到玻璃管里的整列车
+    K.box(g, 92, 0.26, 0.3, HX, 5.12, HZ + 106.2, mWhite);
+    [[-38, 14], [-12, 12], [18, 12], [44, 10]].forEach(function (s2) { K.box(g, s2[1], 1.25, 0.08, HX + s2[0], 2.78, HZ + 106.2, mGlass2); });
+    K.sign(g, '🚄 1 站台 · 信天翁号 → 方岛（G-21 次）', HX - 27, 5.72, HZ + 106.02, PI, 9.6, 0.95, { tw: 768, th: 88, bg: '#0f4f6e', fg: '#e8fbff', size: 46, two: true });
+    K.sign(g, '🚄 康岛站 · 真空管道列车', HX + 3, 5.72, HZ + 106.02, PI, 11, 0.95, { tw: 768, th: 88, bg: '#f5f9fc', fg: '#204c62', size: 48, two: true });
+    // ---- 大跨拱形雨棚（罩住站台 + 轨道，北端接站房、南端落柱；钢肋 + 拱形玻璃）----
+    var cX = HX, cZ0 = HZ + 94, archR = 21, archK = 0.68, segZ = 37;
+    for (var rz = 0; rz <= 7; rz++) {
+      var zz = cZ0 - 21 + rz * 6;
+      var rib = new THREE.Mesh(new THREE.TorusGeometry(archR, 0.24, 6, 24, PI), mSteel);
       rib.position.set(cX, 1.9, zz); rib.scale.y = archK; rib.castShadow = true; g.add(rib);
+      // 肋脚下的小柱（落在站台边与站台南侧挡墙）
+      if (rz === 0 || rz === 5 || rz === 6 || rz === 7) {
+        var dzR = zz - cZ0, spanR = Math.sqrt(Math.max(1, archR * archR - dzR * dzR));
+        [-1, 1].forEach(function (sd) { if (Math.abs(dzR) < 3) K.cyl(g, 0.16, 0.2, 2.0, cX + sd * 30, 1.9, zz, mSteel, 8); });
+      }
     }
     (function () {
-      var half = new THREE.CylinderGeometry(archR, archR, segZ + 4, 22, 1, true, 0, PI);
-      half.rotateZ(PI / 2); half.rotateY(PI / 2); // 轴转到 Z 方向、拱朝上（XY 平面上半圆）
-      var m = new THREE.Mesh(half, mat(0xd9f0fb, 0.08, 0.3, 0x2a5b70)); m.material.transparent = true; m.material.opacity = 0.22; m.material.depthWrite = false; m.material.side = THREE.DoubleSide;
-      m.scale.y = archK; m.scale.x = 1; m.position.set(cX, 1.9, cZ0); m.userData.noMerge = true; g.add(m);
+      var half = new THREE.CylinderGeometry(archR, archR, 46, 24, 1, true, 0, PI);
+      half.rotateZ(PI / 2); half.rotateY(PI / 2); // 轴转到 Z 方向、拱朝上
+      var mm = new THREE.Mesh(half, mat(0xd9f0fb, 0.08, 0.3, 0x2a5b70)); mm.material.transparent = true; mm.material.opacity = 0.2; mm.material.depthWrite = false; mm.material.side = THREE.DoubleSide;
+      mm.scale.y = archK; mm.scale.x = 1; mm.position.set(cX, 1.9, cZ0); mm.userData.noMerge = true; g.add(mm);
+      // 纵向檩条（沿拱 5 道）+ 檐口白边
+      for (var ai = -2; ai <= 2; ai++) {
+        var ang = PI / 2 + ai * 0.36, ry2 = Math.sin(ang) * archR * archK;
+        K.box(g, 46, 0.1, 0.14, cX, 1.9 + ry2, cZ0 + Math.cos(ang) * archR, mSteel);
+      }
+      [-1, 1].forEach(function (sd) { K.box(g, 46, 0.5, 0.24, cX, 1.86, cZ0 + sd * (archR + 0.06), mWhite); });
+      // R94：两端不再封玻璃山墙——原来那面半透明圆盘正好把站台两端视野糊成一堵“白墙”，改成通透敞口
     })();
-    // 雨棚纵向檩条（发光灯带 × 2）
-    K.box(g, 70, 0.12, 0.2, cX, 14.1, cZ0 - 6, mGlow); K.box(g, 70, 0.12, 0.2, cX, 14.1, cZ0 + 6, mGlow);
+    // 雨棚纵向灯带（沿拱内两侧，夜间照明站台）
+    K.box(g, 38, 0.12, 0.2, cX, 10.6, cZ0 - 7.5, mGlow); K.box(g, 38, 0.12, 0.2, cX, 10.6, cZ0 + 7.5, mGlow);
     // ---- 站房主楼（把原到达大厅包成大玻璃盒子：加玻璃幕墙 + 屋顶大字招牌）----
     // 原大厅 local (0,62) → abs (-1000, 202)，56×26，顶 y = DY+7.5
     K.box(g, 60, 0.6, 30, HX, DY + 7.6, HZ + 62, mTeal);
@@ -1469,6 +1526,19 @@
     [-9, 0, 9].forEach(function (dx2) { K.box(g, 0.45, 3.2, 0.45, HX + dx2, DY, HZ + 48.9, mWhite); });
     K.box(g, 27, 0.3, 5.0, HX, DY + 4.0, HZ + 46.6, mTeal);
     K.box(g, 27, 0.12, 0.2, HX, DY + 3.95, HZ + 44.2, mGlow);
+    // R94 北立面（朝枢纽广场）度假风补强：两翼木格栅屏 + 木压顶/木裙 + 玻璃后暖光槽 + 屋顶北向站名大牌
+    var mTeak = mat(0xb98a56, 0.85);
+    for (var nf = -29; nf <= 29; nf += 1.45) {
+      if (Math.abs(nf) < 13.4) continue;
+      K.box(g, 0.3, 5.6, 0.46, HX + nf, DY + 1.0, HZ + 46.6, mTeak);
+    }
+    K.box(g, 33.6, 0.44, 0.62, HX, DY + 6.35, HZ + 46.6, mTeak);
+    K.box(g, 60, 0.4, 0.6, HX, DY + 0.25, HZ + 46.72, mat(0x6b4a2c, 0.86));
+    K.box(g, 23, 0.22, 0.12, HX, DY + 3.25, HZ + 48.72, mGlowW);
+    [-11.4, 11.4].forEach(function (gx3) { K.box(g, 0.26, 3.0, 0.3, HX + gx3, DY + 0.4, HZ + 48.72, mGlowW); });
+    K.box(g, 30, 3.0, 0.5, HX, DY + 8.5, HZ + 45.9, mWhite);
+    K.sign(g, '康 岛 站', HX, DY + 10.3, HZ + 45.6, PI, 15, 2.0, { tw: 1024, th: 136, bg: '#f7fbfd', fg: '#b3241c', size: 92 });
+    K.sign(g, 'KANGDAO ISLAND STATION', HX, DY + 8.95, HZ + 45.6, PI, 15, 0.8, { tw: 1024, th: 60, bg: '#f7fbfd', fg: '#1d6a86', size: 40 });
     // 站房门廊（南侧 3 个入口雨棚 + 灯箱）
     K.box(g, 36, 0.35, 5.0, HX, DY + 5.2, HZ + 78.2, mWhite);
     K.box(g, 36, 0.12, 0.2, HX, DY + 5.15, HZ + 80.6, mGlow);
@@ -1479,42 +1549,31 @@
     // ---- 真空管道（透明管 + 环肋 + 桥墩）+ 信天翁号 ----
     var tubeMat = new THREE.MeshStandardMaterial({ color: 0xbfe8ff, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
     var cvPts = [];
-    // K 局部曲线：站内直线段（x -1048..-940, y 6.2, z 250.5）→ 向东爬升入海天
-    cvPts.push(new THREE.Vector3(-1060, 6.2, 250.5), new THREE.Vector3(-1020, 6.2, 250.5), new THREE.Vector3(-985, 6.2, 250.5), new THREE.Vector3(-940, 6.5, 251.2), new THREE.Vector3(-880, 9.0, 262), new THREE.Vector3(-790, 16, 300), new THREE.Vector3(-640, 30, 380), new THREE.Vector3(-420, 50, 520), new THREE.Vector3(-180, 70, 680), new THREE.Vector3(60, 86, 820), new THREE.Vector3(320, 96, 940));
+    // K 局部曲线：站内直线段（x -1060..-940, 站台面 y≈5.0, z 250.5）→ 向东爬升入海天
+    // R95：站内管段下压到站台高度（原 6.2 悬空 4m 无法登车），管径 3.8 能罩住整列信天翁号
+    cvPts.push(new THREE.Vector3(-1060, 5.0, 250.5), new THREE.Vector3(-1020, 5.0, 250.5), new THREE.Vector3(-985, 5.0, 250.5), new THREE.Vector3(-940, 5.45, 251.2), new THREE.Vector3(-880, 9.0, 262), new THREE.Vector3(-790, 16, 300), new THREE.Vector3(-640, 30, 380), new THREE.Vector3(-420, 50, 520), new THREE.Vector3(-180, 70, 680), new THREE.Vector3(60, 86, 820), new THREE.Vector3(320, 96, 940));
     var cv = new THREE.CatmullRomCurve3(cvPts);
     HUBV = { cv: cv };
-    var tg = new THREE.Mesh(new THREE.TubeGeometry(cv, 120, 3.5, 14, false), tubeMat); tg.userData.noMerge = true; g.add(tg);
+    var tg = new THREE.Mesh(new THREE.TubeGeometry(cv, 120, 3.8, 14, false), tubeMat); tg.userData.noMerge = true; g.add(tg);
     var NSEG = 46;
     for (var i = 0; i <= NSEG; i++) {
       var p = cv.getPointAt(i / NSEG), tn = cv.getTangentAt(i / NSEG);
-      var rib2 = new THREE.Mesh(new THREE.TorusGeometry(3.68, 0.2, 6, 16), mSteel);
+      var rib2 = new THREE.Mesh(new THREE.TorusGeometry(3.98, 0.2, 6, 16), mSteel);
       rib2.position.copy(p); rib2.lookAt(p.clone().add(tn)); rib2.userData.noMerge = true; g.add(rib2);
       if (i > 0 && i % 5 === 0 && i < NSEG - 2) { // 桥墩：从海面/甲板撑住管道
-        K.cyl(g, 0.55, 0.8, p.y - 0.55, p.x, K.SEA, p.z, mWhite, 8);
-        K.box(g, 2.6, 0.5, 2.6, p.x, p.y - 3.9, p.z, mSteel);
+        K.cyl(g, 0.55, 0.8, Math.max(0.4, p.y - 3.7 - K.SEA), p.x, K.SEA, p.z, mWhite, 8);
+        K.box(g, 2.6, 0.5, 2.6, p.x, p.y - 4.1, p.z, mSteel);
       }
     }
-    // 信天翁号（水滴形银白车身 + 青蓝腰线，停在站内 1 站台，车头朝东）
+    // 信天翁号（R95 高铁化：3 节编组 + 真实车窗带/立柱/车门/风挡/流线车头，停在站内 1 站台，车头朝东）
     (function () {
-      var train = new THREE.Group(); train.position.set(HX - 24, 6.2, HZ + 110.5); g.add(train);
-      var mBody = mat(0xf6fafc, 0.22, 0.45), mWin = mat(0x14303f, 0.15, 0.4, 0x0e2a3a), mBand = mat(0x1d8fb0, 0.35, 0.35);
-      var L = 58;
-      K.box(train, 4.6, 3.4, L, 0, -1.5, 0, mBody);
-      K.box(train, 4.72, 0.95, L - 6, 0, -0.25, -1, mWin);
-      K.box(train, 4.68, 0.24, L, 0, 0.05, 0, mBand);
-      K.box(train, 4.64, 0.4, L, 0, -3.05, 0, mBand);
-      // 流线车头（朝 +x / 东：用缩放球 + 锥）
-      var nose = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), mBody); nose.scale.set(7.5, 1.75, 2.35); nose.position.set(L / 2 + 5.5, -1.4, 0); train.add(nose);
-      var noseW = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), mWin); noseW.scale.set(2.6, 0.55, 1.6); noseW.position.set(L / 2 + 8.6, -0.55, 0); train.add(noseW);
-      // 车门（对着站台一侧 = -z? 站台在 z 214..246，管道中心 z 250.5 → 车门朝 -z 方向）
-      for (var d3 = -3; d3 <= 3; d3++) K.box(train, 2.2, 2.1, 0.14, d3 * 8, -2.4, -2.33, mWin);
-      // 车侧名
+      var train = kdHSR(3, 27.5, 6, 'kd_train_kang');
+      train.position.set(HX - 2, 2.42, HZ + 110.5); train.rotation.y = PI / 2; g.add(train);
+      // 车侧名（朝站台一侧）
       var tex = XF.world.mats.textTexture('信天翁号', { w: 512, h: 72, bg: '#f6fafc', fg: '#12506c', size: 44, border: false });
-      var nmP = new THREE.Mesh(new THREE.PlaneGeometry(11, 1.1), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: true, side: THREE.DoubleSide }));
-      nmP.position.set(-6, -1.6, -2.36); nmP.rotation.y = PI; train.add(nmP); nmP.userData.noMerge = true;
-      // 车顶受电弓
-      K.box(train, 1.2, 0.2, 2.0, -8, 0.2, 0, mSteel);
-      nm(train);
+      var nmP = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.95), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: true, side: THREE.DoubleSide }));
+      nmP.position.set(1.93, 0.85, 0); nmP.rotation.y = PI / 2; train.add(nmP); nmP.userData.noMerge = true;
+      g.userData.train = train;
     })();
     // 站台长椅 × 6 / 灯带 / 时刻屏 / 指示牌
     for (var bx3 = -40; bx3 <= 40; bx3 += 16) {
@@ -1523,20 +1582,102 @@
       K.box(g, 4.2, 0.66, 0.14, HX + bx3, 2.36, HZ + 99.9, M.teak);
       K.box(g, 0.14, 0.42, 0.9, HX + bx3 - 1.9, 1.86, HZ + 100.5, mSteel); K.box(g, 0.14, 0.42, 0.9, HX + bx3 + 1.9, 1.86, HZ + 100.5, mSteel);
     }
-    K.sign(g, '← 出站口 · 换乘 缆车 / 出租车 / 大巴 / 停车场', HX, 4.4, HZ + 93.2, 0, 18, 1.1, { tw: 1024, th: 88, bg: '#123c52', fg: '#eaf7ff', size: 44 });
-    K.cyl(g, 0.09, 0.1, 4.4, HX - 9, 1.86, HZ + 93.2, mSteel, 6); K.cyl(g, 0.09, 0.1, 4.4, HX + 9, 1.86, HZ + 93.2, mSteel, 6);
+    // R94 站台导向牌：原来一块 18m 大牌横在站台正中且背面反字——拆成东西两块正反同字的小牌，立在站台两侧
+    [[-27, '← 出站口 · 换乘 缆车 / 出租车 / 大巴 / 停车场', '#123c52'], [27, '1 站台 检票口 → · 候车厅 / 售票 / 卫生间', '#0f4f6e']].forEach(function (sg) {
+      var sx5 = HX + sg[0], sy5 = 5.05;
+      K.box(g, 11.2, 1.08, 0.08, sx5, sy5 - 0.54, HZ + 93.15, mTeal);
+      K.sign(g, sg[1], sx5, sy5, HZ + 93.2, 0, 10.6, 0.92, { tw: 1024, th: 88, bg: sg[2], fg: '#eaf7ff', size: 42, two: true, backOff: 0.1 });
+      [-5.0, 5.0].forEach(function (ox) { K.cyl(g, 0.075, 0.085, 3.2, sx5 + ox, 1.86, HZ + 93.2, mSteel, 6); });
+      K.cyl(g, 0.075, 0.085, 3.2, sx5, 1.86, HZ + 93.2, mSteel, 6);
+    });
     // 站台两端的白色立柱与灯箱（夜间也亮）
     [-45, 45].forEach(function (ex) {
       K.box(g, 0.7, 9.5, 0.7, HX + ex, 1.86, HZ + 104.5, mWhite);
       K.box(g, 1.1, 0.8, 1.1, HX + ex, 11.4, HZ + 104.5, mGlowW);
     });
+    // ---- R92 度假风升级：海鸥翼白壳屋顶 / 迎宾门廊 / 木平台 / 椰子水小站 / 礼宾·寄存·售取票 ----
+    (function () {
+      var mShell = new THREE.MeshStandardMaterial({ color: 0xf7fbfd, roughness: 0.42, metalness: 0.04, side: THREE.DoubleSide });
+      mShell.userData.rlSeen = true;   // R94：海鸥翼白壳是光滑屋面，不套灰泥/砖纹（否则整片屋顶像绗缝被）
+      var mTimber = mat(0xb98a56, 0.85), mThatch = mat(0xd8b878, 0.92), mLeaf = mat(0x3f8a5c, 0.9), mClay = mat(0xd9cbb4, 0.8);
+      var mShellGlass = mat(0xc4e9f6, 0.08, 0.22, 0x2f5f74);
+      // R94：站房屋顶整片筒拱（海鸥翼式）——落在 61×31 的屋顶白边上，不再是两片飘着的小棚
+      var vR = 15.4, vK = 0.42, vL = 60.4, vZ = HZ + 62;
+      var vGeo = new THREE.CylinderGeometry(vR, vR, vL, 28, 1, true, 0, PI);
+      vGeo.rotateZ(PI / 2); // 弧面跨 z、沿 x 延伸
+      var vault = new THREE.Mesh(vGeo, mShell); vault.name = 'kd_vault'; vault.position.set(HX, DY + 8.36, vZ); vault.scale.y = vK; vault.castShadow = false; vault.receiveShadow = false; g.add(vault);
+      [-1, 1].forEach(function (sd) {
+        // 檐口白边（把拱脚和屋顶接起来）
+        K.box(g, vL + 0.8, 0.56, 0.34, HX, DY + 8.1, vZ + sd * (vR + 0.04), mWhite);
+        K.box(g, vL + 0.8, 0.14, 0.4, HX, DY + 8.02, vZ + sd * (vR + 0.1), mTeal);
+        // 两端山墙玻璃半圆 + 白色弧形包边
+        var gx = HX + sd * (vL / 2 - 0.35);
+        var cap = new THREE.Mesh(new THREE.CircleGeometry(vR - 0.3, 26, 0, PI), mShellGlass);
+        cap.rotation.y = sd > 0 ? Math.PI / 2 : -Math.PI / 2; cap.scale.y = vK; cap.position.set(gx, DY + 8.36, vZ); g.add(cap);
+        var fr = new THREE.Mesh(new THREE.TorusGeometry(vR, 0.24, 6, 26, PI), mWhite);
+        fr.rotation.y = PI / 2; fr.scale.y = vK; fr.position.set(gx + sd * 0.12, DY + 8.36, vZ); g.add(fr);
+      });
+      // 拱肋（每 10m 一道）+ 屋脊青色压顶 + 屋脊暖光
+      for (var vx = -30; vx <= 30; vx += 10) {
+        var vr2 = new THREE.Mesh(new THREE.TorusGeometry(vR + 0.08, 0.2, 6, 26, PI), mTeal);
+        vr2.rotation.y = PI / 2; vr2.scale.y = vK; vr2.position.set(HX + vx, DY + 8.36, vZ); vr2.castShadow = true; g.add(vr2);
+      }
+      K.box(g, vL + 0.3, 0.3, 0.95, HX, DY + 8.36 + vR * vK - 0.2, vZ, mTeal);
+      K.box(g, vL - 10, 0.1, 0.28, HX, DY + 8.36 + vR * vK + 0.08, vZ, mGlowW);
+      // 迎宾门廊（木构 + 茅草檐 + 两侧棕榈）
+      [-12, 12].forEach(function (ax) { K.cyl(g, 0.32, 0.42, 5.6, HX + ax, DY, HZ + 43, mTimber, 10); });
+      K.box(g, 29, 0.55, 0.9, HX, DY + 5.55, HZ + 43, mTimber);
+      K.box(g, 31, 0.34, 1.7, HX, DY + 6.02, HZ + 43, mThatch);
+      K.sign(g, '🏝 康岛 · 海岛度假区  KANGDAO ISLAND RESORT', HX, DY + 5.55, HZ + 42.45, 0, 22, 1.4, { tw: 1280, th: 96, bg: '#0f5c6e', fg: '#fff3d0', size: 46 });
+      K.sign(g, '🏝 康岛 · 海岛度假区  KANGDAO ISLAND RESORT', HX, DY + 5.55, HZ + 43.55, PI, 22, 1.4, { tw: 1280, th: 96, bg: '#0f5c6e', fg: '#fff3d0', size: 46 });
+      for (var fl = -10; fl <= 10; fl += 4) { var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), mGlowW); bulb.position.set(HX + fl, DY + 5.12, HZ + 43.5); g.add(bulb); }
+      K.box(g, 13, 0.08, 7, HX, DY + 0.02, HZ + 45, mTimber);            // 木栈道
+      try { K.palm(g, HX - 17, HZ + 45.5, 0.9, 9101); K.palm(g, HX + 17, HZ + 45.5, 0.9, 9102); } catch (e) { }
+      // 站台木平台条 + 盲道 + 盆栽 + 垃圾桶
+      K.box(g, 84, 0.05, 3.0, HX, 1.845, HZ + 97.4, M.teak);
+      K.box(g, 90, 0.03, 0.42, HX, 1.855, HZ + 102.0, mYellow);
+      K.box(g, 90, 0.03, 0.42, HX, 1.855, HZ + 103.0, mYellow);
+      [-42, 42].forEach(function (px4) {
+        K.box(g, 2.6, 0.7, 1.1, HX + px4, 1.85, HZ + 100.6, mWhite);
+        K.box(g, 2.3, 0.2, 0.85, HX + px4, 2.55, HZ + 100.6, mLeaf);
+        var sh4 = new THREE.Mesh(new THREE.SphereGeometry(0.72, 8, 6), mLeaf); sh4.position.set(HX + px4, 3.2, HZ + 100.6); sh4.scale.y = 0.8; g.add(sh4);
+      });
+      [-30, 30].forEach(function (bx5) {
+        K.cyl(g, 0.36, 0.32, 0.9, HX + bx5, 1.85, HZ + 99.4, mSteel, 10);
+        K.cyl(g, 0.4, 0.4, 0.12, HX + bx5, 2.75, HZ + 99.4, mTeal, 10);
+      });
+      // 椰子水小车（茅草伞 + 招牌）
+      var cx2 = HX + 22, cz2 = HZ + 100.8;
+      K.box(g, 2.7, 0.95, 1.15, cx2, 1.86, cz2, mWhite);
+      K.box(g, 2.75, 0.28, 1.2, cx2, 2.55, cz2, mTeal);
+      K.cyl(g, 0.08, 0.08, 2.5, cx2, 2.8, cz2, mTimber, 8);
+      var umb = new THREE.Mesh(new THREE.ConeGeometry(1.9, 0.75, 12), mThatch); umb.position.set(cx2, 5.5, cz2); umb.castShadow = true; g.add(umb);
+      K.sign(g, '🥥 冰镇椰子水 ¥6', cx2, 4.9, cz2 - 0.05, 0, 3.0, 0.7, { tw: 384, th: 96, bg: '#0f5c6e', fg: '#fff3d0', size: 44 });
+      [[-0.8, 3.08], [0, 3.1], [0.8, 3.06]].forEach(function (pp) { var nut = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), mLeaf); nut.position.set(cx2 + pp[0], pp[1], cz2 + 0.2); g.add(nut); });
+      // 交互：自助售取票 / 寄存柜 / 礼宾台 / 椰子水 / 卫生间
+      try {
+        var G0 = G();
+        function rs(id, lx, lz, r, label, fn) { if (G0 && G0.registerInteractable) G0.registerInteractable({ id: id, x: K.x + lx, z: K.z + lz, r: r, label: label, action: fn }); }
+        var tt = function (m, ok) { if (XF.ui && XF.ui.hud && XF.ui.hud.toast) XF.ui.hud.toast(m, ok ? 3200 : 2800); };
+        rs('kd_vac_tvm', HX - 18, HZ + 88, 4.4, '自助售取票机 · G-21 信天翁号（康岛 → 方岛）', function () { tt('自助机出票：G-21 次 信天翁号 · 1 站台 → 方岛，08:40 开；电子票已绑定，站台刷脸上车'); if (XF.audio && XF.audio.ready) XF.audio.sfx('ui'); });
+        rs('kd_vac_locker', HX + 14, HZ + 69, 4.4, '行李寄存柜 · 寄存 / 取件', function () { tt('寄存柜还有空位：小柜 8 方币 / 大柜 15 方币 每日——把行李箱塞进 12 号格口，轻装去沙滩'); });
+        rs('kd_vac_concierge', HX - 10, HZ + 93, 4.6, '度假区礼宾台 · 酒店 / 接送 / 水上项目', function () { tt('礼宾员递来手绘地图：左转是康岛国际大酒店与花园泳池，右转是果冻海沙滩、潜水店与火山观景步道；去莲叶岛在换乘港坐渡轮'); });
+        rs('kd_vac_coconut', cx2, cz2 - 2.0, 3.4, '🥥 冰镇椰子水 · 6 方币', function () {
+          var Gm = XF.game; if (!Gm || !Gm.spend) return;
+          if (!Gm.spend(6)) { tt('方币不够——冰镇椰子水要 6 方币'); return; }
+          tt('🥥 捧着冰镇椰子，吸管一插，暑气全消（-6 方币）', true); if (XF.audio && XF.audio.ready) XF.audio.sfx('ui');
+        });
+        rs('kd_vac_wc', HX - 40, HZ + 96, 3.8, '🚻 卫生间 / 母婴室（站台西端）', function () { tt('站台西端是卫生间与母婴室，东端有直饮水台——免费开放'); });
+      } catch (e) { }
+    })();
   }
 
   // ============================================================
   // 三·G、方岛站 · 真空管道列车站（方岛中央车站北侧，世界坐标，高架跨线站房）
   // ============================================================
   var FANGV = null;
-  function buildFangdaoVacStation() {
+  // R107：旧版把 56.6m 高的「方岛站」盖在市中心 (20,·,-203)，与真空管、空铁全挤在一起——已废弃，见下方新版
+  function buildFangdaoVacStation_OLD() {
     var sc = scene(); if (!sc) return;
     var T = XF.world.transit;
     var g = new THREE.Group(); g.name = 'fang_vac_station'; sc.add(g);
@@ -1595,22 +1736,14 @@
       K.box(g, 4.2, 0.16, 1.0, CX, PY + 0.42, pz3, new THREE.MeshStandardMaterial({ color: 0xcf9e69, roughness: 0.7 }));
       K.box(g, 4.2, 0.66, 0.14, CX, PY + 0.58, pz3 - 0.42, new THREE.MeshStandardMaterial({ color: 0xcf9e69, roughness: 0.7 }));
     });
-    // ---- 信天翁号（1 站台，x=0 股道，车头朝北 / -z）----
+    // ---- 信天翁号（R95 高铁化：2 节编组真窗真门 + 流线车头；1 站台 x=0 股道，车头朝北 / -z）----
     (function () {
-      var train = new THREE.Group(); train.position.set(0, 60, -206); g.add(train);
-      var mBody = new THREE.MeshStandardMaterial({ color: 0xf6fafc, roughness: 0.22, metalness: 0.45 });
-      var mWin = new THREE.MeshStandardMaterial({ color: 0x14303f, roughness: 0.15, metalness: 0.4, emissive: 0x0e2a3a, emissiveIntensity: 0.4 });
-      var mBand = new THREE.MeshStandardMaterial({ color: 0x1d8fb0, roughness: 0.35, metalness: 0.35 });
-      var L = 62;
-      K.box(train, 4.6, 3.4, L, 0, -3.2, 0, mBody);
-      K.box(train, 4.72, 0.95, L - 6, 0, -1.95, 1, mWin);
-      K.box(train, 4.68, 0.24, L, 0, -1.7, 0, mBand);
-      K.box(train, 4.64, 0.4, L, 0, -4.75, 0, mBand);
-      var nose = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), mBody); nose.scale.set(2.35, 1.75, 8.0); nose.position.set(0, -3.1, -L / 2 - 5.6); train.add(nose);
-      var noseW = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), mWin); noseW.scale.set(1.6, 0.55, 2.8); noseW.position.set(0, -2.25, -L / 2 - 8.8); train.add(noseW);
-      for (var d3 = -3; d3 <= 3; d3++) K.box(train, 0.14, 2.1, 2.2, 2.33, -4.1, d3 * 8.5, mWin);   // 车门朝 +x（站台侧）
-      // 车顶接触轨
-      K.box(train, 1.2, 0.2, 2.4, 0, -1.5, 10, mSteel);
+      var train = kdHSR(2, 26, 6, 'kd_train_fang');
+      train.position.set(0, PY + 0.6, -207); train.rotation.y = PI; g.add(train);
+      // 车侧名（站台侧 = +x；车体旋转 180° 后局部 -x 朝向站台）
+      var tex = XF.world.mats.textTexture('信天翁号', { w: 512, h: 72, bg: '#f6fafc', fg: '#12506c', size: 44, border: false });
+      var nmP = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.95), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: true, side: THREE.DoubleSide }));
+      nmP.position.set(-1.93, 0.85, 0); nmP.rotation.y = -PI / 2; train.add(nmP); nmP.userData.noMerge = true;
       g.userData.train = train;
     })();
     // 股道（细轨道梁 + 导向轨）x=0 与 x=40，从站内一直到入口
@@ -1628,7 +1761,7 @@
     [[-9, -5.6], [9, -5.6], [0, -5.6]].forEach(function (p) { K.box(g, 0.4, 3.7, 0.5, EX + p[0], 0.55, EZ - 5.6, mWhite); });
     K.box(g, 20, 1.5, 0.4, EX, 4.1, EZ - 5.6, mWhite);
     K.box(g, 19, 1.5, 0.35, EX, 5.45, EZ + 4.62, mWhite);
-    K.sign(g, '🚄 方岛站 · VACUUM STATION', EX, 5.45, EZ + 4.84, 0, 18, 1.35, { tw: 1024, th: 112, bg: '#f7fbfd', fg: '#b3241c', size: 68 });
+    K.sign(g, '🚄 康岛线 · 方岛站', EX, 5.45, EZ + 4.84, 0, 18, 1.35, { tw: 1024, th: 112, bg: '#f7fbfd', fg: '#b3241c', size: 68 });
     K.sign(g, '真空管道列车 · 售票 / 安检 / 候车 → 2F 站台（信天翁号 → 康岛）', EX, 7.55, EZ + 4.7, 0, 26, 1.5, { tw: 1536, th: 112, bg: '#0f4f6e', fg: '#ffffff', size: 50 });
     // 电梯塔玻璃井道（EX, -176：从地面直上 2F 站台）
     var TWX = EX, TWZ = -176;
@@ -1658,7 +1791,96 @@
     try {
       if (typeof G === 'function') {
         var G1 = G();
-        if (G1 && G1.registerInteractable) G1.registerInteractable({ id: 'vac_fangdao', x: EX, z: EZ + 6, r: 6.0, label: '🚄 方岛站 · 乘「信天翁号」真空管道列车 → 康岛站', action: function () { vacRide('toKang'); } });
+        // R76：原来 (64,-152) 正好压在人行道花池树 (64,-152) 的碰撞体上，搬到站前广场空地 (64,-146.5) 并放大触发半径
+        if (G1 && G1.registerInteractable) G1.registerInteractable({ id: 'vac_fangdao', x: EX, z: EZ + 11.5, r: 7.0, label: '🚄 康岛线方岛站 · 乘「信天翁号」真空管道列车 → 康岛站', action: function () { vacRide('toKang'); } });
+      }
+    } catch (e13) { }
+  }
+
+  // ============================================================
+  // R107：方岛中央车站北站台区 · 真空管道 2 站台（康岛线 信天翁号）
+  //   布局（世界坐标）：1 站台(信风号→天空王国) x -16.3..-4.3 | 管道 A x=0 | 2 站台 x 5.0..15.5 | 管道 B x=20.6
+  //   站台面 y=12.3，z -1054..-958；乘客由方岛中央车站 2F 北出站口走连廊 B 到达
+  // ============================================================
+  function buildFangdaoVacStation() {
+    var sc = scene(); if (!sc) return;
+    var T = XF.world.transit;
+    var g = new THREE.Group(); g.name = 'fang_vac_station'; sc.add(g);
+    var mWhite = new THREE.MeshStandardMaterial({ color: 0xf4f8fb, roughness: 0.55 });
+    var mSteel = new THREE.MeshStandardMaterial({ color: 0xb9c6d0, roughness: 0.35, metalness: 0.5 });
+    var mTeal = new THREE.MeshStandardMaterial({ color: 0x1d7f9c, roughness: 0.4, metalness: 0.25, emissive: 0x0b3444, emissiveIntensity: 0.3 });
+    var mDark = new THREE.MeshStandardMaterial({ color: 0x2c3b46, roughness: 0.6 });
+    var mFloor = new THREE.MeshStandardMaterial({ color: 0xeef3f6, roughness: 0.6 });
+    var mGlass = new THREE.MeshStandardMaterial({ color: 0x9ad8ee, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
+    var mGlowW = new THREE.MeshBasicMaterial({ color: 0xfff1cf, toneMapped: false });
+    var PY = 12.3, BX = 10.3, TX2 = 20.6, Z0 = -1054, Z1 = -958, ZC = -1006, LEN = Z1 - Z0;
+    // ---- 站台板（x 5.05..15.55，z -1054..-958，台面 y=12.3）----
+    K.box(g, 10.5, 1.1, LEN, BX, PY - 0.55, ZC, mWhite);
+    K.box(g, 10.1, 0.06, LEN - 0.6, BX, PY + 0.03, ZC, mFloor);
+    K.box(g, 0.42, 0.06, LEN - 3, BX - 4.3, PY + 0.06, ZC, new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: 0.7 }));
+    try { XF.world.addPad(BX - 5.25, BX + 5.25, Z0, Z1, PY, 'platform'); } catch (e0) { }
+    // ---- 立柱 + 雨棚 ----
+    for (var pz = Z0 + 6; pz <= Z1 - 4; pz += 16) {
+      [BX - 4.5, BX + 4.5].forEach(function (px) { K.box(g, 0.55, 4.3, 0.55, px, PY + 2.15, pz, mWhite); });
+    }
+    K.box(g, 11.6, 0.34, LEN - 4, BX, PY + 4.45, ZC, mWhite);
+    K.box(g, 11.7, 0.3, 0.3, BX, PY + 4.45, Z0 + 1.9, mTeal); K.box(g, 11.7, 0.3, 0.3, BX, PY + 4.45, Z1 - 1.9, mTeal);
+    K.box(g, 0.3, 0.3, LEN - 4, BX - 5.75, PY + 4.45, ZC, mTeal); K.box(g, 0.3, 0.3, LEN - 4, BX + 5.75, PY + 4.45, ZC, mTeal);
+    K.box(g, 0.5, 0.06, LEN - 8, BX, PY + 4.25, ZC, mGlowW);
+    // R110：雨棚下暖木格栅吊顶（沿站台等距木条，与 1 站台拱顶木格栅呼应）
+    (function () {
+      var mWood = new THREE.MeshStandardMaterial({ color: 0xb58047, roughness: 0.72 });
+      for (var wz = Z0 + 4; wz <= Z1 - 4; wz += 1.15) K.box(g, 10.9, 0.12, 0.46, BX, PY + 4.33, wz, mWood);
+    })();
+    // ---- 屏蔽门（站台东缘 x=15.45 面向管道 B）+ 玻璃栏杆（西缘面向管道 A）----
+    K.box(g, 0.14, 1.5, LEN - 4, BX + 5.15, PY + 0.75, ZC, mGlass);
+    K.box(g, 0.22, 0.16, LEN - 4, BX + 5.15, PY + 1.56, ZC, mSteel);
+    for (var pz2 = Z0 + 4; pz2 <= Z1 - 4; pz2 += 8) K.box(g, 0.26, 1.7, 0.26, BX + 5.15, PY + 0.85, pz2, mSteel);
+    K.box(g, 0.12, 1.15, LEN - 4, BX - 5.15, PY + 0.58, ZC, mGlass);
+    K.box(g, 0.2, 0.14, LEN - 4, BX - 5.15, PY + 1.2, ZC, mSteel);
+    try { XF.world.addBox(BX + 5.2, ZC, 0.2, LEN - 4, PY - 0.5, PY + 1.7, 'rail_psd'); } catch (e1) { }
+    try { XF.world.addBox(BX - 5.2, ZC, 0.2, LEN - 4, PY - 0.5, PY + 1.3, 'rail_psd'); } catch (e2) { }
+    // ---- 管道 B（x=20.6，r=4.7，轴 y=14.55）：站内段 + 环肋 + 南端封头 + 北端入海 ----
+    var mTube = new THREE.MeshStandardMaterial({ color: 0xbfe8ff, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide });
+    var tb = new THREE.Mesh(new THREE.CylinderGeometry(4.7, 4.7, 132, 20, 1, true), mTube); tb.rotation.x = PI / 2; tb.position.set(TX2, 14.55, -996); g.add(tb);
+    for (var rz = -1060; rz <= -932; rz += 8) { var ring = new THREE.Mesh(new THREE.TorusGeometry(4.86, 0.2, 5, 16), mSteel); ring.position.set(TX2, 14.55, rz); g.add(ring); }
+    var cap = new THREE.Mesh(new THREE.CircleGeometry(4.8, 26), mTeal); cap.position.set(TX2, 14.55, -929.8); g.add(cap);
+    var cring = new THREE.Mesh(new THREE.TorusGeometry(4.9, 0.36, 8, 26), mWhite); cring.position.set(TX2, 14.55, -929.8); g.add(cring);
+    // 入海段（沿康岛线轨迹取前段）
+    try {
+      if (T && T.kangCurve) {
+        var kp = []; for (var ki = 0; ki <= 26; ki++) kp.push(T.kangCurve.getPointAt(0.02 + ki * 0.011));
+        var kTube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(kp), 80, 4.7, 14, false), mTube); g.add(kTube);
+        var kRail = []; for (var kj = 0; kj <= 26; kj++) { var pp = T.kangCurve.getPointAt(0.02 + kj * 0.011); if (kj % 2 === 0) { var rr = new THREE.Mesh(new THREE.TorusGeometry(4.86, 0.2, 5, 14), mSteel); rr.position.copy(pp); kRail.push(rr); } }
+        kRail.forEach(function (rr2) { g.add(rr2); });
+      }
+    } catch (e3) { }
+    K.box(g, 5.4, 0.8, 132, TX2, 9.45, -996, mDark);
+    [-1046, -1026, -986, -966].forEach(function (pz3) { [-2.4, 2.4].forEach(function (dx) { K.cyl(g, 0.34, 0.44, 16, TX2 + dx, 1.5, pz3, mSteel, 10); }); });
+    // ---- 信天翁号（2 节，停靠 2 站台东侧管道 B，车头朝北）----
+    (function () {
+      var train = kdHSR(2, 26, 6, 'kd_train_fang');
+      train.position.set(TX2, PY + 0.6, ZC); train.rotation.y = PI; g.add(train);
+      var tex = XF.world.mats.textTexture('信天翁号', { w: 512, h: 72, bg: '#f6fafc', fg: '#12506c', size: 44, border: false });
+      var nmP = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.95), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: true, side: THREE.DoubleSide }));
+      nmP.position.set(1.93, 0.85, 0); nmP.rotation.y = PI / 2; train.add(nmP); nmP.userData.noMerge = true;
+      g.userData.train = train;
+    })();
+    // ---- 站台标识 / 车次屏 / 长椅 ----
+    K.sign(g, '2 站台 · 康岛线 · 信天翁号 → 康岛', BX, PY + 3.35, ZC + 20, 0, 9.4, 1.15, { tw: 1024, th: 112, bg: '#0f4f6e', fg: '#ffffff', size: 54 });
+    K.sign(g, '2 站台 · 康岛线 · 信天翁号 → 康岛', BX, PY + 3.35, ZC - 20, 0, 9.4, 1.15, { tw: 1024, th: 112, bg: '#0f4f6e', fg: '#ffffff', size: 54 });
+    K.box(g, 9.6, 1.5, 0.3, BX, PY + 2.4, Z1 - 8, mDark);
+    K.sign(g, 'G-21 信天翁号 → 康岛 08:40 检票中  |  G-22 信风号 → 天空王国 09:10 正点', BX, PY + 2.4, Z1 - 7.82, 0, 9.2, 1.25, { tw: 1536, th: 160, bg: '#0a1f2e', fg: '#7dffb0', size: 40 });
+    [ZC - 24, ZC - 8, ZC + 8, ZC + 24].forEach(function (pz4) {
+      K.box(g, 4.2, 0.16, 1.0, BX - 2.2, PY + 0.42, pz4, new THREE.MeshStandardMaterial({ color: 0xcf9e69, roughness: 0.7 }));
+      K.box(g, 4.2, 0.66, 0.14, BX - 2.2, PY + 0.58, pz4 - 0.42, new THREE.MeshStandardMaterial({ color: 0xcf9e69, roughness: 0.7 }));
+    });
+    try { if (U.fixColorSpace) U.fixColorSpace(g); } catch (e) { }
+    FANGV = { cv: T.tubeA || null };
+    try {
+      if (typeof G === 'function') {
+        var G1 = G();
+        if (G1 && G1.registerInteractable) G1.registerInteractable({ id: 'vac_fangdao', x: BX, z: ZC, y: PY, r: 6.0, label: '🚄 2 站台 · 乘「信天翁号」真空管道列车 → 康岛站', action: function () { vacRide('toKang'); } });
       }
     } catch (e13) { }
   }
@@ -1672,12 +1894,12 @@
     var hubW = function (p) { return { x: K.x + p.x, y: p.y, z: K.z + p.z }; };
     function vp(f) { var arr = []; for (var i = 0; i <= 24; i++) { var v = f(i / 24); arr.push(v); } return arr; }
     startRide({
-      kind: 'vac', title: '🚄 信天翁号 · 真空管道列车', sub: toKang ? '方岛站 → 康岛站（信天翁航道）' : '康岛站 → 方岛站（信天翁航道）', dur: 8.2,
+      kind: 'vac', title: '🚄 信天翁号 · 真空管道列车', sub: toKang ? '方岛中央车站 · 2 站台 → 康岛站（信天翁航道）' : '康岛站 → 方岛中央车站 · 2 站台（信天翁航道）', dur: 8.2,
       noBack: true,
       onStart: function () {
         ensureFade(); S.fade.style.display = ''; S.fade.style.background = '#dff8ff'; S.fade.style.opacity = 0;
         S.fade.querySelector('.kd_ft').style.color = '#0f4f6e'; S.fade.querySelector('.kd_fs').style.color = '#1d7f9c';
-        S.fade.querySelector('.kd_ft').textContent = toKang ? '信天翁号 · 方岛站 → 康岛站' : '信天翁号 · 康岛站 → 方岛站';
+        S.fade.querySelector('.kd_ft').textContent = toKang ? '信天翁号 · 方岛中央车站 → 康岛站' : '信天翁号 · 康岛站 → 方岛中央车站';
         S.fade.querySelector('.kd_fs').textContent = '透明真空管道 · 巡航 1200 km/h';
         K._forceVis = true;
       },
@@ -1713,19 +1935,16 @@
         } else if (r && !r._sw) {
           r._sw = true;
           if (toKang) teleportArr(ARR.hubArr);
-          else {
-            var cy0 = XF.world.city && XF.world.city.groundHeight ? XF.world.city.groundHeight(64, -148) : 0.5;
-            XF.player.teleport(64, cy0 + 0.25, -148, 0, true);
-          }
+          else XF.player.teleport(10.3, 12.36, -1002, 0, true);
         }
       },
       onEnd: function () {
         K._forceVis = false;
         if (S.fade) { S.fade.style.opacity = 0; S.fade.style.background = '#04121c'; var ft0 = S.fade.querySelector('.kd_ft'), fs0 = S.fade.querySelector('.kd_fs'); if (ft0) ft0.style.color = '#dff4ff'; if (fs0) fs0.style.color = '#8fd0ee'; }
         if (toKang) teleportArr(ARR.hubArr);
-        else { var gy1 = XF.world.city && XF.world.city.groundHeight ? XF.world.city.groundHeight(64, -148) : 0.5; XF.player.teleport(64, gy1 + 0.25, -148, 0, true); }
+        else XF.player.teleport(10.3, 12.36, -1002, 0, true);
       },
-      msg: toKang ? '🚄 抵达「康岛站」· 1 站台' : '🚄 抵达「方岛站」· 真空管道列车站'
+      msg: toKang ? '🚄 抵达「康岛站」· 1 站台' : '🚄 抵达「方岛中央车站 · 真空管道 2 站台」'
     });
   }
 
@@ -1940,7 +2159,7 @@
     // ---------- 主岛缆车站 ----------
     spot('kd_main_station', 46, -9.6, 3.0, '🚡 环岛观光线缆车 → 莲叶岛', mainToLotus);
     // ---------- 中转枢纽 ----------
-    spot('kd_hub_back', -1000, 236, 3.4, '🚄 1 站台 · 乘「信天翁号」真空管道列车 → 方岛站', function () { vacRide('toFang'); });
+    spot('kd_hub_back', -1000, 236, 3.4, '🚄 1 站台 · 乘「信天翁号」真空管道列车 → 方岛中央车站', function () { vacRide('toFang'); });
     spot('kd_hub_arrive', -1000, 200, 4.2, '🚄 康岛站 · 进站口（到达大厅 → 1 站台 · 信天翁号）', function () { toast('康岛站：往南穿过门廊就是 1 站台，乘「信天翁号」真空管道列车 8 分钟直达方岛站；往北是枢纽大厅、缆车、停车场和落客区。'); });
     spot('kd_hub_park', -914, 204, 4.5, '🅿 社会车辆停车场 · 旅游大巴落客区', function () { toast('东边是 20 个小车位的停车场（带 8 个充电桩），西边是旅游大巴落客区和出租车候客位；绿色地面是员工通道。'); });
     spot('kd_hub_station', -1000, 112.4, 3.2, '🚡 顶层缆车站 · 乘缆车 → 莲叶岛', hubToLotus);
@@ -2240,7 +2459,7 @@
     try { buildKangVacStation(root); } catch (e11) { console.error('[KD play] kangVac', e11); }
     try { buildFangdaoVacStation(); } catch (e12) { console.error('[KD play] fangVac', e12); }
     // 康岛站站台（可行走台面，与枢纽甲板齐平）
-    if (K.walkDecks) K.walkDecks.push({ x0: -1048, x1: -952, z0: 215, z1: 246, y: 1.86 });
+    if (K.walkDecks) K.walkDecks.push({ x0: -1048, x1: -952, z0: 215, z1: 246, y: 1.84 });
     // 金沙海滩站平台（可行走台面）
     if (K.walkDecks && K.parts.beachStation) K.walkDecks.push({ x0: 76, x1: 94, z0: 256, z1: 268, y: K.parts.beachStation.y + 0.02 });
     try { registerAllSpots(); } catch (e3) { console.error('[KD play] spots', e3); }

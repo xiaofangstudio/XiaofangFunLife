@@ -1,7 +1,7 @@
 /* R23 · 商场购物车加速滑行（E03 独占）
  * 场地：方岛中心商场 1F 中庭 / 主通道（interior 'mall_1f'）。
  * 玩法：取车点按 E 坐进购物车；W 蹬车加速 / 保持惯性，S 刹车，A/D 转向，
- * Space 漂移（横向摩擦骤降 + 车身倾斜 + 尾灯火花 + 连击分），Shift 冲刺（能量槽 0~100，
+ * Space 漂移（横向摩擦骤降 + 车身倾斜 + 尾灯火花 + 连击分），Shift 跑/走切换（能量槽 0~100，
  * 耗 35/秒、松手回充，0.5s 内速度 ×1.6）。低摩擦惯性滑行：高速转向迟缓、松手滑很远。
  * 撞墙 / 货架减速回退。按 E 下车还原；切层 / 离开室内 / 切场景自动结束并清理。
  * 持久化：XF.game.state.r23.cart = { bestSpeedKmh, driftScore }；flag 'r23_cart_rode'。
@@ -85,7 +85,7 @@
       '<div style="margin-top:6px;width:150px;height:10px;background:rgba(255,255,255,.15);border-radius:6px;overflow:hidden;">' +
       '<div id="r23_cart_energy" style="height:100%;width:100%;background:linear-gradient(90deg,#2fd8ff,#7affd8);"></div></div>' +
       '<div style="font-size:13px;margin-top:4px;">漂移连击 ×<span id="r23_cart_combo">0</span> · 漂移分 <span id="r23_cart_score">0</span></div>' +
-      '<div style="font-size:12px;opacity:.8;margin-top:4px;">W 加速 · S 刹车 · A/D 转向 · Space 漂移 · Shift 冲刺 · E 下车</div>';
+      '<div style="font-size:12px;opacity:.8;margin-top:4px;">W 加速 · S 刹车 · A/D 转向 · Space 漂移 · Shift 跑/走切换 · E 下车</div>';
     document.body.appendChild(hud);
     K.hud = hud;
   }

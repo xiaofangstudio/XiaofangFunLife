@@ -84,6 +84,14 @@
     duo.trans.active = true; duo.trans.phase = 'rise'; duo.trans.t = 0;
     duo.trans.swapped = false; duo.trans.targetId = target;
     P.inputLocked = true; P.cameraLocked = true;
+    // R100：切换主角「特卡」——交换身体后目标角色的材质/着色器首次进入视野会现编编译（几百 ms 卡顿）。
+    // 在转场开始时就先 compile 一次两人已挂的材质，并预热 shader，避免放下镜头时卡一下。
+    try {
+      var E0 = XF.engine, cam0 = E0 && E0.camera;
+      if (E0 && E0.renderer && E0.renderer.compile && E0.scene && cam0) {
+        E0.renderer.compile(E0.scene, cam0);
+      }
+    } catch (eC) { }
     if (duo.ui && duo.ui.flashReset) duo.ui.flashReset();
     return true;
   };
@@ -561,7 +569,7 @@
     if (st && st.phone && st.phone.installed && st.phone.installed.indexOf('phone') < 0) {
       st.phone.installed.push('phone');
     }
-    XF.ui.phone.app_phone = function () { duo.openPhone(); };
+    // 电话 App 本体由 phone.js 提供；不覆盖 app_phone（覆盖会让 openApp→app_phone→openPhone 递归把自己关掉）
   }
 
   // 供 UI 层读取：另一主角状态

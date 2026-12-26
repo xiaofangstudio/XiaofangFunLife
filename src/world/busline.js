@@ -22,6 +22,38 @@
     { x: -420, z: 1050, name: '栖霞大道站' }
   ];
 
+  // R101：站台不许摆在车行道正中央（用户：「这大马路上停个啥？」）。
+  // 车照旧沿车道中心走（ROUTE），但站台雨棚/长椅/站牌要挪到人行道，并且朝路那一侧开门。
+  // 偏移量 = 路半宽 + 站台自身深度的一半 + 余量，按站点所在道路查 hw 算出来（查不到就用 6.6）。
+  function roadHalfAt(x, z, horiz) {
+    var best = 0;
+    try {
+      var rs = (XF.data && XF.data.roads) || [];
+      for (var i = 0; i < rs.length; i++) {
+        var r = rs[i];
+        if (horiz ? r.dir === 'ew' : r.dir === 'ns') {
+          var along = horiz ? (x > r.from - 1 && x < r.to + 1) : (z > r.from - 1 && z < r.to + 1);
+          var across = horiz ? Math.abs(z - r.pos) : Math.abs(x - r.pos);
+          if (along && across < 3 && r.hw > best) best = r.hw;
+        }
+      }
+    } catch (e) { }
+    return best || 6.6;
+  }
+  // 站台在哪个路上、朝哪个方向让开：从站点最近的一段路线段求法向
+  function stopSideDir(st) {
+    var best = 1e18, dir = { x: 0, z: 1 };
+    for (var k = 0; k < pts.length; k++) {
+      var seg = pts[k], px = st.x - seg.x, pz = st.z - seg.z;
+      var t = Math.max(0, Math.min(seg.len, px * seg.dx + pz * seg.dz));
+      var qx = seg.x + seg.dx * t, qz = seg.z + seg.dz * t;
+      var dd = (qx - st.x) * (qx - st.x) + (qz - st.z) * (qz - st.z);
+      if (dd < best) { best = dd; dir = { x: seg.dx, z: seg.dz }; }
+    }
+    // 法向（右手）：水平段 → z 偏移；竖直段 → x 偏移。取正方向（人行道在哪边都能站，统一往 +z / -x 一侧）
+    if (Math.abs(dir.x) > Math.abs(dir.z)) return { x: 0, z: 1, horiz: true };
+    return { x: -1, z: 0, horiz: false };
+  }
   var pts = null, loopLen = 0;
   function routeInit() {
     if (pts) return;
@@ -41,6 +73,12 @@
         var dd = (qx - st.x) * (qx - st.x) + (qz - st.z) * (qz - st.z);
         if (dd < best) { best = dd; st.s = seg.s0 + t; st.side = (seg.dz > 0.5 ? 1 : (seg.dz < -0.5 ? -1 : (seg.dx > 0.5 ? -1 : 1))); }
       }
+      // 车道中心（车停的位置）与站台中心（雨棚/长椅/站牌的位置）分开记
+      st.roadX = st.x; st.roadZ = st.z;
+      var sd = stopSideDir(st), hw = roadHalfAt(st.roadX, st.roadZ, sd.horiz);
+      st.sideDir = sd;
+      st.platX = st.roadX + sd.x * (hw + 2.6);
+      st.platZ = st.roadZ + sd.z * (hw + 2.6);
     });
     B.loopLen = loopLen; // R66：供手机「方岛公交」App 实时计算车辆位置/到站时间
   }
@@ -60,7 +98,7 @@
   var SEATS = [];
   (function () { for (var rz = -3.2; rz <= 2.4; rz += 1.15) { SEATS.push({ x: -0.9, z: rz, y: 0.88, yaw: Math.PI }); SEATS.push({ x: 0.9, z: rz, y: 0.88, yaw: Math.PI }); } })();
   function makeBusMesh() {
-    var g = new THREE.Group();
+    var g = new THREE.Group(); g.name = 'bus_b1'; g.userData.noFreeze = true;
     function sb(w, h, d, x, y, z, mat, cast) { var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); if (cast) m.castShadow = true; g.add(m); return m; }
     var white = new THREE.MeshStandardMaterial({ color: 0xf4f7f9, roughness: 0.62 });
     var green = new THREE.MeshStandardMaterial({ color: 0x2e8f68, roughness: 0.55 });
@@ -148,29 +186,51 @@
     }
     // 站台 + 报时屏 + 交互
     STOPS.forEach(function (st, si) {
-      var gy = groundY(st.x, st.z);
-      function box(x, y, z, w, h, d, mat) { var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = h > 0.3; m.receiveShadow = true; sc.add(m); return m; }
+      // R101：站台搬到人行道（platX/platZ），车道中心只留车停靠位置；朝向按 sideDir 让开
+      var px = st.platX !== undefined ? st.platX : st.x, pz = st.platZ !== undefined ? st.platZ : st.z;
+      var sd = st.sideDir || { x: 0, z: 1, horiz: true };
+      var gy = groundY(px, pz);
+      // 站台长轴沿路走：水平路段沿 x，竖直路段沿 z
+      var rx = sd.horiz ? 1 : 0, rz = sd.horiz ? 0 : 1;   // 沿路方向
+      var fxx = sd.x, fzz = sd.z;                          // 面向车道方向
+      function box(cx, cy, cz, w, h, d, mat) { var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(cx, cy, cz); m.castShadow = h > 0.3; m.receiveShadow = true; sc.add(m); return m; }
+      function P(along, out) { return [px + rx * along + fxx * out, pz + rz * along + fzz * out]; }
       var white = new THREE.MeshStandardMaterial({ color: 0xf2f6f8, roughness: 0.7 });
       var green = new THREE.MeshStandardMaterial({ color: 0x2e8f68, roughness: 0.6 });
       var steel = new THREE.MeshStandardMaterial({ color: 0xb8c4cc, roughness: 0.35, metalness: 0.75 });
-      box(st.x, gy + 2.7, st.z, 4.6, 0.12, 1.9, white);           // 雨棚
-      box(st.x, gy + 2.84, st.z, 4.8, 0.07, 2.1, green);
-      [-2.1, 2.1].forEach(function (o) { box(st.x + o, gy + 1.35, st.z + 0.75, 0.1, 2.7, 0.1, steel); box(st.x + o, gy + 1.35, st.z - 0.75, 0.1, 2.7, 0.1, steel); });
-      box(st.x, gy + 0.44, st.z - 0.4, 3.2, 0.09, 0.45, new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.7 }));  // 长椅
-      [-1.4, 1.4].forEach(function (o) { box(st.x + o, gy + 0.22, st.z - 0.4, 0.09, 0.44, 0.42, steel); });
-      var sign = function (txt, w, h, x, y, z, ry, opts) {
+      var c0 = P(0, 0);
+      // 雨棚（长 4.6 沿路 × 深 1.9 朝路）
+      var roof = box(c0[0], gy + 2.7, c0[1], 4.6, 0.12, 1.9, white);
+      if (!sd.horiz) roof.rotation.y = Math.PI / 2;
+      var roof2 = box(c0[0], gy + 2.84, c0[1], 4.8, 0.07, 2.1, green);
+      if (!sd.horiz) roof2.rotation.y = Math.PI / 2;
+      [-2.1, 2.1].forEach(function (o) {
+        var c1 = P(o, 0.75), c2 = P(o, -0.75);
+        box(c1[0], gy + 1.35, c1[1], 0.1, 2.7, 0.1, steel); box(c2[0], gy + 1.35, c2[1], 0.1, 2.7, 0.1, steel);
+      });
+      // 长椅靠里侧（离车道远的一侧）
+      var cb = P(0, -0.4);
+      var bench = box(cb[0], gy + 0.44, cb[1], 3.2, 0.09, 0.45, new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.7 }));
+      if (!sd.horiz) bench.rotation.y = Math.PI / 2;
+      [-1.4, 1.4].forEach(function (o) { var c = P(o, -0.4); box(c[0], gy + 0.22, c[1], 0.09, 0.44, 0.42, steel); });
+      var sign = function (txt, w, h, along, out, y, opts, faceYaw) {
         var t = XF.world.mats.textTexture(txt, opts || { w: 512, h: 96, bg: '#14563f', fg: '#ffe9b8', size: 44 });
         var mm = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }));
-        mm.position.set(x, y, z); mm.rotation.y = ry || 0; sc.add(mm); return mm;
+        var c = P(along, out);
+        mm.position.set(c[0], y, c[1]); mm.rotation.y = faceYaw || 0; sc.add(mm); return mm;
       };
-      sign(st.name + ' · B1', 2.6, 0.5, st.x + 2.45, gy + 2.1, st.z + 1.1, 0);
-      sign('B1 滨海环线 · 栖霞社区 ↔ 学城南', 4.2, 0.56, st.x, gy + 2.1, st.z + 1.05, 0, { size: 36, bg: '#0f3f56', fg: '#dff6ff' });
-      var scr = makeEtaScreen(); scr.position.set(st.x, gy + 1.62, st.z + 1.02); scr.userData.stop = st; sc.add(scr);
+      // 牌面正对车道：水平路段朝 ±z（用 sideDir 反向），竖直路段转 90°
+      var yawRoad = sd.horiz ? (sd.z > 0 ? 0 : Math.PI) : (sd.x > 0 ? Math.PI / 2 : -Math.PI / 2);
+      sign(st.name + ' · B1', 2.6, 0.5, 2.45, 1.1, gy + 2.1, null, yawRoad);
+      sign('B1 滨海环线 · 栖霞社区 ↔ 学城南', 4.2, 0.56, 0, 1.05, gy + 2.1, { size: 36, bg: '#0f3f56', fg: '#dff6ff' }, yawRoad);
+      var cs = P(0, 1.02);
+      var scr = makeEtaScreen(); scr.position.set(cs[0], gy + 1.62, cs[1]); scr.userData.stop = st; scr.rotation.y = yawRoad; sc.add(scr);
       st.screen = scr; st.si = si;
+      st.gy = gy;
       B.stops.push(st);
       if (XF.game && XF.game.registerInteractable) {
         XF.game.registerInteractable({
-          id: 'fd_bus_' + si, x: st.x, z: st.z + 1.2, r: 4.8, label: 'B1 滨海环线 · ' + st.name,
+          id: 'fd_bus_' + si, x: px, z: pz, r: 5.4, label: 'B1 滨海环线 · ' + st.name,
           action: function () { B.board(st); }
         });
       }
@@ -203,7 +263,9 @@
   function alight(bus) {
     var P = XF.player, st = STOPS[bus.atStop]; if (!st) return;
     P.riding = null; P.camSnap = true;
-    P.teleport(st.x + 2.2, groundY(st.x + 2.2, st.z + 2.4) + 0.12, st.z + 2.4, Math.PI, true);
+    // R101：下车落在站台上（人行道一侧），不再落在车道中间
+    var px = st.platX !== undefined ? st.platX : st.x + 2.2, pz = st.platZ !== undefined ? st.platZ : st.z + 2.4;
+    P.teleport(px, groundY(px, pz) + 0.12, pz, Math.PI, true);
     if (XF.ui.hud) XF.ui.hud.toast('“' + st.name + '”到了');
     if (XF.game && XF.game.rideNotify) XF.game.rideNotify('B1 滨海环线 · 到站', '“' + st.name + '”到了，走到车尾门按 E 下车', { target: 'bus_b1' });
     if (XF.audio && XF.audio.ready) XF.audio.sfx('door');
@@ -217,6 +279,7 @@
     B.time += dt;
     var pressE = !!(I && I.keyWas && I.keyWas('KeyE') && !P.inputLocked && !P.hidden && !(XF.ui && XF.ui.dialogue && XF.ui.dialogue.active));
     var prom = '';
+    B._passCd = (B._passCd || 0) - dt;
     for (var i = 0; i < B.buses.length; i++) {
       var b = B.buses[i];
       if (b.wait > 0) {
@@ -237,6 +300,12 @@
       b.obj.rotation.y = Math.atan2(pt.dx, pt.dz);
       // 玩家在车上
       var rd = P.riding && P.riding.route === b.route ? P.riding : null;
+      // R75：公交从身边驶过声
+      if (!rd && b.wait <= 0 && XF.audio && XF.audio.ready) {
+        var pdB = Math.hypot(pt.x - P.x, pt.z - P.z);
+        if (pdB < 16 && !b._near && B._passCd <= 0) { try { XF.audio.sfx('busPass'); } catch (e) { } B._passCd = 9; }
+        b._near = pdB < 24;
+      } else if (rd) b._near = true;
       if (rd) {
         if (b.atStop >= 0 && b.wait > 0) {
           var near = T ? T.nearDoor(rd) : rd.lz < -4.1;

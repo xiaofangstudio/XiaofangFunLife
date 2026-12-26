@@ -18,7 +18,10 @@
     // R37 高级画质（设置 → 高级画质 独立页）：抗锯齿 / 超采样 / 锐化 / 丁达尔 / 镜头光斑 / SSAO / 电影调色 / 色散 / 暗角 / 颗粒 / 饱和度
     aa: 'fxaa', ssaa: 1.0, sharp: 0.55, god: 1.0, flare: 1.0, ssao: 0.45, film: 0.35, ca: 0.25, vig: 0.32, grain: 0.3, sat: 1.08,
     autoPerf: true, horizon: true, horizonDist: 3200,
-    textures: true, hiWater: true, rainbow: true, hex: true, shadows: true
+    textures: true, hiWater: true, rainbow: true, hex: true, shadows: true,
+    // R93 写实增强全栈（A~E）：0=关 / 1=标准 / 2=极致；细项可单独关
+    realism: 0, realismLight: true, realismShadow: true, realismDof: true, realismAerial: true,
+    realismDetail: true, realismAtmos: true, realismMat: true
   };
 
   E.init = function () {
@@ -82,6 +85,9 @@
         try { document.documentElement.classList.add('is-ultra'); } catch (e6) { }
       }
     } catch (e2) { }
+    // R93：写实增强默认档——独显高/超高直上「极致」，核显/移动端给「标准」，低画质/软件渲染关闭
+    E.settings.realism = ((E.quality === 'ultra' || E.quality === 'high') && !(E.profile && (E.profile.weak || E.profile.software || E.profile.mobile))) ? 2
+      : ((E.quality === 'ultra' || E.quality === 'high' || E.quality === 'medium') && !(E.profile && (E.profile.software || E.profile.mobile)) ? 1 : 0);
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.02;
@@ -93,6 +99,19 @@
     if (E.profile.software || E.profile.mobile) renderer.shadowMap.enabled = false;
     E._frame = 0;
     E.renderer = renderer;
+
+    // R93[B] 软阴影半影：Three r128 的 PCF_SOFT 固定 1 纹素滤波、无视 shadow.radius。
+    // 仅把该分支的 texelSize 改成 max(1.0, shadowRadius) 倍，不增加任何采样次数，
+    // 让 sky.applyQuality 里的 radius（超高 2.2 / 高 1.7 / 中 1.2）真正柔化阴影边缘。
+    try {
+      var _sc = THREE.ShaderChunk && THREE.ShaderChunk.shadowmap_pars_fragment;
+      if (_sc && _sc.indexOf('R93_PCF_SOFT') < 0) {
+        THREE.ShaderChunk.shadowmap_pars_fragment = _sc.replace(
+          /(#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)\s*vec2 texelSize = vec2\( )1\.0( \) \/ shadowMapSize;)/,
+          '$1max( 1.0, shadowRadius )$2 // R93_PCF_SOFT'
+        );
+      }
+    } catch (eSh) { }
 
     E.camera = new THREE.PerspectiveCamera(E.settings.fov, 16 / 9, 0.5, 4200);
     E.camera.position.set(0, 20, 30);
@@ -152,7 +171,12 @@
         uCloudOcc: { value: 0 }, uGap: { value: new Float32Array(16).fill(1) },
         uSharp: { value: 0.0 }, uTexel: { value: new THREE.Vector2(1 / 512, 1 / 512) }, uSat: { value: 1.0 },
         uAA: { value: 1.0 }, uSSAO: { value: 0.0 }, uNear: { value: 0.5 }, uFar: { value: 4200.0 },
-        uCA: { value: 0.5 }, uVig: { value: 0.34 }, uGrain: { value: 0.5 }, uFilm: { value: 0.35 }, uExposure: { value: 1.0 }
+        uCA: { value: 0.5 }, uVig: { value: 0.34 }, uGrain: { value: 0.5 }, uFilm: { value: 0.35 }, uExposure: { value: 1.0 },
+        uUnder: { value: 0 }, uUnderDepth: { value: 0 }, uCamDir: { value: new THREE.Vector3(0, 0, -1) }, uWaterCol: { value: new THREE.Color(0.05, 0.28, 0.36) },
+        // R93 写实增强全栈：B 接触阴影 + C 景深/空气透视/局部对比/高光溢色
+        uContact: { value: 0 }, uDof: { value: 0 }, uDofNear: { value: 11.0 }, uDofRange: { value: 9.0 },
+        uAerial: { value: 0 }, uClarity: { value: 0 }, uHalation: { value: 0 },
+        uCamPos: { value: new THREE.Vector3() }, uFogCol: { value: new THREE.Color(0.7, 0.8, 0.9) }, uHorCol: { value: new THREE.Color(0.85, 0.9, 0.95) }
       },
       vertexShader: vs,
       fragmentShader: [
@@ -161,6 +185,9 @@
         'uniform float uCloudOcc; uniform float uGap[16];',
         'uniform float uSharp; uniform vec2 uTexel; uniform float uSat;',
         'uniform float uAA; uniform float uSSAO; uniform float uNear; uniform float uFar; uniform float uCA; uniform float uVig; uniform float uGrain; uniform float uFilm; uniform float uExposure;',
+        'uniform float uUnder; uniform float uUnderDepth; uniform vec3 uCamDir; uniform vec3 uWaterCol;',
+        'uniform float uContact; uniform float uDof; uniform float uDofNear; uniform float uDofRange; uniform float uAerial; uniform float uClarity; uniform float uHalation;',
+        'uniform vec3 uCamPos; uniform vec3 uFogCol; uniform vec3 uHorCol;',
         'varying vec2 vUv;',
         'float luma(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }',
         'float hexSDF(vec2 p, float s){ p = abs(p); return max(dot(p, vec2(0.8660254, 0.5)), p.y) - s; }',
@@ -168,6 +195,8 @@
         'float linD(float d){ float z = d * 2.0 - 1.0; return (2.0 * uNear * uFar) / max(uFar + uNear - z * (uFar - uNear), 0.0001); }',
         // FXAA 精简版：检测亮度边缘并沿边方向做 2 次采样混合，保留锐度的同时把阶梯锯齿压平
         'vec3 sceneAA(vec2 uv){',
+        '  // R82：水下折射抖动——没入水中时画面像隔着水一样轻微起伏',
+        '  if (uUnder > 0.001) { uv += vec2(sin(uv.y * 24.0 + time * 1.9), cos(uv.x * 19.0 + time * 1.5)) * 0.0022 * uUnder; }',
         '  vec3 c = texture2D(tScene, uv).rgb;',
         '  if (uAA > 0.5) {',
         '    float lM = luma(c);',
@@ -213,10 +242,48 @@
         '  ao = mix(1.0, ao, smoothstep(0.0, 0.9, linC - 0.3));',
         '  return clamp(ao, 0.32, 1.0);',
         '}',
+        // R93[B] 接触阴影：短半径、近距、细深度差——让脚边/台阶/墙脚/物件落地处有扎实暗部，
+        // 与大范围 SSAO（0.16~5.5m）互补，8 采样黄金角螺旋且只对 28m 内像素生效。
+        'float contactAt(vec2 uv, float dC){',
+        '  if (uContact <= 0.001) return 1.0;',
+        '  float linC = linD(dC);',
+        '  if (linC > 20.0) return 1.0;',
+        '  float rad = 0.0012 + 0.0038 * clamp(6.0 / max(linC, 1.2), 0.15, 1.0);',
+        '  float ang0 = hash12(floor(uv / max(uTexel, vec2(0.0001)))) * 6.28318;',
+        '  float occ = 0.0;',
+        '  for (int i = 0; i < 8; i++) {',
+        '    float fi = float(i);',
+        '    float ang = ang0 + fi * 2.39996;',
+        '    vec2 o = vec2(cos(ang), sin(ang) * uAspect) * rad * (0.35 + 0.65 * (fi + 0.5) / 8.0);',
+        '    float sD = texture2D(tDepth, clamp(uv + o, vec2(0.002), vec2(0.998))).x;',
+        '    if (sD >= 0.9999) continue;',
+        '    float diff = linC - linD(sD);',
+        '    if (diff > 0.02 && diff < 0.55) occ += smoothstep(0.02, 0.09, diff) * (1.0 - smoothstep(0.22, 0.55, diff));',
+        '  }',
+        '  float ao = 1.0 - (occ / 8.0) * 1.30;',
+        '  return clamp(ao, 0.56, 1.0);',
+        '}',
+        // R93[C] 景深：只对 35~220m 远景做 2 采样柔焦，并用「色差上限」把邻域色渗限制在 ±14%，
+        // 避免窗框/屋檐被邻近草地染绿、近景地面被压黑（同时把合成 pass 的采样开销砍到近乎为零）
+        'vec3 dofAt(vec2 uv, float coc, float lin){',
+        '  if (uDof <= 0.001 || coc < 0.55 || lin < 35.0 || lin > 220.0) return texture2D(tScene, uv).rgb;',
+        '  vec3 c0 = texture2D(tScene, uv).rgb;',
+        '  float rad = min(coc, 0.7) * uDof * 0.0018;',
+        '  vec2 o1 = vec2(rad, rad * 0.6) * uAspect;',
+        '  vec2 o2 = vec2(-rad, rad * 0.6) * uAspect;',
+        '  vec3 avg = (texture2D(tScene, clamp(uv + o1, vec2(0.002), vec2(0.998))).rgb +',
+        '              texture2D(tScene, clamp(uv + o2, vec2(0.002), vec2(0.998))).rgb) * 0.5;',
+        '  vec3 dd = clamp(avg - c0, -c0 * 0.14 - 0.01, c0 * 0.14 + 0.01);',
+        '  return c0 + dd * 0.55;',
+        '}',
         'void main(){',
         '  vec2 uv = vUv; vec2 d = uv - 0.5;',
         '  float r2 = dot(d, d);',
-        '  vec3 col = sceneAA(uv);',
+        '  float dC0 = texture2D(tDepth, uv).x;',
+        '  float lin0 = linD(dC0);',
+        '  float cocN = clamp((uDofNear - lin0) / max(uDofNear * 0.48, 2.0), 0.0, 1.0);',
+        '  float cocF = clamp((lin0 - (uDofNear + uDofRange)) / max(uDofNear + uDofRange, 12.0), 0.0, 1.0);',
+        '  vec3 col = dofAt(uv, max(cocN, cocF), lin0);',
         // 轻微色散（镜头边缘红蓝错位），强度由高级画质控制
         '  if (uCA > 0.01) {',
         '    float ca = 0.0006 * r2 * 4.0 * uCA;',
@@ -225,12 +292,71 @@
         '  }',
         // 环境光遮蔽
         '  if (uSSAO > 0.001) {',
-        '    float dC = texture2D(tDepth, uv).x;',
-        '    float ao = ssaoAt(uv, dC);',
+        '    float ao = ssaoAt(uv, dC0);',
         '    col *= mix(1.0, ao, clamp(uSSAO, 0.0, 1.0));',
+        '  }',
+        // R93[B] 接触阴影（近距精细深度差，和 SSAO 叠乘）
+        '  if (uContact > 0.001) {',
+        '    col *= mix(1.0, contactAt(uv, dC0), uContact);',
         '  }',
         '  vec3 bl = texture2D(tBloom, uv).rgb;',
         '  col += bl * bloom;',
+        // R93[C] 高光 halation（暖色溢光）与空气透视（远景色彩向大气色靠拢，与 scene.fog 协同）
+        '  if (uHalation > 0.001) {',
+        '    float hl = max(0.0, luma(bl) - 0.14);',
+        '    col += vec3(1.0, 0.64, 0.38) * hl * 0.34 * uHalation;',
+        '  }',
+        '  if (uAerial > 0.001 && lin0 > 45.0) {',
+        '    float tA = clamp((lin0 - 45.0) / 420.0, 0.0, 1.0);',
+        '    float hA = clamp((uCamPos.y - 3.0) / 80.0, 0.0, 1.0);',
+        '    vec3 airCol = mix(uFogCol, uHorCol, 0.45 + 0.35 * hA);',
+        '    float kA = tA * tA * (0.22 - 0.08 * hA) * uAerial * (1.0 - uUnder);',
+        '    col = mix(col, mix(vec3(luma(col)), airCol, 0.72), kA);',
+        '  }',
+        '  // ---------- R82：水下质感（Complementary 风格）：按深度吸收 + 水体散射雾 + 焦散 + Snell 亮窗 + 悬浮微粒 ----------',
+        '  if (uUnder > 0.001) {',
+        '    float dSu = texture2D(tDepth, uv).x;',
+        '    float linU = linD(dSu);',
+        '    float distU = clamp(linU, 0.0, 120.0);',
+        '    vec3 absorb = exp(-distU * vec3(0.140, 0.040, 0.026));',
+        '    col *= mix(vec3(1.0), absorb, uUnder);',
+        '    float fogU = 1.0 - exp(-distU * (0.070 + 0.030 * clamp(linU * 0.1, 0.0, 2.0)));',
+        '    vec3 wc = uWaterCol * (1.0 - 0.45 * smoothstep(0.0, 28.0, uUnderDepth));',
+        '    col = mix(col, wc, fogU * uUnder * 0.94);',
+        // R89：焦散从「全屏大块白斑」改成「低头看近处沙底时的细碎光纹」（旧版 7.5 频率 + 0.30 强度，水下满屏糊白）
+        '    vec2 cpU = uv * vec2(uAspect, 1.0) * 15.0 + vec2(time * 0.20, -time * 0.15);',
+        '    float cU = sin(cpU.x + sin(cpU.y * 1.3 + time * 0.9) * 1.6) * sin(cpU.y * 1.2 + sin(cpU.x * 1.1 - time * 0.7) * 1.7);',
+        '    cU = pow(clamp(cU * 0.5 + 0.5, 0.0, 1.0), 6.0);',
+        '    float cFade = (1.0 - smoothstep(5.0, 26.0, distU)) * (1.0 - 0.8 * smoothstep(0.0, 14.0, uUnderDepth));',
+        '    float downU = smoothstep(0.05, 0.42, -uCamDir.y);',
+        '    col += uSunColor * cU * 0.11 * cFade * downU * uUnder * clamp(uWaterCol.g * 5.0, 0.15, 1.0);',
+        '    float upU = clamp(uCamDir.y, 0.0, 1.0);',
+        '    col += vec3(0.55, 0.86, 0.96) * pow(upU, 5.0) * 0.22 * uUnder;',
+        '    vec2 mu = (uv + vec2(time * 0.011, -time * 0.008)) * 90.0;',
+        '    float mote = step(0.994, hash12(floor(mu))) * smoothstep(0.5, 1.0, 1.0 - length(fract(mu) - 0.5) * 2.0);',
+        '    col += vec3(0.45, 0.72, 0.78) * mote * 0.35 * uUnder * max(uSunVis, 0.25);',
+        '    col = mix(col, col * vec3(0.90, 0.99, 1.06), uUnder);',
+        // R88：水下气泡（按列上升的亮环）+ 近水面时的波浪水线（镜头刚没入 / 快浮出时横贯视野）
+        '    {',
+        '      vec2 bp = uv * vec2(uAspect, 1.0);',
+        '      float bxi = floor(bp.x * 22.0);',
+        '      float bh = hash12(vec2(bxi, 3.7));',
+        '      float bph = fract(bh + time * (0.045 + 0.05 * bh));',
+        '      float by = bph * 1.25 - 0.12;',
+        '      float bx = (bxi + 0.5 + 0.34 * sin(bh * 37.0 + time * 1.3 + bph * 9.0)) / 22.0;',
+        '      float bd = length(vec2(bp.x - bx, bp.y - by));',
+        '      float br = 0.006 + 0.008 * fract(bh * 7.31);',
+        '      float bub = smoothstep(br, br * 0.5, bd) * (0.25 + 0.75 * smoothstep(0.0, br * 0.8, bd)) * step(0.58, fract(bh * 13.7));',
+        '      col += vec3(0.62, 0.86, 0.94) * bub * 0.34 * uUnder * max(uSunVis, 0.3);',
+        '    }',
+        '    float wlK = smoothstep(0.62, 0.02, uUnderDepth) * uUnder;',
+        '    if (wlK > 0.001) {',
+        '      float wlY = 0.5 + uCamDir.y * 0.85 + sin(uv.x * 17.0 + time * 2.1) * 0.014 + sin(uv.x * 33.0 - time * 1.6) * 0.006;',
+        '      float wlD = abs(uv.y - wlY);',
+        '      float wl = (smoothstep(0.016, 0.0, wlD) * 0.75 + smoothstep(0.11, 0.0, wlD) * 0.25) * wlK;',
+        '      col = mix(col, vec3(0.72, 0.90, 0.95), wl * 0.55);',
+        '    }',
+        '  }',
         // ---------- 丁达尔效应：屏幕空间径向体积光（朝太阳方向累积被遮挡的亮部 → 建筑/树/云间自然漏出光柱） ----------
         '  float lum0 = luma(col);',
         '  float godStrong = clamp(uGod * 1.15 - 1.0, 0.0, 0.95);',
@@ -254,16 +380,23 @@
         '    float streak = 0.50 + 0.74 * sn;',
         // 前景遮挡：楼/树/近景云块在「像素→太阳」连线上挡住光线的一段段减光（13 步抖动采样）
         '    float jit = fract(sin(dot(uv * vec2(uAspect, 1.0), vec2(12.9898, 78.233))) * 43758.5453);',
+        // R74：光柱遮挡采样分级——太阳附近（distS ≤ 0.9，真正看得出光柱的区域）保持原 13 步；外圈降到 6 步；
+        // 更远处 reach < 0.035 光柱本身已衰减到看不见，整段 13 次纹理采样直接跳过（多数像素不再采样）
+        '    float reach = exp(-distS * 1.65) * smoothstep(0.004, 0.05, distS);',
         '    float occ = 0.0;',
-        '    for (int i = 0; i < 13; i++) {',
-        '      float fi = float(i);',
-        '      vec2 sp = mix(uv, uSun, (fi + jit) / 13.0);',
-        '      float li = luma(texture2D(tScene, clamp(sp, vec2(0.004), vec2(0.996))).rgb);',
-        '      occ += max(0.46 - li, 0.0) * (1.0 - fi * 0.045);',
+        '    if (reach > 0.035) {',
+        '      float nS = distS > 0.9 ? 6.0 : 13.0;',
+        '      for (int i = 0; i < 13; i++) {',
+        '        float fi = float(i);',
+        '        if (fi >= nS) break;',
+        '        vec2 sp = mix(uv, uSun, (fi + jit) / nS);',
+        '        float li = luma(texture2D(tScene, clamp(sp, vec2(0.004), vec2(0.996))).rgb);',
+        '        occ += max(0.46 - li, 0.0) * (1.0 - fi * 0.045);',
+        '      }',
+        '      occ *= 13.0 / nS;',
         '    }',
         '    float openF = clamp(1.0 - occ * 2.2, 0.08, 1.0);',
         '    float haze = exp(-distS * 0.55);',
-        '    float reach = exp(-distS * 1.65) * smoothstep(0.004, 0.05, distS);',
         '    float cloudBoost = 0.24 + 0.85 * clamp(uCloudOcc, 0.0, 1.0);',
         '    float visG = clamp(uSunVis * 0.70 + uCloudOcc * 0.70 + godStrong * 0.4, 0.0, 1.0);',
         '    float shaft = gap * streak * openF * reach * cloudBoost * visG;',
@@ -300,31 +433,41 @@
         '  if (uHex > 0.001) {',
         '    vec2 axis = vec2(0.5) - uSun;',
         '    float gv = smoothstep(0.0, 0.12, uv.x) * smoothstep(0.0, 0.12, 1.0 - uv.x) * smoothstep(0.0, 0.12, uv.y) * smoothstep(0.0, 0.12, 1.0 - uv.y);',
-        '    for (int i = 0; i < 9; i++) {',
-        '      float fi = float(i);',
-        '      float k = 0.5 + fi * 0.31;',
-        '      vec2 g = uSun + axis * (k * 2.0);',
-        '      float sz = 0.013 + fi * 0.0050 + 0.0028 * mod(fi, 2.0);',
-        '      vec2 gp = (uv - g) * vec2(uAspect, 1.0);',
-        '      float hd = hexSDF(gp, sz);',
-        '      float fill = smoothstep(0.008, -0.008, hd);',
-        '      float ring = smoothstep(0.0062, 0.0, abs(hd + 0.004));',
-        '      float rim = smoothstep(-0.015, 0.0, hd) * (1.0 - smoothstep(0.0, 0.010, hd));',
-        '      vec3 pal = 0.5 + 0.5 * cos(fi * 1.45 + vec3(0.0, 2.094, 4.188));',
-        '      pal = mix(pal, vec3(1.0, 0.86, 0.6), 0.35);',
-        '      float bright = (1.0 - smoothstep(0.0, 0.55, dot(texture2D(tScene, clamp(uv, vec2(0.002), vec2(0.998))).rgb, vec3(0.299, 0.587, 0.114))));',
-        '      float alpha = (fill * 0.085 + ring * 0.42 + rim * 0.16) * (1.0 - fi * 0.072) * (0.68 + 0.32 * bright);',
-        '      vec3 gc = mix(pal, uSunColor, 0.25);',
-        '      col += gc * alpha * gv * uSunVis * uHex;',
-        '    }',
-        '    for (int j = 0; j < 3; j++) {',
-        '      float fj = float(j);',
-        '      vec2 g2 = uSun + axis * (1.25 + fj * 0.62);',
-        '      vec2 q = (uv - g2) * vec2(uAspect, 1.0);',
-        '      float hd2 = hexSDF(q, 0.011 + fj * 0.004);',
-        '      float a2 = smoothstep(0.005, -0.005, hd2) * 0.24;',
-        '      vec3 p2 = 0.5 + 0.5 * cos(fj * 2.2 + vec3(0.0, 2.094, 4.188));',
-        '      col += mix(p2, vec3(1.0, 0.9, 0.72), 0.5) * a2 * gv * uSunVis * uHex;',
+        // R74 性能：12 个鬼影全部落在「太阳 → 屏幕中心 → 对侧延伸 6 倍」这条线上（半宽 ≤ 0.075 的带状区）。
+        // 先算像素到这条线段的距离，带外像素直接跳过整套鬼影计算；带内把场景亮度采样提到循环外（原来 9 个鬼影各采一次）。
+        '    vec2 pAs = vec2(uv.x * uAspect, uv.y);',
+        '    vec2 sAs = vec2(uSun.x * uAspect, uSun.y);',
+        '    vec2 cAs = vec2(0.5 * uAspect, 0.5);',
+        '    vec2 aAx = cAs - sAs;',
+        '    float aT = clamp(dot(pAs - sAs, aAx) / max(dot(aAx, aAx), 1e-5), 0.92, 6.05);',
+        '    float aD = length(pAs - (sAs + aAx * aT));',
+        '    if (aD < 0.095) {',
+        '      float bright = 1.0 - smoothstep(0.0, 0.55, luma(texture2D(tScene, clamp(uv, vec2(0.002), vec2(0.998))).rgb));',
+        '      for (int i = 0; i < 9; i++) {',
+        '        float fi = float(i);',
+        '        float k = 0.5 + fi * 0.31;',
+        '        vec2 g = uSun + axis * (k * 2.0);',
+        '        float sz = 0.013 + fi * 0.0050 + 0.0028 * mod(fi, 2.0);',
+        '        vec2 gp = (uv - g) * vec2(uAspect, 1.0);',
+        '        float hd = hexSDF(gp, sz);',
+        '        float fill = smoothstep(0.008, -0.008, hd);',
+        '        float ring = smoothstep(0.0062, 0.0, abs(hd + 0.004));',
+        '        float rim = smoothstep(-0.015, 0.0, hd) * (1.0 - smoothstep(0.0, 0.010, hd));',
+        '        vec3 pal = 0.5 + 0.5 * cos(fi * 1.45 + vec3(0.0, 2.094, 4.188));',
+        '        pal = mix(pal, vec3(1.0, 0.86, 0.6), 0.35);',
+        '        float alpha = (fill * 0.085 + ring * 0.42 + rim * 0.16) * (1.0 - fi * 0.072) * (0.68 + 0.32 * bright);',
+        '        vec3 gc = mix(pal, uSunColor, 0.25);',
+        '        col += gc * alpha * gv * uSunVis * uHex;',
+        '      }',
+        '      for (int j = 0; j < 3; j++) {',
+        '        float fj = float(j);',
+        '        vec2 g2 = uSun + axis * (1.25 + fj * 0.62);',
+        '        vec2 q = (uv - g2) * vec2(uAspect, 1.0);',
+        '        float hd2 = hexSDF(q, 0.011 + fj * 0.004);',
+        '        float a2 = smoothstep(0.005, -0.005, hd2) * 0.24;',
+        '        vec3 p2 = 0.5 + 0.5 * cos(fj * 2.2 + vec3(0.0, 2.094, 4.188));',
+        '        col += mix(p2, vec3(1.0, 0.9, 0.72), 0.5) * a2 * gv * uSunVis * uHex;',
+        '      }',
         '    }',
         '  }',
         '  }',
@@ -350,6 +493,10 @@
         '  vec3 loS = col * 12.92;',
         '  vec3 hiS = 1.055 * pow(max(col, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;',
         '  col = mix(loS, hiS, step(vec3(0.0031308), col));',
+        // R93[C] 电影 S 曲线：温和拉开明暗层次，保留高光细节不死白
+        '  if (uClarity > 0.001) {',
+        '    col = mix(col, smoothstep(0.0, 1.0, col), 0.26 * uClarity);',
+        '  }',
         '  col *= 1.0 - uVig * smoothstep(0.26, 0.92, length(d * vec2(1.12, 1.0)));',
         '  float g = fract(sin(dot(uv * vec2(1234.5, 5678.9), vec2(12.9898, 78.233))) * 43758.5453);',
         '  col += (g - 0.5) * 0.005 * uGrain * 2.0;',
@@ -371,22 +518,32 @@
     // 4K/超宽屏把 3D 画布上限压到 2560 宽（UI 是 DOM 不受影响），像素量直接砍一半以上
     var wCap = Math.min(1, 2560 / Math.max(1, w));
     var prR = E.profile || {};
-    // 超高 = 1.25x 超采样（锐利清晰）；高 1.0；中 0.85；低 0.62（偏糊，省性能）
-    // R68：核显（Radeon 610M / UHD 630 级）手选超高时不再叠 1.25x 超采样——那等于白烧 56% 像素，
-    // 后处理（泛光/丁达尔/六边形鬼影）在这类 GPU 上是纯填充率黑洞。保持 1.0x + 后面的几档节省。
-    var qK = E.quality === 'ultra' ? (prR.weak ? 1.0 : 1.25) : (E.quality === 'high' ? 1.0 : (E.quality === 'medium' ? 0.85 : 0.62));
+    // 高 1.0；中 0.85；低 0.62（偏糊，省性能）
+    // R74 性能：超高不再在 dpr 里叠 1.25× 超采样——那等于凭空多烧 56% 像素（1080p 下场景/合成 RT 都到 2400×1350，
+    // 2K/4K 屏更是 3200×1800 起），独显在 2K/4K 屏上会被填充率直接拖到 50 帧上下。
+    // 改回原生分辨率渲染 + FXAA + 锐化（观感几乎无损）；要更锐利的用户仍可在 设置→高级画质 手动开 SSAA 1.5×。
+    var qK = E.quality === 'medium' ? 0.85 : (E.quality === 'low' ? 0.62 : 1.0);
     // R37：无 GPU / 手机端也能开任意档位（含超高），内部像素预算按设备缩放，并交给自适应阶梯保帧率
     // R59：核显轻薄本（weak）按 0.85 缩放像素预算——UHD 630 这类核显填充率撑不起全分辨率超高/高画质
-    var devK = prR.software ? 0.62 : (prR.mobile ? 0.82 : (prR.weak ? 0.85 : 1.0));
+    // R83b：核显（weak）跑超高/高时再压一档像素预算——610M 级核显填充率撑不起 0.85×全分辨率后处理，
+    // 实测 9~18fps；0.72×0.85 后处理 RT 有效像素约 ×0.68，观感仍明显强于均衡档（0.82×0.85 直出无后期细节损失）
+    var devK = prR.software ? 0.62 : (prR.mobile ? 0.82 : (prR.weak ? ((E.quality === 'ultra' || E.quality === 'high') ? 0.72 : 0.85) : 1.0));
     var dpr = Math.min(window.devicePixelRatio || 1, wCap) * qK * (E.settings.resScale || 1.0) * devK;
+    // R74：像素预算——超高在独显上最多渲染 3.7M 像素/帧（≈2560×1440 原生）。2K 以上/超宽屏/4K 超出时按比例收内部比例，
+    // 宁可轻微上采样也不让帧率掉出 60（UI 是 DOM，不受影响）。
+    if (!prR.weak && !prR.software && !prR.mobile && E.quality === 'ultra') {
+      var px0 = w * h * dpr * dpr;
+      var PXBUDGET = 3.7e6;
+      if (px0 > PXBUDGET) dpr *= Math.sqrt(PXBUDGET / px0);
+    }
     E._dpr = dpr;
     E.renderer.setPixelRatio(dpr);
     E.renderer.setSize(w, h, false);
     if (E.camera) { E.camera.aspect = w / h; E.camera.updateProjectionMatrix(); }
     if (E.post && E.post.ready) {
       var pw = Math.max(4, Math.floor(w * dpr)), ph = Math.max(4, Math.floor(h * dpr));
-      // 场景 RT：超高 1.0x 原生（锐利）、高 0.92x、中 0.85x；高级画质里的「超采样倍率」再乘进来（相当于 SSAA）
-      var rtK = E.quality === 'ultra' ? 1.0 : (E.quality === 'high' ? 0.92 : 0.85);
+      // 场景 RT：超高 1.0x 原生（锐利）、高 0.92x、中 0.85x；核显超高压到 0.85x 省填充率；高级画质里的「超采样倍率」再乘进来（相当于 SSAA）
+      var rtK = E.quality === 'ultra' ? (prR.weak ? 0.85 : 1.0) : (E.quality === 'high' ? 0.92 : 0.85);
       var ssK = (E.quality === 'low' || !E.settings.post) ? 1.0 : Math.max(1.0, Math.min(1.5, E.settings.ssaa || 1.0));
       var sw = Math.max(4, Math.floor(pw * rtK * ssK)), sh2 = Math.max(4, Math.floor(ph * rtK * ssK));
       E.post.rtScene.setSize(sw, sh2);
@@ -398,7 +555,19 @@
     }
   };
 
-  E.setQuality = function (q) {
+  var _potKeys = ['post', 'ssaa', 'resScale', 'viewDist', 'bloom', 'god', 'flare', 'ssao', 'sharp', 'ca', 'vig', 'film', 'grain', 'textures', 'hiWater', 'shadows', 'realism'];
+  var _potForced = { post: false, ssaa: 1.0, resScale: 0.5, viewDist: 350, bloom: 0, god: 0, flare: 0, ssao: 0, sharp: 0, ca: 0, vig: 0, film: 0, grain: 0.12, textures: false, hiWater: false, shadows: false, realism: 0 };
+  // R83：画质预设真正下发全套开关。R82 以前 setQuality 只改 E.quality 字符串，
+  // 不碰 post / shadows / hiWater / textures / resScale / viewDist 等设置，
+  // 于是「手动全关后点超高」几乎什么都没打开，最低/最高画质帧率几乎一样。
+  // 仅在设置页主动点预设时 applyPreset=true；启动读档与自动降档都传 false，保留玩家微调。
+  var _qPresets = {
+    low:    { post: false, resScale: 0.65, viewDist: 350,  shadows: false, hiWater: false, textures: true, horizon: true, horizonDist: 2200, bloom: 0.35, god: 0.45, flare: 0.4, ssao: 0,    ca: 0,    grain: 0.12, sharp: 0,    ssaa: 1.0, aa: 'fxaa', rainbow: false, hex: false, film: 0.2,  sat: 1.0,  realism: 0 },
+    medium: { post: true,  resScale: 0.82, viewDist: 720,  shadows: true,  hiWater: true,  textures: true, horizon: true, horizonDist: 3200, bloom: 0.5,  god: 0.7,  flare: 0.7, ssao: 0,    ca: 0.15, grain: 0.16, sharp: 0.3,  ssaa: 1.0, aa: 'fxaa', rainbow: true,  hex: true,  film: 0.3,  sat: 1.04, realism: 1 },
+    high:   { post: true,  resScale: 1.0,  viewDist: 720,  shadows: true,  hiWater: true,  textures: true, horizon: true, horizonDist: 3200, bloom: 0.7,  god: 1.0,  flare: 1.0, ssao: 0.45, ca: 0.25, grain: 0.3,  sharp: 0.55, ssaa: 1.0, aa: 'fxaa', rainbow: true,  hex: true,  film: 0.35, sat: 1.08, realism: 2 },
+    ultra:  { post: true,  resScale: 1.0,  viewDist: 1400, shadows: true,  hiWater: true,  textures: true, horizon: true, horizonDist: 4200, bloom: 0.7,  god: 1.0,  flare: 1.0, ssao: 0.65, ca: 0.25, grain: 0.3,  sharp: 0.55, ssaa: 1.0, aa: 'fxaa', rainbow: true,  hex: true,  film: 0.35, sat: 1.08, realism: 2 }
+  };
+  E.setQuality = function (q, applyPreset) {
     // R37：允许任意设备手动选任意画质（含无 GPU 开超高）；卡顿时自适应阶梯会自动保帧率，不再强制锁死档位
     try {
       if (E.profile && E.profile.software && q === 'ultra' && XF.ui && XF.ui.hud) XF.ui.hud.toast('已尝试超高画质：无独显时帧率不足会自动逐级降档保 30 帧');
@@ -407,21 +576,47 @@
     // R63：「极简」一键档——弱机/云主机救急，等于把用户手动关十几个开关的结果一次做到位
     if (q === 'potato') {
       var stP = E.settings;
-      stP.post = false; stP.ssaa = 1.0; stP.resScale = 0.9; stP.viewDist = 350;
-      stP.bloom = 0; stP.god = 0; stP.flare = 0; stP.ssao = 0; stP.sharp = 0; stP.ca = 0; stP.vig = 0; stP.film = 0; stP.grain = 0.12;
-      stP.textures = false; stP.hiWater = false; stP.shadows = false;
+      if (!E._potatoPrev) { var _pv0 = E._potatoPrev = {}; for (var _pi = 0; _pi < _potKeys.length; _pi++) _pv0[_potKeys[_pi]] = stP[_potKeys[_pi]]; }
+      // R82：resScale 0.9 让极简档内部像素比高画质（0.85×0.92）还高、还关着后期，越省越慢——改为 0.5
+      for (var _pj = 0; _pj < _potKeys.length; _pj++) { var _pk = _potKeys[_pj]; stP[_pk] = _potForced[_pk]; }
       E.renderer.shadowMap.enabled = false;
       if (XF.sky && XF.sky.sun) XF.sky.sun.castShadow = false;
       try { if (XF.pbr && XF.pbr.setEnabled) XF.pbr.setEnabled(false); else if (XF.world && XF.world.pbr && XF.world.pbr.setEnabled) XF.world.pbr.setEnabled(false); } catch (eP) { }
       if (E._perf) { E._perf.acc = 0; E._perf.n = 0; E._perf.good = 0; E._perf.cool = 0; E._perf.level = 0; }
-      E._perfBase = { post: false, sh: false, rs: 0.9, q: 'potato', vd: 350, ssaa: 1.0 };
+      E._perfBase = { post: false, sh: false, rs: 0.5, q: 'potato', vd: 350, ssaa: 1.0, hiW: false };
+      E._potatoOn = true;
       if (XF.ui && XF.ui.hud && XF.ui.hud.toast) XF.ui.hud.toast('已切到极简档：阴影/后期/写实材质全部关闭、低分辨率 + 350m 视距（手动锁定，可在设置改回）');
+    } else if (E._potatoOn) {
+      // R82：从极简档切回别的档位时，把极简档强改的设置 / 阴影 / PBR 恢复回来（以前切回高画质阴影还是关的）
+      E._potatoOn = false;
+      var stR = E.settings, _pv = E._potatoPrev; E._potatoPrev = null;
+      if (_pv) { for (var _pr = 0; _pr < _potKeys.length; _pr++) { var _rk = _potKeys[_pr]; if (stR[_rk] === _potForced[_rk]) stR[_rk] = _pv[_rk]; } }
+      E._perfBase = null;
+      if (stR.shadows !== false && !(E.profile && (E.profile.software || E.profile.mobile))) E.renderer.shadowMap.enabled = true;
+      if (stR.textures !== false) { try { if (XF.pbr && XF.pbr.setEnabled && XF.pbr._enabled === false) XF.pbr.setEnabled(true); } catch (ePr) { } }
+    }
+    if (applyPreset && _qPresets[q]) {
+      var stP2 = E.settings, pr2 = _qPresets[q];
+      for (var _pk2 in pr2) if (Object.prototype.hasOwnProperty.call(pr2, _pk2)) stP2[_pk2] = pr2[_pk2];
+      E.renderer.shadowMap.enabled = !!stP2.shadows;
+      E.renderer.shadowMap.type = (q === 'ultra' || q === 'high') ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+      if (XF.sky && XF.sky.sun) XF.sky.sun.castShadow = !!stP2.shadows;
+      try { if (XF.pbr && XF.pbr.setEnabled) XF.pbr.setEnabled(stP2.textures !== false); } catch (eP2) { }
+      // R83b：核显（含 610M 级）超高/高关 SSAO（12 采样全屏深度采样是合成 pass 最贵的一项），超高视距 1400→1000
+      if (E.profile && E.profile.weak && (q === 'ultra' || q === 'high')) { stP2.ssao = 0; if (q === 'ultra') stP2.viewDist = Math.min(stP2.viewDist, 1000); }
+      // R93：核显/移动端写实增强上限降到「标准」档，避免 DoF + 接触阴影 + 微观材质叠满拖垮
+      if (E.profile && (E.profile.weak || E.profile.mobile || E.profile.software)) stP2.realism = Math.min(stP2.realism || 0, E.profile.software ? 0 : 1);
+      if (E._perf) { E._perf.acc = 0; E._perf.n = 0; E._perf.good = 0; E._perf.cool = 0; E._perf.level = 0; }
+      E._perfBase = null; E._perfFx = 1; E._perfShCad = 1;
     }
     if (E._perf && E._perfBase) E._perfBase.q = q;
     var _dd = document.documentElement; if (_dd && _dd.classList) _dd.classList[q === 'ultra' ? 'add' : 'remove']('is-ultra');
     E.resize();
     if (XF.sky && XF.sky.applyQuality) XF.sky.applyQuality(q);
     if (XF.realism && XF.realism.applyQuality) XF.realism.applyQuality(q);
+    if (XF.realismPro && XF.realismPro.applyQuality) XF.realismPro.applyQuality(q);
+    // R82：画质切换立即重算视距剔除（farcull 平时 4 帧一跑且靠相机移动判定）
+    try { var _Fc = XF.core && XF.core.farcull; if (_Fc) _Fc._lx = undefined; } catch (eFc) { }
   };
 
   E.register = function (fn) { E.updaters.push(fn); };
@@ -535,11 +730,38 @@
     cu.uAspect.value = E.camera.aspect || (16 / 9);
     // R29：太阳不在画面/被云挡/被建筑挡时，uGod 与 uFlare 直接归零，合成 shader 整段跳过 18 步体积光与 10 个光斑
     var st = E.settings, prf = E.profile || {}, q = E.quality;
+    // ---------- R82：水下检测（泳池 / 近岸海水 / 海面以下）→ 驱动水下后处理 + 海面仰视 ----------
+    var cpos = E.camera.position, _sub = 0, _depth = 0;
+    var _wb = null;
+    try { if (XF.world && XF.world.water && XF.world.water.probe) _wb = XF.world.water.probe(cpos.x, cpos.z, cpos.y); } catch (eW) { _wb = null; }
+    if (_wb && cpos.y < _wb.surface - 0.08) { _sub = 1; _depth = _wb.surface - cpos.y; }
+    else if (!_wb) {
+      var _T = XF.world && XF.world.terrain;
+      if (_T && _T.SEA_Y !== undefined && cpos.y < _T.SEA_Y - 0.12) {
+        var _th = _T.heightAt ? _T.heightAt(cpos.x, cpos.z) : 99;
+        if (_th < cpos.y) { _sub = 1; _depth = _T.SEA_Y - cpos.y; }
+      }
+    }
+    E._underK = (E._underK || 0) + (_sub - (E._underK || 0)) * Math.min(1, (dt || 0.016) * 9);
+    if (E._underK < 0.002) E._underK = 0;
+    var _uk = E._underK;
+    cu.uUnder.value = _uk;
+    cu.uUnderDepth.value = _depth;
+    var _ud = E._uDir || (E._uDir = new THREE.Vector3());
+    E.camera.getWorldDirection(_ud);
+    cu.uCamDir.value.copy(_ud);
+    if (_uk > 0.001) {
+      var _sk = XF.sky && XF.sky.state, _fc = _sk && _sk.fogColor;
+      var _dayU = _sk ? XF.util.clamp((_sk.sunIntensity === undefined ? 1 : _sk.sunIntensity) * 0.8 + 0.15, 0.12, 1.2) : 0.9;
+      // R89：水体散射色压暗成深海青蓝（旧版接近亮天蓝，水下像泡在泳池里）
+      if (_fc) cu.uWaterCol.value.setRGB((0.010 + _fc.r * 0.045) * _dayU, (0.048 + _fc.g * 0.105) * _dayU, (0.075 + _fc.b * 0.135) * _dayU);
+    }
+    var _air = 1 - _uk;   // 水下没有空气里的丁达尔/星芒/光斑
     var svOn = so.vis > 0.004 ? 1 : 0;
-    cu.uGod.value = svOn * (st.god !== undefined ? st.god : 1.0) * (E._perfFx === undefined ? 1 : E._perfFx);
-    cu.uFlare.value = svOn * (st.flare !== undefined ? st.flare : 1.0) * (E._perfFx === undefined ? 1 : E._perfFx);
-    cu.uRainbow.value = svOn * (st.rainbow !== false ? 1.0 : 0.0) * (E._perfFx === undefined ? 1 : E._perfFx);
-    cu.uHex.value = svOn * (st.hex !== false ? 1.0 : 0.0) * (E._perfFx === undefined ? 1 : E._perfFx);
+    cu.uGod.value = svOn * (st.god !== undefined ? st.god : 1.0) * (E._perfFx === undefined ? 1 : E._perfFx) * _air;
+    cu.uFlare.value = svOn * (st.flare !== undefined ? st.flare : 1.0) * (E._perfFx === undefined ? 1 : E._perfFx) * _air;
+    cu.uRainbow.value = svOn * (st.rainbow !== false ? 1.0 : 0.0) * (E._perfFx === undefined ? 1 : E._perfFx) * _air;
+    cu.uHex.value = svOn * (st.hex !== false ? 1.0 : 0.0) * (E._perfFx === undefined ? 1 : E._perfFx) * _air;
     // R73：云隙光柱输入——太阳被云遮挡程度 + 太阳周围 16 方位云隙开度
     cu.uCloudOcc.value = (XF.sky && XF.sky.state && XF.sky.state.cloudSun) || 0;
     if (XF.sky && XF.sky.gapMask) cu.uGap.value = XF.sky.gapMask;
@@ -561,6 +783,30 @@
     cu.uSSAO.value = post.hasDepth ? (st.ssao !== undefined ? st.ssao : 0.65) * aoQ * fxQ : 0.0;
     cu.tDepth.value = post.hasDepth ? post.rtScene.depthTexture : post.dummyDepth;
     cu.uNear.value = E.camera.near || 0.5; cu.uFar.value = E.camera.far || 4200;
+    // R93[B/C] 写实增强参数下发（独立细项开关，全部随 _perfFx 与自适应降档收敛）
+    var rk = st.realism || 0;
+    var rkf = (rk >= 2 ? 1.0 : (rk === 1 ? 0.62 : 0)) * fxQ;
+    cu.uContact.value = post.hasDepth ? (st.realismShadow === false ? 0 : 0.62 * rkf) : 0;
+    cu.uDof.value = (st.realismDof === false ? 0 : (rk >= 2 ? 0.85 : 0.55)) * rkf;
+    cu.uAerial.value = (st.realismAerial === false ? 0 : (rk >= 2 ? 0.85 : 0.55)) * rkf;
+    cu.uClarity.value = (rk >= 2 ? 0.85 : 0.45) * rkf;
+    cu.uHalation.value = (rk >= 2 ? 0.72 : 0.38) * rkf;
+    var _foc = 11.0;
+    if (XF.player) {
+      var _p0 = XF.player;
+      if (_p0.firstPerson) _foc = 28.0;
+      else {
+        var _pd = Math.hypot(E.camera.position.x - _p0.x, E.camera.position.y - (_p0.y || 0) - 1.2, E.camera.position.z - _p0.z);
+        _foc = Math.max(7.5, Math.min(18.0, _pd + 4.0));
+      }
+    }
+    cu.uDofNear.value = _foc; cu.uDofRange.value = _foc * 1.10;
+    cu.uCamPos.value.copy(E.camera.position);
+    if (XF.sky && XF.sky.state && XF.sky.state.fogColor) {
+      var _fc3 = XF.sky.state.fogColor, _hc3 = XF.sky.state.horizonColor || _fc3;
+      cu.uFogCol.value.setRGB(Math.pow(_fc3.r, 2.2), Math.pow(_fc3.g, 2.2), Math.pow(_fc3.b, 2.2));
+      cu.uHorCol.value.setRGB(Math.pow(_hc3.r, 2.2), Math.pow(_hc3.g, 2.2), Math.pow(_hc3.b, 2.2));
+    }
     r.setRenderTarget(null);
     r.render(post.quadScene, post.quadCam);
   };
@@ -598,7 +844,7 @@
     E._perfShCad = 1; // R45：自适应阴影刷新间隔倍率
     E._perfSteps = [
       null,
-      { rs: 0.82, ss: 1.0, fx: 0.72, say: '帧率偏紧：开启动态分辨率（画质档位不变）' },
+      { hiWater: 0, rs: 0.82, ss: 1.0, fx: 0.72, say: '帧率偏紧：关闭 FFT 高级海浪 + 动态分辨率（画质档位不变）' },
       { rs: 0.70, fx: 0.52, say: '动态分辨率 70%，收敛部分后期开销' },
       { rs: 0.60, fx: 0.34, say: '动态分辨率 60%，保留材质与光影' },
       { rs: 0.52, fx: 0.18, shcad: 4, say: '动态分辨率 52%，降低阴影刷新频率' },
@@ -610,14 +856,15 @@
       { q: 'medium', say: '已切到均衡画质' },
       { rs: 0.36, say: '动态分辨率 36%' },
       { q: 'low', rs: 0.34, say: '已切到流畅画质' },
-      { rs: 0.3, say: '已启用最低渲染分辨率（保底 30 帧）' }
+      { post: 0, rs: 0.3, say: '压力过大：关闭后期处理保帧率' }
     ];
     E._perfApply = function (L) {
-      var b = E._perfBase || (E._perfBase = { post: E.settings.post, sh: E.renderer.shadowMap.enabled, rs: E.settings.resScale || 1, q: E.quality, vd: E.settings.viewDist || 720, ssaa: E.settings.ssaa || 1 });
-      var post = b.post, sh = b.sh, rs = b.rs, q = b.q, vd = b.vd, fx = 1.0, cad = 1, ssaa = b.ssaa;
+      var b = E._perfBase || (E._perfBase = { post: E.settings.post, sh: E.renderer.shadowMap.enabled, rs: E.settings.resScale || 1, q: E.quality, vd: E.settings.viewDist || 720, ssaa: E.settings.ssaa || 1, hiW: E.settings.hiWater !== false, rk: E.settings.realism || 0 });
+      var post = b.post, sh = b.sh, rs = b.rs, q = b.q, vd = b.vd, fx = 1.0, cad = 1, ssaa = b.ssaa, hiW = b.hiW, rk = b.rk || 0;
       for (var i = 1; i <= L; i++) {
         var s = E._perfSteps[i]; if (!s) continue;
         if (s.post === 0) post = false;
+        if (s.hiWater === 0) hiW = false;
         if (s.sh === 0) sh = false;
         if (s.rs !== undefined) rs = Math.min(rs, s.rs);
         if (s.ss !== undefined) ssaa = Math.min(ssaa, s.ss);
@@ -626,7 +873,10 @@
         if (s.q) { if (q === 'ultra') q = 'high'; else if (q === 'high') q = 'medium'; else if (q === 'medium') q = 'low'; }
         if (s.vd !== undefined) vd = Math.min(vd, s.vd);
       }
-      E.settings.post = post; E.settings.viewDist = vd; E.settings.resScale = rs; E.settings.ssaa = ssaa;
+      // R93：保帧阶梯优先让出写实增强（先降极致→标准，再关全套），不动玩家选的画质档位
+      if (L >= 1) rk = Math.min(rk, 1);
+      if (L >= 3) rk = 0;
+      E.settings.post = post; E.settings.viewDist = vd; E.settings.resScale = rs; E.settings.ssaa = ssaa; E.settings.hiWater = hiW; E.settings.realism = rk;
       E._perfFx = fx; E._perfShCad = cad;
       try { E.renderer.shadowMap.enabled = sh; if (XF.sky && XF.sky.sun) XF.sky.sun.castShadow = sh; } catch (eS) { }
       if (E.quality !== q) E.setQuality(q); else E.resize();
@@ -645,6 +895,8 @@
     };
     // 兼容旧读取点
     E._autoQuality = function (dt) {
+      // 真实经过秒数：不用 E.elapsed（它被 dtmax 压缩，3fps 时走 1 秒真实时间只涨 0.15）
+      E._perfReal = (E._perfReal || 0) + dt;
       if (E.settings.autoPerf === false) {
         // R62 手动挡：画质完全锁定、绝不自动改动（用户要求"调好之后不会蹦回去"）。
         // 只在帧率极低时提示一次自救方法，绝不动任何设置。
@@ -662,18 +914,19 @@
         return;
       }
       var p = E._perf;
-      // R70：启动后的着色器编译/资源上传会产生好几秒的长帧，不能计入自适应统计——
-      // 否则核显一进游戏就被连降到最低档，光影（后处理）在玩家看到画面之前就被关了。
-      if (E._frame < 300 || (E.elapsed || 0) < 8) { p.acc = 0; p.n = 0; return; }
+      // R70 的 _frame < 300 门控在 3fps 的机器上要等约 100 秒才开始降档，期间一直 3~5 帧。
+      // R81 改时间制：跳过开局 5 秒，之后开局 20 秒内只忽略 >0.6s 的着色器编译/建场景长帧（不清空已累计窗口）。
+      if (E._perfReal < 5) { p.acc = 0; p.n = 0; return; }
+      if (E._perfReal < 20 && dt > 0.6) return;
       if (p.cool > 0) { p.cool--; return; }
       p.acc += dt; p.n++;
-      if (p.acc < 2.0 && p.n < 24) return;
-      if (p.n < 5) { p.acc = 0; p.n = 0; return; }
+      if (p.acc < 1.6 && p.n < 24) return;
+      if (p.n < 4) { p.acc = 0; p.n = 0; return; }
       var avg = p.acc / p.n;
       p.acc = 0; p.n = 0; p.cool = 1;
       var toast = function (t) { if (XF.ui && XF.ui.hud && XF.ui.hud.toast) XF.ui.hud.toast(t); };
       if (avg > 0.034) {            // 低于约 30fps → 必须让路
-        var n = avg > 0.07 ? 2 : 1;  // 极卡（<15fps）一窗口降两级
+        var n = avg > 0.2 ? 3 : (avg > 0.07 ? 2 : 1);  // 极卡（<5fps）一窗口降三级，<15fps 降两级
         for (var i = 0; i < n; i++) E._perfDown(toast);
         p.good = 0;
       } else if (avg < 0.022 && p.level > 0) { // 稳定超过约 45fps 持续 8 个窗口才回升
@@ -759,8 +1012,10 @@
         }
         if (_prof) { E._profWin++; _tProf = 0; }
       }
-      // 阴影节流：R42 超高每帧更新（阴影贴着人物/太阳走，不再落后 1~2 帧导致脱节）、高 2 帧、中 3 帧、低 6 帧；开场过场每 12 帧一次
-      var shCad = (XF.game && XF.game.mode === 'opening') ? 12 : (E.quality === 'ultra' ? 1 : (E.quality === 'high' ? 2 : (E.quality === 'medium' ? 3 : 6)));
+      // 阴影节流：R74 超高改为 2 帧一刷（4096² 阴影贴图连同全部投影物每帧重画一遍，等于每帧多跑一次全场渲染；
+      // 30Hz 以上的阴影刷新在 60 帧下肉眼无感，太阳和建筑本来就静止，只有移动物差 1 帧=16ms）。
+      // 高 3 帧、中 4 帧、低 6 帧；开场过场每 12 帧一次
+      var shCad = (XF.game && XF.game.mode === 'opening') ? 12 : (E.quality === 'ultra' ? 2 : (E.quality === 'high' ? 3 : (E.quality === 'medium' ? 4 : 6)));
       if (E._perfShCad) shCad *= E._perfShCad;
       if (E.profile && E.profile.weak && shCad < 2) shCad = 2;
       try { E._frame++; if (E._frame % shCad === 0 || E._forceShadow) { E.renderer.shadowMap.needsUpdate = true; E._forceShadow = false; } E.renderFrame(dt); } catch (e2) { if (!E._rerr) { E._rerr = true; console.error('render error:', e2); } }

@@ -8,3 +8,4 @@ screenshots/
 Thumbs.db
 *.miora
 screenshots_r*/
+.tmp_probe/

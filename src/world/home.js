@@ -2072,8 +2072,26 @@
     var paveWalk = new THREE.MeshStandardMaterial({ map: U.tex(T.paveCanvas, { repeat: [1.4, 13] }), color: 0xbdb09c, roughness: 0.93 });
     var lawnBase = (M && M.grassFlat) ? M.grassFlat : std(0x8fae74, 1);
     function lawn(cx, cz, w, d, hex) {
-      if (XF.world.grass) XF.world.grass.addRect({ x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, y: 0.1, kind: 'home' });
-      var lm = lawnBase.clone(); lm.color.setHex(hex).lerp(new THREE.Color(0xdde9cb), 0.46); return bb(G, cx - w / 2, cx + w / 2, 0.02, 0.09, cz - d / 2, cz + d / 2, lm, false, true);
+      // R97：草坪矩形登记必须在 grass 模块「接线」之前就存在；XF.world.grass 此时可能还没建起来，
+      // 所以同时往 XF.world.homeLawns 留一份，grass 接城市时会一并读入。
+      var lr = { x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, y: 0.1, kind: 'home' };
+      if (XF.world.grass) XF.world.grass.addRect(lr);
+      (XF.world.homeLawns = XF.world.homeLawns || []).push(lr);
+      var lm = lawnBase.clone(); lm.color.setHex(hex).lerp(new THREE.Color(0xdde9cb), 0.46);
+      var _m = bb(G, cx - w / 2, cx + w / 2, 0.02, 0.09, cz - d / 2, cz + d / 2, lm, false, true);
+      lawnOver(cx, cz, w, d);
+      return _m;
+    }
+    // R97：住宅草坪薄板是「种草面」，bb() 会顺手把它登记成 home 硬 pad → 会让草叶判定为硬铺装而不长草。
+    // 草坪矩形（kind:'home'）已经单独登记，这里在 bb 之后把覆盖草坪的 'home' pad 顶面标记成 lawn 语义。
+    function lawnOver(cx, cz, w, d) {
+      var ps = XF.world.pads; if (!ps || !ps.length) return;
+      var x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
+      for (var i = 0; i < ps.length; i++) {
+        var p = ps[i];
+        // 覆盖范围与草坪矩形重叠的 home pad 都改成 homeLawn（≠ 要求 pad 完全包含在矩形内）
+        if (p.tag === 'home' && p.x1 > x0 + 0.05 && p.x0 < x1 - 0.05 && p.z1 > z0 + 0.05 && p.z0 < z1 - 0.05) p.tag = 'homeLawn';
+      }
     }
 
     var hx = H.hx, fx = H.ffx, ZC = H.ZC;
@@ -2333,6 +2351,10 @@
     })();
 
     // ======================= 方方家 18 号 前院 =======================
+    // R101：17 号（x -582..-538）与 18 号（x -510..-474）两院之间 x -538..-510 有条 28m 宽的草带空着，
+    // 用户「小方家附近这一大片都没有草」指的就是这里（以及两户后院之间 z 1009..1039 的同一空带）。
+    lawn(-524, (FY0 + FY1) / 2, 28, FY1 - FY0, 0x8bbb74);
+    lawn(-524, (BY0 + BY1) / 2, 28, BY1 - BY0, 0x84b46c);
     lawn(fx, (FY0 + FY1) / 2, 36, FY1 - FY0, 0x85b870);
     bb(G, fx - 1.4, fx + 1.4, 0.08, 0.12, 961, 990.2, paveWalk, false);
     bb(G, fx - 2.5, fx + 2.5, 0.08, 0.13, 986.2, 990.4, paveMat, false);
@@ -2489,11 +2511,17 @@
         var rk = new THREE.Mesh(new THREE.IcosahedronGeometry(1.0 + (qi % 3) * 0.35, 1), std(0x9a968c, 0.95)); rk.position.set(q[0], Math.max(ry2, -1.4) + 0.32, rz); rk.scale.set(1.3, 0.55, 1.0); rk.rotation.y = qi * 1.1; rk.castShadow = true; G.add(rk);
       });
     })();
+    if (XF.world.homeFx && XF.world.homeFx.init) {
+      try { XF.world.homeFx.init(scene); } catch (eHF) { console.error('homeFx init failed', eHF); }
+    }
   };
 
   H._t = 0;
   H.update = function (dt) {
     H._t += dt || 0.016;
+    if (XF.world.homeFx && XF.world.homeFx.update) {
+      try { XF.world.homeFx.update(dt || 0.016); } catch (eHU) { }
+    }
     var t = H._t * 0.12;
     var night = (window.XF.sky && XF.sky.state) ? XF.sky.state.night : 0;
     for (var i = 0; i < H.pools.length; i++) {

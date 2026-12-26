@@ -52,6 +52,9 @@
   setRole([13, 15, 30, 31, 32, 38, 41].filter(function (v) { return !ROLE[v]; }), 'park', PARK);
   setRole([4, 11, 23, 24, 26, 28, 35], 'eye', EYE);
 
+  // R101：把角色表原样暴露出去，fang.js 创建 passer 时按角色换制服（警员/消防）
+  L.ROLE = ROLE;
+
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
   function inSpan(h, a, b) { return h >= a && h < b; }
 

@@ -55,7 +55,7 @@
   RB.CV = CV; RB.shade = shade; RB.mix = mix;
 
   // ================= 顶点色几何缓冲（Float32 直写，无中间数组，建块快） =================
-  function VBuf(cap) { cap = cap || 12288; this.p = new Float32Array(cap); this.n = new Float32Array(cap); this.c = new Float32Array(cap); this.nv = 0; }
+  function VBuf(cap) { cap = cap || 12288; this.p = new Float32Array(cap); this.n = new Float32Array(cap); this.c = new Float32Array(cap); this.nv = 0; this.minx = 1e9; this.miny = 1e9; this.minz = 1e9; this.maxx = -1e9; this.maxy = -1e9; this.maxz = -1e9; }
   VBuf.prototype._grow = function () {
     // 上限保护：单块顶点数封顶 8M float（约 270 万顶点）。超过一定是有 bug 的无限写入，
     // 报错交给 RB.update 捕获 —— 那块退化成低模，绝不能每帧重试把内存吃干。
@@ -70,6 +70,10 @@
     this.p[i] = x; this.p[i + 1] = y; this.p[i + 2] = z;
     this.n[i] = nx; this.n[i + 1] = ny; this.n[i + 2] = nz;
     this.c[i] = r; this.c[i + 1] = g; this.c[i + 2] = b;
+    // R74：顺手累计包围盒——geo() 里不再对几十万顶点跑一遍 computeBoundingSphere（单次 8~15ms 冻帧）
+    if (x < this.minx) this.minx = x; if (x > this.maxx) this.maxx = x;
+    if (y < this.miny) this.miny = y; if (y > this.maxy) this.maxy = y;
+    if (z < this.minz) this.minz = z; if (z > this.maxz) this.maxz = z;
     this.nv++;
   };
   VBuf.prototype.quadRaw = function (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, hx, hy, hz, c) {
@@ -112,12 +116,28 @@
     this.quadRaw(P[a], P[a + 1], P[a + 2], P[b], P[b + 1], P[b + 2], P[d], P[d + 1], P[d + 2], P[e], P[e + 1], P[e + 2], hx, hy, hz, c);
   };
   VBuf.prototype.triCount = function () { return this.nv / 3; };
+  VBuf.prototype.reset = function () { this.nv = 0; this.minx = 1e9; this.miny = 1e9; this.minz = 1e9; this.maxx = -1e9; this.maxy = -1e9; this.maxz = -1e9; };
   VBuf.prototype.geo = function () {
-    var g = new THREE.BufferGeometry(), m = this.nv * 3;
-    g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, m), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(this.n.slice(0, m), 3));
-    g.setAttribute('color', new THREE.BufferAttribute(this.c.slice(0, m), 3));
-    g.computeBoundingSphere();
+    var m = this.nv * 3, cap = this.p.length;
+    var g = new THREE.BufferGeometry();
+    // R74：大块（用量 ≥ 容量一半）把底层大数组以 subarray 视图直接交给几何体（零拷贝），池里换一块同容量新数组
+    // （ArrayBuffer 延迟零初始化，成本≈0）；小块才 slice 到精确长度（否则复用的超大池缓冲会被小块长期占住）。
+    // 精装块收尾不再有 3×30MB 整块复制（原来单帧 20~90ms 冻帧 + 大量 GC 垃圾）。
+    var big = m * 2 >= cap;
+    g.setAttribute('position', new THREE.BufferAttribute(big ? this.p.subarray(0, m) : this.p.slice(0, m), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(big ? this.n.subarray(0, m) : this.n.slice(0, m), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(big ? this.c.subarray(0, m) : this.c.slice(0, m), 3));
+    // R74：包围球用 _v3 里累计的包围盒直接算（外接球 = 盒半对角线，略保守但足以用于视锥/远裁判定），
+    // 省掉对 2~7M 个顶点再扫一遍的 computeBoundingSphere
+    if (this.nv > 0) {
+      var cx = (this.minx + this.maxx) * 0.5, cy = (this.miny + this.maxy) * 0.5, cz = (this.minz + this.maxz) * 0.5;
+      var hx = (this.maxx - this.minx) * 0.5, hy = (this.maxy - this.miny) * 0.5, hz = (this.maxz - this.minz) * 0.5;
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), Math.sqrt(hx * hx + hy * hy + hz * hz));
+    } else {
+      g.computeBoundingSphere();
+    }
+    if (big) { this.p = new Float32Array(cap); this.n = new Float32Array(cap); this.c = new Float32Array(cap); }
+    this.reset();
     return g;
   };
 
@@ -401,8 +421,16 @@
     var uc = (o.u0 + o.u1) / 2, ww = o.u1 - o.u0, wh = o.y1 - o.y0, ym = (o.y0 + o.y1) / 2;
     // lite 分支提前到最前：跳过窗框/窗台/窗梃/窗帘所有小盒，直接落窗内缩量房间
     if (!rich) {
-      // R45 性能再砍：中距 70–350m 每扇窗只画「后墙+地板+1 件家具剪影+挂画」≈18 三角（之前 80+，单块仍 11.8 万）。
-      // 仍然是有床/衣柜/沙发/书架的暖色房间，不是黑窗/黄窗贴片；近处 <72m 仍是完整精装房。
+      // R101：用户「房子的窗户框没有渲染」——lite 分支原来把窗框/窗台/窗梃全跳过，
+      // 玩家走动时（fastMove=true 不建精装）看到的楼全是「光洞 + 玻璃片」，没有窗框。
+      // 补上：4 边外框 + 窗台 + 窗梃（每窗 6 个盒，约 72 三角，代价可以接受）。
+      var fcL = pal.frame, frL = office ? 0.07 : 0.09;
+      FS.box(frL, wh + frL, 0.26, o.u0 + frL / 2 - 0.01, ym, -0.02, fcL);
+      FS.box(frL, wh + frL, 0.26, o.u1 - frL / 2 + 0.01, ym, -0.02, fcL);
+      FS.box(ww + frL * 2, frL, 0.26, uc, o.y1 - frL / 2 + 0.01, -0.02, fcL);
+      FS.box(ww + frL * 2, frL, 0.26, uc, o.y0 + frL / 2 - 0.01, -0.02, fcL);
+      FS.box(ww + 0.34, 0.08, 0.26, uc, o.y0 - 0.04, 0.08, pal.trim);
+      if (ww > 1.2) FS.box(0.055, wh - 0.1, 0.08, uc, ym, -0.07, fcL);
       var floorYl = o.y0 - 0.15;
       var bpl = [rec.x + nx * offIn + tx * uc, floorYl, rec.z + nz * offIn + tz * uc];
       var RS = new Sink(rB, bpl[0], bpl[1], bpl[2], [tx, tz], [-nx, -nz]);
@@ -633,7 +661,7 @@
   // ================= 分块 LOD 管理 =================
   // R45 分档：0–350m 正常画质（近处 < ROOM_R 为精装窗内房间，70–350m 用缩量真实小房间）；350m 外交给遥远地平线纯色 LOD
   var CK = 76, HI_R = 350, DROP_R = 392, ROOM_R = 72;
-  var _rebuildBudget = 0, _rebuildCount = 0;
+  var _rebuildCount = 0;
   // R72：核显 / 云主机 / 手机 / 低画质收紧高模与精装房半径（350m→210m、72m→42m），
   // 远景交给低模与地平线 LOD，实景楼宇三角形负载直接砍半以上，近处观感不变。
   function radiiFor() {
@@ -642,26 +670,62 @@
     return { hi: 350, drop: 392, room: 72 };
   }
 
-  function buildHi(ck, rich) {
-    if (ck.hiBuilt && ck.hiRich === !!rich) return;
+  var _vbPool = [null, null, null];
+  // R74 性能：分帧建块。rich（精装房）整块一次建模实测 loop 51~86ms + 成网格 15~22ms = 单次冻帧 70~110ms（造 30~76 万三角）。
+  // 改为按楼栋分帧推进：每次调用最多花 budgetMs（至少完成 1 栋），进度挂在 ck._bld 上，整块建完才一次性成网格并切换 low→hi。
+  // 建块期间旧高模（或 low 模）照常显示，没有空档；一帧只承担 1 栋楼的建模（约 3~10ms），不再整块冻帧。
+  function buildHiStep(ck, rich, budgetMs) {
+    var want = !!rich;
+    if (ck.hiBuilt && ck.hiRich === want && !ck._bld) return true;
+    var job = ck._bld;
+    if (!job || job.rich !== want) {
+      ensureMats();
+      // R74：建块缓冲全局复用（同一时刻只有一个建块任务）——每次新建 3 个 65536 浮点 VBuf 是 2.4MB 垃圾，
+      // 走一圈建几十块会触发 V8 大 GC 停顿（实测单帧 150~160ms）。复用后稳态零分配（成网格那次 copy 除外）。
+      var wB0 = _vbPool[0] || (_vbPool[0] = new VBuf(65536)); wB0.reset();
+      var rB0 = _vbPool[1] || (_vbPool[1] = new VBuf(65536)); rB0.reset();
+      var gB0 = _vbPool[2] || (_vbPool[2] = new VBuf(4096)); gB0.reset();
+      job = ck._bld = { rich: want, i: 0, wB: wB0, rB: rB0, gB: gB0, loopMs: 0, steps: 0 };
+    }
+    _hiRich = want;
+    var t0 = performance.now();
+    var bad = null;
+    while (job.i < ck.recs.length) {
+      var _rec = ck.recs[job.i], _bt = performance.now();
+      try { buildBuildingHi(_rec, job.wB, job.rB, job.gB); } catch (eB) { bad = eB; break; }
+      job.i++;
+      var _bd = performance.now() - _bt;
+      if (_bd > (job.maxB || 0)) { job.maxB = _bd; job.maxRec = { style: _rec.style, w: Math.round(_rec.w || 0), d: Math.round(_rec.d || 0), h: Math.round(_rec.h || 0), fl: _rec.floors, mod: _rec.modId || '', custom: !!_rec.custom, seed: _rec.seed }; }
+      if (performance.now() - t0 >= budgetMs) break;
+    }
+    _hiRich = false;
+    job.loopMs += performance.now() - t0; job.steps++;
+    if (bad) {
+      ck._bld = null; ck.hiFail = true;
+      try { console.warn('[realbld] chunk build failed', ck.key, bad && bad.message); } catch (e2) { }
+      return true;
+    }
+    if (job.i < ck.recs.length) return false;      // 余下几栋下一帧继续
+    var t1 = performance.now();
+    var wB = job.wB, rB = job.rB, gB = job.gB, loopMs = job.loopMs, steps = job.steps;
+    var wN = wB.triCount(), rN = rB.triCount(), gN = gB.triCount(), maxB = job.maxB || 0, maxRec = job.maxRec || null;
+    // 整块建完：换下旧高模（若有），挂新网格（geo() 会把 VBuf 重置并交还池，三角数先记下来）
+    ck._bld = null;
     if (ck.hiBuilt) disposeHi(ck);
-    _hiRich = !!rich;
-    ensureMats();
-    var wB = new VBuf(65536), rB = new VBuf(65536), gB = new VBuf(4096);
-    var _t0 = performance.now();
-    for (var i = 0; i < ck.recs.length; i++) buildBuildingHi(ck.recs[i], wB, rB, gB);
-    var _t1 = performance.now();
     var grp = new THREE.Group(); grp.name = 'rb_hi_' + ck.key;
-    if (wB.p.length) { var wm = new THREE.Mesh(wB.geo(), matWall); wm.castShadow = true; wm.receiveShadow = true; wm.name = 'wall'; grp.add(wm); }
-    if (rB.p.length) { var rm = new THREE.Mesh(rB.geo(), matRoom); rm.name = 'room'; rm.castShadow = false; rm.receiveShadow = false; grp.add(rm); ck.room = rm; }
-    if (gB.p.length) { var gm = new THREE.Mesh(gB.geo(), matGlass); gm.name = 'glass'; gm.castShadow = false; gm.renderOrder = 3; grp.add(gm); }
+    if (wN > 0) { var wm = new THREE.Mesh(wB.geo(), matWall); wm.castShadow = true; wm.receiveShadow = true; wm.name = 'wall'; grp.add(wm); }
+    if (rN > 0) { var rm = new THREE.Mesh(rB.geo(), matRoom); rm.name = 'room'; rm.castShadow = false; rm.receiveShadow = false; grp.add(rm); ck.room = rm; }
+    if (gN > 0) { var gm = new THREE.Mesh(gB.geo(), matGlass); gm.name = 'glass'; gm.castShadow = false; gm.renderOrder = 3; grp.add(gm); }
     RB.scene.add(grp);
-    ck.hi = grp; ck.hiBuilt = true; ck.hiRich = !!rich; _hiRich = false;
+    ck.hi = grp; ck.hiBuilt = true; ck.hiRich = want; ck.hiFail = false;
     if (ck.lo) ck.lo.visible = false;
     RB.stats.hiBuilt++; _rebuildCount++;
-    RB.prof = { n: ck.recs.length, rich: !!rich, wTri: wB.triCount(), rTri: rB.triCount(), gTri: gB.triCount(), loop: Math.round(_t1 - _t0), mesh: Math.round(performance.now() - _t1) };
+    RB.prof = { key: ck.key, n: ck.recs.length, rich: want, wTri: wN, rTri: rN, gTri: gN, loop: Math.round(loopMs), mesh: Math.round(performance.now() - t1), steps: steps, maxB: Math.round(maxB), maxRec: maxRec };
+    return true;
   }
   function disposeHi(ck) {
+    ck._bld = null;
+    if (RB._job && RB._job.ck === ck) RB._job = null;
     if (!ck.hiBuilt) return;
     if (ck.hi) {
       ck.hi.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
@@ -671,57 +735,73 @@
     if (ck.lo) ck.lo.visible = true;
   }
 
+  var _rbLastPx = 1e9, _rbLastPz = 1e9, _rbLastT = 0;
+  var _RB_FRAME_BUDGET = 6.0;   // 每帧建块总预算（ms）。稳态只建 1 块（3~6ms）；开局一次补建几十块时也封顶在这个量级
   RB.update = function (dt) {
     var cam = XF.engine && XF.engine.camera;
     if (!cam || !RB.chunkList.length) return;
-    // R70：整块扫描降频到 ~7Hz（块距离变化很慢，原来每帧扫 676 块 + 排序 + 可能整块建高模，
-    // 实测剖析占到 13ms/帧，是全场第一 CPU 大户）。建块前先查预算，别「先建后查」把单帧拖爆。
-    RB._scanT = (RB._scanT === undefined ? 0 : RB._scanT) - (dt || 0.016);
-    if (RB._scanT > 0) return;
-    RB._scanT = 0.14;
+    var tStart = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    // R74：进行中的分帧建块每帧推进一小步（≤2.5ms，至少 1 栋楼），整块建完才切 low→hi
+    if (RB._job) {
+      var jb = RB._job;
+      try { if (buildHiStep(jb.ck, jb.rich, 2.5)) RB._job = null; }
+      catch (eJ) { try { console.warn('[realbld] chunk build failed', jb.ck.key, eJ && eJ.message); } catch (e2) { } jb.ck._bld = null; jb.ck.hiFail = true; RB._job = null; }
+    }
     var px = cam.position.x, pz = cam.position.z;
-    var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    var cand = [];
+    // R74：移动中（步行以上 / 坐车 / 传送）先建简版高模，精装房等停下来再补——
+    // 原来每进一个 76m 块就重建一次精装房（整块 70~110ms），是走路/坐车顿挫的主因。
+    var moved = Math.abs(px - _rbLastPx) + Math.abs(pz - _rbLastPz);
+    var elap = Math.max(0.004, (tStart - _rbLastT) / 1000);
+    var fastMove = (moved / elap) > 2.4;
+    _rbLastPx = px; _rbLastPz = pz; _rbLastT = tStart;
+    // 扫描 674 块只做距离计算（~0.03ms），每帧扫一次即可：建完一块下一帧立刻接最近的下一个，
+    // 不再按 0.14s 节流（否则开局补建 250 块高低模要等几十秒）
     // R34b：低模距离剔除——676 块 × 3985 个 mesh 常驻是家里 6fps 的主因。
     // 高模建好后 ck.lo 已隐藏；没建高模的远处低模也不用画（视距外）。留出 1.25 倍余量防转身露空。
     var LO_R = (XF.horizon && XF.horizon.near > 0) ? (XF.horizon.near + 12) : (Math.min(420, (XF.engine && XF.engine.settings && XF.engine.settings.viewDist) || 420) * 0.95);
     var RD = radiiFor(), HI_R2 = RD.hi * RD.hi, DROP_R2 = RD.drop * RD.drop, ROOM_R2 = RD.room * RD.room;
     var LO_R2 = LO_R * LO_R;
     var ROOM_IN2 = (RD.room - 4) * (RD.room - 4), ROOM_OUT2 = (RD.room + 16) * (RD.room + 16);
+    var best = null, bestD = 1e18, bestReb = null, bestRebD = 1e18;
     for (var i = 0; i < RB.chunkList.length; i++) {
       var ck = RB.chunkList[i];
       var dx = Math.max(0, Math.abs(px - ck.x) - ck.hw), dz = Math.max(0, Math.abs(pz - ck.z) - ck.hd);
       var d = dx * dx + dz * dz;
-      var wantRich = d < ROOM_R2;
+      var wantRich = d < ROOM_R2 && !fastMove;
       // 近处/高模已建的低模交给 hi/lo 自己的可见性；只切远处低模
       if (ck.lo && !ck.hiBuilt) {
         var vis = d < LO_R2;
         if (ck.lo.visible !== vis) ck.lo.visible = vis;
       }
       if (d < HI_R2) {
-        if (!ck.hiBuilt) cand.push({ ck: ck, d: d, rich: wantRich });
-        else if (ck.hiRich !== wantRich && ((wantRich && d < ROOM_IN2) || (!wantRich && d > ROOM_OUT2))) {
-          // 进/出精装房半径：重建该块（带滞回，避免边界反复重建）；每帧最多重建 1 块
-          if (_rebuildBudget < 1) { _rebuildBudget++; cand.push({ ck: ck, d: d, rich: wantRich, rebuild: true }); }
+        if (!ck.hiBuilt && !ck._bld && !ck.hiFail) {
+          if (d < bestD) { bestD = d; best = { ck: ck, rich: wantRich }; }
+        } else if (!ck._bld && ck.hiRich !== wantRich && ((wantRich && d < ROOM_IN2) || (!wantRich && d > ROOM_OUT2))) {
+          // 进/出精装房半径：重建该块（带滞回，避免边界反复重建）
+          if (d < bestRebD) { bestRebD = d; bestReb = { ck: ck, rich: wantRich }; }
         }
       }
-      else if (d > DROP_R2 && ck.hiBuilt) disposeHi(ck);
-    }
-    if (cand.length > 1) cand.sort(function (a, b) { return a.d - b.d; });
-    for (var j = 0; j < cand.length; j++) {
-      // 建块失败（例如分块过大 / 内存不足）不能每帧重试 —— 否则会变成「每帧一次巨额分配 + 抛异常」的死亡循环。
-      // 失败就标记一下，这一块保持低模，等玩家走远再重置。
-      // R70：开新块前先查预算——超了就留到下个扫描窗口，绝不让一帧背上两块高模
-      var nowP = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-      if (j > 0 && nowP - t0 > 7) break;
-      try { buildHi(cand[j].ck, cand[j].rich); } catch (eB) {
-        cand[j].ck.hiBuilt = true; cand[j].ck.hiFail = true; cand[j].ck.hiRich = cand[j].rich;
-        try { console.warn('[realbld] chunk build failed', cand[j].ck.key, eB && eB.message); } catch (e2) { }
+      else if (d > DROP_R2) {
+        if (ck._bld) { ck._bld = null; if (RB._job && RB._job.ck === ck) RB._job = null; }
+        else if (ck.hiBuilt) disposeHi(ck);
+        else if (ck.hiFail) ck.hiFail = false;
       }
-      var now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-      if (now - t0 > 7) break;
     }
-    _rebuildBudget = 0;
+    // 没有进行中的任务就接下一块：未建块优先（最近的），其次精装/简装切换重建。
+    // 每帧总预算 6ms：轻块（非精装，2 帧建完）可以连续接；重块（精装，一栋就 5~14ms）一帧只推进一栋。
+    var guard = 0;
+    while (!RB._job && guard++ < 3 && (typeof performance !== 'undefined' ? performance.now() : Date.now()) - tStart < _RB_FRAME_BUDGET - 2.5) {
+      var next = best || bestReb;
+      if (!next) break;
+      if (next === best) best = null; else bestReb = null;
+      RB._job = { ck: next.ck, rich: next.rich };
+      try { if (buildHiStep(next.ck, next.rich, 2.5)) RB._job = null; }
+      catch (eS) {
+        try { console.warn('[realbld] chunk build failed', next.ck.key, eS && eS.message); } catch (e2) { }
+        next.ck._bld = null; next.ck.hiFail = true; RB._job = null;
+      }
+      if (RB._job) break;   // 这帧已经用掉时间片，余下留到下帧
+    }
   };
 
   // ================= 模块注册与匹配 =================

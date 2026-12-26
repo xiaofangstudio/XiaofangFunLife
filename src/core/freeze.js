@@ -65,6 +65,9 @@
     // R67：出租车在开局 1.5s 冻结快照窗口内叫车时，车/副驾车门/司机可能被当成静态物冻住，
     // 之后一路行驶都停在原地。显式豁免。
     try { var TX = XF.game && XF.game.taxi; if (TX) { add(TX.car); add(TX.door); } } catch (e) { }
+    // R75：B1 滨海环线与 S1 云海快线大巴在开局停站窗口内静止，曾被冻结矩阵，之后只改 position 不生效（车看不见）。
+    try { var BL = XF.world && XF.world.busline; if (BL) (BL.buses || []).forEach(function (b) { add(b && b.obj); }); } catch (e) { }
+    try { var SB = XF.world && XF.world.skyBus; if (SB) (SB.buses || []).forEach(function (b) { add(b && b.obj); }); } catch (e) { }
   }
 
   function inDyn(o, dyn) { var p = o; while (p) { if (dyn.has(p)) return true; p = p.parent; } return false; }

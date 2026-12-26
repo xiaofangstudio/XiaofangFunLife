@@ -228,7 +228,7 @@
   };
   var MAP_HINT = '拖动平移 · 滚轮缩放 · 点地图设目的地';
   Mp.REGION = {
-    fang: { title: '方岛地图', sub: MAP_HINT, b: [-1265, 2880, -1010, 1530] },
+    fang: { title: '方岛地图', sub: MAP_HINT, b: [-1265, 5660, -1010, 2450] },
     kangdao: { title: '康岛地图', sub: MAP_HINT, b: [-9760, -7690, 2020, 3230] },
     sky: { title: '天空王国地图', sub: MAP_HINT, b: [3990, 19010, -3340, 7350] }
   };
@@ -427,6 +427,19 @@
       base.forEach(function (p) { names[p.name] = 1; });
       if (EX && EX.pois) EX.pois.forEach(function (p) { if (p && !names[p.name]) { names[p.name] = 1; base.push(p); } });
     }
+    // R98：导航能导到电驴租还点（用户：「导航什么的也能导航到各地的电驴点之类的」）——
+    // 把方岛/康岛的 rental.stations 以「电驴点」形式并入地图 POI（kind='rental'，可点击导航）。
+    var RL = XF.world && XF.world.rental;
+    if (RL && RL.stations && RL.stations.length) {
+      var m2 = [];
+      for (var rsi = 0; rsi < RL.stations.length; rsi++) {
+        var rs = RL.stations[rsi];
+        if (Math.abs(rs.x) < 1500 && rs.z > -1100 && rs.z < 1400) {
+          m2.push({ id: 'eg_' + rsi, name: '小方电驴 · 租还点', x: rs.x, z: rs.z, kind: 'rental', area: '电驴', sub: '共享电驴' });
+        }
+      }
+      base = base.concat(m2);
+    }
     return base.concat(Mp._peopleOfRegion(rg));
   };
   Mp.pickAt = function (wx, wz) {
@@ -440,7 +453,35 @@
     else this.choose({ x: wx, z: wz, name: '地图标记点' });
   };
 
+  // R98：导航到海里——用户点地图时点到海面/水里，导航目标就是海里的坐标（路线冲进海）。
+  // 这里做一个"落点吸附陆地"：若目标点在水里（地形高度低于海平面或 pad 为空），
+  // 就把目标吸附到最近的路网节点/POI，保证导航永远落在地面上。
+  Mp._landSnap = function (p) {
+    try {
+      var T = XF.world && XF.world.terrain, P0 = XF.player;
+      var x = p.x, z = p.z;
+      var inWater = false;
+      if (T && T.heightAt) {
+        var h = T.heightAt(x, z);
+        var seaY = (T.SEA_Y !== undefined) ? T.SEA_Y : -1.05;
+        inWater = h < seaY + 0.05;
+        // 方岛主城区方框之外的海域也算水域（主城 x -1000..1312, z -775..1092）
+        if (!inWater && (x < -1050 || x > 1350 || z < -820 || z > 1180)) inWater = true;
+      }
+      if (!inWater) return p;
+      // 找最近的路网节点（路网 = 陆地）
+      var g = Mp.graph || (Mp.buildGraph(), Mp.graph);
+      var best = null, bd = 1e18;
+      for (var i = 0; i < g.nodes.length; i++) {
+        var nd = g.nodes[i], d = (nd.x - x) * (nd.x - x) + (nd.z - z) * (nd.z - z);
+        if (d < bd) { bd = d; best = nd; }
+      }
+      if (best) { p = { x: best.x, z: best.z, name: p.name || '地图标记点', npcId: p.npcId || null }; }
+      return p;
+    } catch (e) { return p; }
+  };
   Mp.choose = function (p) {
+    p = Mp._landSnap(p);
     this.picked = { x: p.x, z: p.z, name: p.name, npcId: p.npcId || null };
     this._recalcPreview();
     if (XF.game) XF.game.setNav({ x: p.x, z: p.z, name: p.name, npcId: p.npcId || null, chapter: !!p.person });
@@ -519,7 +560,8 @@
     { id: 2, cx: 1830, cz: -420, rx: 165, rz: 124, name: '2号岛 · 山姆会员商店', kind: 'sams', seed: 2.6 },
     { id: 3, cx: 2360, cz: 235, rx: 318, rz: 232, name: '3号岛 · 警校', kind: 'school', seed: 3.9 },
     { id: 4, cx: 2500, cz: 900, rx: 198, rz: 142, name: '4号岛 · 科学园', kind: 'sci', seed: 4.4 },
-    { id: 5, cx: 2200, cz: -690, rx: 208, rz: 146, name: '5号岛 · 人民公园', kind: 'park', seed: 5.3 }
+    { id: 5, cx: 2200, cz: -690, rx: 208, rz: 146, name: '5号岛 · 人民公园', kind: 'park', seed: 5.3 },
+    { id: 6, cx: 3800, cz: 1600, rx: 1700, rz: 800, name: '6号岛 · 方岛国际机场', kind: 'airport', seed: 6.2 }
   ];
   // [主岛起点的 z, 终点 x, 终点 z, 桥宽(px)]
   var SAT_BRIDGES = [
@@ -527,7 +569,8 @@
     [-790, 2010, -710, 3.0],
     [250, 2070, 240, 7.0],
     [1270, 1785, 1095, 3.2],
-    [1020, 2335, 950, 2.8]
+    [1020, 2335, 950, 2.8],
+    [1050, 3020, 1995, 12]
   ];
   function satPoly(cx, cz, rx, rz, seed, sc, n) {
     var out = [];
@@ -580,7 +623,7 @@
       ctx.fillStyle = '#f3e5c4'; ctx.fill();
       ctx.strokeStyle = 'rgba(206,190,150,.7)'; ctx.lineWidth = 1.2; ctx.stroke();
       satPath(ctx, satPoly(I.cx, I.cz, I.rx, I.rz, I.seed, 0.84, 72));
-      ctx.fillStyle = I.kind === 'park' || I.kind === 'fun' ? '#cfe3b2' : '#e9eeee'; ctx.fill();
+      ctx.fillStyle = I.kind === 'park' || I.kind === 'fun' ? '#cfe3b2' : (I.kind === 'airport' ? '#e1e6e9' : '#e9eeee'); ctx.fill();
       ctx.strokeStyle = 'rgba(154,190,158,.5)'; ctx.lineWidth = 1.1; ctx.stroke();
 
       // 岛内极简但可识别的地标 / 地块（大块面，不铺碎楼）
@@ -651,6 +694,106 @@
           ctx.beginPath(); ctx.arc(tx, ty, rr + 1.2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(158,201,148,.7)'; ctx.fill();
           ctx.beginPath(); ctx.arc(tx, ty, rr, 0, Math.PI * 2); ctx.fillStyle = 'rgba(91,153,104,.9)'; ctx.fill();
         });
+      } else if (I.kind === 'airport') {
+        // 6号岛 · 方岛国际机场（深圳宝安 T3 风格）：双跑道 / 滑行道 / 机坪 / 流线航站楼 / 塔台 / 停车
+        var AX = I.cx, AZ = I.cz;
+        function rectW(x0, z0, x1, z1, fill, stroke, lw) {
+          var px = Mp.sx(x0), py = Mp.sy(z0), pw = (x1 - x0) * s, ph = (z1 - z0) * s;
+          if (fill) { ctx.fillStyle = fill; ctx.fillRect(px, py, pw, ph); }
+          if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.strokeRect(px, py, pw, ph); }
+        }
+        // 机坪
+        rectW(AX - 1000, AZ - 90, AX + 600, AZ + 230, 'rgba(214,220,224,.95)');
+        // 滑行道
+        ctx.strokeStyle = '#b9c2c9'; ctx.lineWidth = Math.max(2.2, 23 * s); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(Mp.sx(AX - 1100), Mp.sy(AZ - 330)); ctx.lineTo(Mp.sx(AX + 1100), Mp.sy(AZ - 330)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(Mp.sx(AX - 1080), Mp.sy(AZ - 105)); ctx.lineTo(Mp.sx(AX + 920), Mp.sy(AZ - 105)); ctx.stroke();
+        [-1000, -520, -60, 420, 880].forEach(function (dx) {
+          ctx.beginPath(); ctx.moveTo(Mp.sx(AX + dx), Mp.sy(AZ - 330)); ctx.lineTo(Mp.sx(AX + dx), Mp.sy(AZ - 105)); ctx.stroke();
+        });
+        // 双跑道
+        [[AZ - 430, 1250, 120], [AZ - 230, 1200, 120]].forEach(function (r) {
+          var rw = r[1], wpx = Math.max(4.5, 45 * s);
+          rectW(AX - rw, r[0] - 22.5, AX + rw, r[0] + 22.5, '#4c545c', 'rgba(255,255,255,.55)', 1);
+          ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = Math.max(1.2, 2.2); ctx.setLineDash([8, 8]);
+          ctx.beginPath(); ctx.moveTo(Mp.sx(AX - rw + 90), Mp.sy(r[0])); ctx.lineTo(Mp.sx(AX + rw - 90), Mp.sy(r[0])); ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillStyle = '#f4f6f7'; ctx.font = '700 ' + Math.max(8, Math.min(12, 26 * s * 0.42)) + 'px "Arial Black",sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('09', Mp.sx(AX - r[1] + 190), Mp.sy(r[0]));
+          ctx.fillText('27', Mp.sx(AX + r[1] - 190), Mp.sy(r[0]));
+          ctx.strokeStyle = 'rgba(240,198,60,.9)'; ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.moveTo(Mp.sx(AX - r[1] + 40), Mp.sy(r[0] + 24)); ctx.lineTo(Mp.sx(AX + r[1] - 40), Mp.sy(r[0] + 24)); ctx.stroke();
+        });
+        // 航站楼（流线拱顶）+ 廊桥
+        var tx = AX - 180, tz = AZ + 300;
+        ctx.fillStyle = '#f3f6f8'; ctx.strokeStyle = '#7f98a8'; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.rect(Mp.sx(tx - 320), Mp.sy(tz - 80), 640 * s, 160 * s); else ctx.rect(Mp.sx(tx - 320), Mp.sy(tz - 80), 640 * s, 160 * s);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(94,160,196,.85)';
+        ctx.fillRect(Mp.sx(tx - 292), Mp.sy(tz + 58), 584 * s, Math.max(2, 10 * s));
+        ctx.fillRect(Mp.sx(tx - 292), Mp.sy(tz - 62) - Math.max(2, 8 * s), 584 * s, Math.max(2, 8 * s));
+        ctx.strokeStyle = '#7f98a8'; ctx.lineWidth = 1.2;
+        [-180, -60, 60, 180].forEach(function (g) {
+          ctx.beginPath(); ctx.moveTo(Mp.sx(tx + g), Mp.sy(tz - 62)); ctx.lineTo(Mp.sx(tx + g), Mp.sy(tz - 105)); ctx.stroke();
+        });
+        // 两架停靠飞机
+        [[tx - 60, tz - 134], [tx + 180, tz - 134]].forEach(function (p) {
+          var px = Mp.sx(p[0]), py = Mp.sy(p[1]), ws = 46 * s;
+          ctx.fillStyle = '#fbfdfe'; ctx.strokeStyle = '#8ba0ae'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.ellipse(px, py, Math.max(2.2, 5 * s), Math.max(6, ws * 0.44), 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#fbfdfe'; ctx.lineWidth = Math.max(1.8, 3.4 * s);
+          ctx.beginPath(); ctx.moveTo(px - ws * 0.30, py + ws * 0.06); ctx.lineTo(px + ws * 0.30, py + ws * 0.06); ctx.stroke();
+        });
+        // 塔台
+        var twx = AX + 210, twz = AZ + 310;
+        ctx.beginPath(); ctx.arc(Mp.sx(twx), Mp.sy(twz), Math.max(3.2, 17 * s), 0, Math.PI * 2);
+        ctx.fillStyle = '#f3f6f8'; ctx.fill(); ctx.strokeStyle = '#7f98a8'; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.beginPath(); ctx.arc(Mp.sx(twx), Mp.sy(twz), Math.max(1.8, 8 * s), 0, Math.PI * 2);
+        ctx.fillStyle = '#4f9cc4'; ctx.fill();
+        // 停车楼 + 落客广场
+        rectW(tx - 430, tz + 145, tx + 430, tz + 335, 'rgba(186,194,200,.95)', 'rgba(130,144,154,.7)', 1);
+        ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1;
+        for (var pr = 0; pr < 4; pr++) {
+          var pz = tz + 165 + pr * 46 + 10;
+          ctx.beginPath(); ctx.moveTo(Mp.sx(tx - 400), Mp.sy(pz)); ctx.lineTo(Mp.sx(tx + 400), Mp.sy(pz)); ctx.stroke();
+        }
+        rectW(tx - 380, tz + 66, tx + 380, tz + 134, 'rgba(232,237,240,.9)');
+        // R93：航站楼前多层立交（主高架 / 出发落客平台 / 地面到达环线 / 货运匝道）+ 方岛航空物流园
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#5d6a75'; ctx.lineWidth = Math.max(1.6, 8 * s);
+        ctx.beginPath(); ctx.moveTo(Mp.sx(tx - 530), Mp.sy(tz + 119)); ctx.lineTo(Mp.sx(tx + 460), Mp.sy(tz + 119)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(Mp.sx(tx + 460), Mp.sy(tz + 119)); ctx.lineTo(Mp.sx(tx + 460), Mp.sy(tz + 332)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(Mp.sx(tx - 530), Mp.sy(tz + 119)); ctx.lineTo(Mp.sx(tx - 530), Mp.sy(tz + 332)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(Mp.sx(tx - 530), Mp.sy(tz + 332)); ctx.lineTo(Mp.sx(4640), Mp.sy(tz + 332)); ctx.stroke();
+        ctx.strokeStyle = '#8a97a3'; ctx.lineWidth = Math.max(2.4, 11 * s);
+        ctx.beginPath(); ctx.moveTo(Mp.sx(1500), Mp.sy(1000)); ctx.lineTo(Mp.sx(tx - 360), Mp.sy(tz + 62)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(Mp.sx(tx - 360), Mp.sy(tz + 62)); ctx.lineTo(Mp.sx(tx - 275), Mp.sy(tz + 88)); ctx.stroke();
+        ctx.strokeStyle = '#9aa6b0'; ctx.lineWidth = Math.max(1.8, 7 * s);
+        ctx.beginPath(); ctx.moveTo(Mp.sx(2802), Mp.sy(1712)); ctx.lineTo(Mp.sx(2930), Mp.sy(1950)); ctx.lineTo(Mp.sx(3040), Mp.sy(2172)); ctx.stroke();
+        ctx.strokeStyle = '#f6f9fb'; ctx.lineWidth = Math.max(2.2, 16 * s); ctx.lineCap = 'butt';
+        ctx.beginPath(); ctx.moveTo(Mp.sx(tx - 275), Mp.sy(tz + 88)); ctx.lineTo(Mp.sx(tx + 295), Mp.sy(tz + 88)); ctx.stroke();
+        // 物流园
+        rectW(4150, 1975, 4700, 2195, 'rgba(222,228,233,.95)', 'rgba(126,146,160,.8)', 1);
+        rectW(4227, 2016, 4463, 2108, '#f3f6f8', '#7f98a8', 1.2);
+        rectW(4142, 1976, 4218, 2014, '#f3f6f8', '#7f98a8', 1.2);
+        rectW(4514, 2014, 4626, 2082, '#e6f2f5', '#4f9cc4', 1.2);
+        rectW(4640, 2000, 4698, 2092, '#c9d6df', '#7f98a8', 1);
+        rectW(4305, 1828, 4415, 1884, '#f3f6f8', '#7f98a8', 1);
+        ctx.fillStyle = '#25505f'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 ' + Math.max(8, Math.min(11, 9 * Math.max(0.7, s * 3))) + 'px "Microsoft YaHei",sans-serif';
+        ctx.fillText('方岛航空物流园', Mp.sx(4430), Mp.sy(2162));
+        // 机库 / 货运 / 油库 / 雷达
+        rectW(AX - 1365, AZ + 265, AX - 1195, AZ + 375, 'rgba(214,224,232,.96)', 'rgba(126,146,160,.8)', 1);
+        rectW(AX - 1000, AZ + 530, AX - 880, AZ + 590, 'rgba(214,224,232,.96)', 'rgba(126,146,160,.8)', 1);
+        [[-22, 0, 22]].forEach(function (q) {
+          q.forEach(function (dx) {
+            ctx.beginPath(); ctx.arc(Mp.sx(AX - 1300 + dx), Mp.sy(AZ + 200), Math.max(2, 9 * s), 0, Math.PI * 2);
+            ctx.fillStyle = '#eef2f4'; ctx.fill(); ctx.strokeStyle = '#8ba0ae'; ctx.lineWidth = 1; ctx.stroke();
+          });
+        });
+        ctx.beginPath(); ctx.arc(Mp.sx(AX - 1420), Mp.sy(AZ - 40), Math.max(2, 6 * s), 0, Math.PI * 2);
+        ctx.fillStyle = '#eef2f4'; ctx.fill(); ctx.strokeStyle = '#8ba0ae'; ctx.lineWidth = 1; ctx.stroke();
       }
 
       // 岛名标签
@@ -664,7 +807,25 @@
     });
   };
 
+  // R104：手柄光标十字准星
+  Mp._drawGpCursor = function (ctx) {
+    var c = this._gpCursor; if (!c) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(15,60,90,.85)'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(c.x, c.y, 13, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(c.x, c.y, 15.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(c.x - 6, c.y); ctx.lineTo(c.x + 6, c.y);
+    ctx.moveTo(c.x, c.y - 6); ctx.lineTo(c.x, c.y + 6);
+    ctx.stroke();
+    ctx.restore();
+  };
   Mp.draw = function (now) {
+    Mp._drawRaw(now);
+    if (this._gpCursor && XF.input && XF.input.usingGamepad) { try { this._drawGpCursor(this.ctx); } catch (e) { } }
+  };
+  Mp._drawRaw = function (now) {
     var ctx = this.ctx, w = cssW(), h = cssH(), v = this.view;
     if (this.region === 'kangdao') { Mp.drawKangdao(ctx, w, h, now); return; }
     if (this.region === 'sky') { Mp.drawSky(ctx, w, h, now); return; }
@@ -1075,8 +1236,31 @@
     this.wpName.textContent = nm;
     this.wpDist.textContent = dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km';
   };
+  // R104：手柄地图光标——右摇杆移动准星、A 选点、LB/RB 缩放、B 关闭
+  Mp._gpCursor = null;
+  Mp.updateGpCursor = function (dt) {
+    var I = XF.input; if (!I || !I.usingGamepad) { this._gpCursor = null; return; }
+    var cx = this._gpCursor || (this._gpCursor = { x: cssW() / 2, y: cssH() / 2 });
+    // 右摇杆（用于普通转视角的轴）；摇杆地图里也用于移动光标
+    var rx = I.axis('rx'), ry = I.axis('ry');
+    cx.x += rx * dt * 720; cx.y += ry * dt * 720;
+    cx.x = Math.max(8, Math.min(cssW() - 8, cx.x)); cx.y = Math.max(8, Math.min(cssH() - 8, cx.y));
+    // A 确认选点
+    if (I.just['Space']) {
+      I.just['Space'] = false;
+      var wx = Mp.wx(cx.x), wz = Mp.wz(cx.y);
+      this.pickAt(wx, wz);
+    }
+    // LB/RB 缩放（按住连续缩）
+    var b = I.gamepad.buttons;
+    if (b[4] && b[4].pressed) this.zoomAt(cx.x, cx.y, 1 + dt * 1.4);
+    if (b[5] && b[5].pressed) this.zoomAt(cx.x, cx.y, 1 - dt * 1.2);
+    // 右摇杆按下 R3 → 回到自己位置
+    if (I.just['KeyG']) { try { this.focusMe && this.focusMe(); } catch (e) { } }
+  };
   Mp.update = function (dt) {
     if (!XF.game) return;
+    if (this.vis) { try { this.updateGpCursor(dt); } catch (eGpC) { } }
     this.updateWaypoint();
     if (this.pathGroup) this.pathGroup.visible = !((XF.ui.os && XF.ui.os.vis) || (XF.ui.phone && XF.ui.phone.open));
     if (this.vis) {

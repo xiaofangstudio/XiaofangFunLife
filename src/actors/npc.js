@@ -76,7 +76,7 @@
   };
   N.setVisible = function (id, vis) {
     var r = N.list[id]; if (!r) return;
-    r.hidden = !vis; r.group.visible = vis;
+    r.hidden = !vis; r._qHid = false; r.group.visible = vis;
   };
   N.remove = function (id, scene) {
     var r = N.list[id]; if (!r) return;
@@ -103,13 +103,24 @@
     }
     var p = XF.player, px = p ? p.x : 0, pz = p ? p.z : 0;
     var _frame = (XF.engine && XF.engine._frame) || 0;
+    // R82：按画质做 NPC 距离显隐——272 个 NPC 共 6000+ 网格，以前只做 60m 外的动画降频、从不上隐藏，
+    // 248 个在 250m 外仍每帧参与视锥/绘制/阴影。画质越低保留半径越小（剧情同行/NPC 都在近处不受影响）
+    var _q = (XF.engine && XF.engine.quality) || 'high';
+    var nq = _q === 'ultra' ? 220 : (_q === 'high' ? 160 : (_q === 'medium' ? 90 : (_q === 'low' ? 55 : 30)));
+    var nq2 = nq * nq;
     for (var i = 0; i < N.all.length; i++) {
       var r = N.all[i];
       if (r.hidden) continue;
+      var ddx0 = px - r.x, ddz0 = pz - r.z, dd20 = ddx0 * ddx0 + ddz0 * ddz0;
+      if (dd20 > nq2) {
+        if (r.group.visible) { r.group.visible = false; r._qHid = true; }
+        continue;
+      } else if (r._qHid) {
+        r._qHid = false; r.group.visible = true;
+      }
       // R59：距离动画 LOD——60m 外的 NPC 每 4 帧才整帧更新一次（步进时 dt×4 时间补偿，
       // 移动速度与动画节奏不变，只是远处小人变 7.5Hz 低帧率，肉眼在 60m 外不可辨）。
       // 骨骼动画、贴地 groundAt、solidAt 碰撞全都在这 75% 的帧里跳过，人多时 CPU 明显减负。
-      var ddx0 = px - r.x, ddz0 = pz - r.z, dd20 = ddx0 * ddx0 + ddz0 * ddz0;
       var farN = dd20 > 3600;
       if (farN && ((_frame + i) % 4 !== 0)) continue;
       var udt = farN ? dt * 4 : dt;

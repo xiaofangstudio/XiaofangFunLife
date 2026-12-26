@@ -12,11 +12,11 @@
   'use strict';
   var XF = (window.XF = window.XF || {});
   XF.core = XF.core || {};
-  var F = { list: [], on: true, ready: false, _n: 0, _sceneKids: -1, stats: { n: 0, hid: 0, tris: 0 } };
+  var F = { list: [], on: true, ready: false, _n: 0, _sceneKids: -1, stats: { n: 0, hid: 0, tris: 0 }, _hidSet: new Set() };
   XF.core.farcull = F;
 
   // 这些名字（自身或祖先）由别的系统管显隐/每帧跟随玩家，绝不插手
-  var SKIP = /^(sky|skydome|skybox|cloud|clouds|sun|moon|ocean|sea|water|terrain|worldGround|ground|rain|snow|hz_|hzcell|mist|morningMist|fog|player|npc|actor|cat|bus|train|car|carriage|door|lift|elev|escalat|anim|ride|kart|balloon|ferris|wheel|wind|flag|sprite|fx|godray|grass|interior|interiors|merged_home_lot)/i;
+  var SKIP = /^(sky|skydome|skybox|cloud|clouds|sun|moon|ocean|sea|water|terrain|worldGround|ground|rain|snow|hz_|hzcell|mist|morningMist|fog|player|npc|actor|cat|bus|train|car|carriage|door|lift|elev|escalat|anim|ride|kart|balloon|ferris|wheel|wind|flag|sprite|fx|godray|grass|interior|interiors|merged_home_lot|fangdaoEye)/i;
 
   function worldScale(o) {
     var e = o.matrixWorld.elements;
@@ -79,7 +79,11 @@
         if (p.name && SKIP.test(p.name)) { bad = true; break; }
         p = p.parent;
       }
-      if (bad || !o.visible) return;
+      if (bad) return;
+      // 只跳过被别的系统藏起来的网格；自己上一轮隐藏的必须继续留在列表里，否则重建后永远恢复不了
+      // 带 ownerHidden 标记的季节性网格（覆雪/枯枝）即使当前隐藏也要入表，冬夏切换后仍受视距管理
+      var ownerTag = !!(o.userData && o.userData.ownerHidden !== undefined);
+      if (!o.visible && !F._hidSet.has(o) && !ownerTag) return;
       var r = 0, x = 0, y = 0, z = 0;
       if (o.isInstancedMesh) {
         if (!instSphere(o, sph)) return;
@@ -103,7 +107,7 @@
       var cutK = 1;
       if (nm2 === 'room') cutK = 0.22;
       else if (nm2 === 'glass') cutK = 0.62;
-      list.push({ o: o, x: x, y: y, z: z, r: r, hid: false, t: t, k: cutK });
+      list.push({ o: o, x: x, y: y, z: z, r: r, hid: !o.visible, t: t, k: cutK });
     });
     F.list = list;
     F.ready = true;
@@ -111,10 +115,18 @@
   };
 
   // 视距：与雾浓度同源。远处已被雾吃掉 90% 对比度，多画无益
+  // R82：低画质不再沿用 0.86×视距——画质预设必须真正减少 CPU 提交（draw call）与三角面，否则最高/最低画质帧率一样
   F.cutFor = function () {
     var E = XF.engine;
     var vd = (E && E.settings && E.settings.viewDist) || 720;
-    return Math.max(240, vd * (F.cutMul || 0.86));
+    var q = (E && E.quality) || 'high';
+    var k = q === 'ultra' ? 0.92 : (q === 'high' ? 0.84 : (q === 'medium' ? 0.68 : (q === 'low' ? 0.52 : 0.38)));
+    var floor = q === 'ultra' ? 280 : (q === 'high' ? 240 : (q === 'medium' ? 210 : (q === 'low' ? 170 : 130)));
+    return Math.max(floor, vd * k * (F.cutMul || 1));
+  };
+  // 小物体按画质提前剔除：包围球半径 r 的物体在距离 > r*Kq 时已不足 ~1 像素（Kq 越大保留越远）
+  F.sizeK = function (q) {
+    return q === 'ultra' ? 2400 : (q === 'high' ? 1200 : (q === 'medium' ? 640 : (q === 'low' ? 360 : 230)));
   };
 
   F.update = function () {
@@ -128,14 +140,21 @@
     var teleport = (F._px === undefined) ? false : (Math.abs(px - F._px) + Math.abs(pz - F._pz) > 600);
     if (!F.ready) { F.build(); F._px = px; F._pz = pz; return; }
     // R72：世界是分帧搭起来的，前 240 帧每 15 帧重建一次（旧的每 60 帧在核显 3fps 下要等 20 秒）
+    // R74 性能：只有场景根节点数量真的变了才重建——否则每次白扫 1.5 万个网格（单次实测 12~16ms 冻帧，
+    // 前 20 秒每秒来一次、瞬移也来一次）。根节点数没变说明世界没加新东西，列表照用。
     if (F._n < 1200) {
-      if (F._n % (F._n < 240 ? 15 : 60) === 0 || teleport) { F.build(); F._px = px; F._pz = pz; return; }
+      if (teleport || (F._n % (F._n < 240 ? 20 : 90) === 0 && sc.children.length !== F._sceneKids)) { F.build(); F._px = px; F._pz = pz; return; }
     } else if (teleport || (F._n % 180 === 0 && sc.children.length !== F._sceneKids)) {
       F.build(); F._px = px; F._pz = pz; return;
     }
-    if (F._n % 4 !== 0) return;
     var cam = E.camera.position;
-    var cut = F.cutFor(), nearGuard = 140, hid = 0;
+    // 镜头瞬移/过场切换时立即更新，否则要等 4 帧节流，画面会有一帧整片空白
+    var camJump = F._lx === undefined || (Math.abs(cam.x - F._lx) + Math.abs(cam.z - F._lz) > 60);
+    if (!camJump && F._n % 4 !== 0) return;
+    F._lx = cam.x; F._lz = cam.z;
+    var q = (E.quality) || 'high';
+    var cut = F.cutFor(), nearGuard = 100, hid = 0;
+    var Kq = F.sizeK(q);
     var list = F.list;
     for (var i = 0; i < list.length; i++) {
       var e = list[i], o = e.o;
@@ -143,12 +162,15 @@
       var dx = e.x - cam.x, dy = e.y - cam.y, dz = e.z - cam.z;
       var d = Math.sqrt(dx * dx + dy * dy + dz * dz) - e.r;
       var cutE = e.k && e.k < 1 ? cut * e.k : cut;
-      if (d < Math.min(nearGuard, cutE)) { if (e.hid) { e.hid = false; o.visible = true; } continue; }
-      var want = d <= cutE;
+      var ownHid = !!(o.userData && o.userData.ownerHidden);
+      if (ownHid) { e.hid = !o.visible; continue; }
+      var want = d <= cutE || d < nearGuard;
+      if (want && !(e.k && e.k < 1) && d > 22 && e.r * Kq < d) want = false;
       if (want) {
-        if (e.hid && !o.visible) { e.hid = false; o.visible = true; }
+        if (!o.visible) { o.visible = true; F._hidSet.delete(o); }
+        e.hid = false;
       } else if (o.visible) {
-        o.visible = false; e.hid = true; hid++;
+        o.visible = false; e.hid = true; F._hidSet.add(o); hid++;
       }
     }
     F.stats.n = list.length; F.stats.hid = hid;

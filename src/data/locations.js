@@ -14,7 +14,9 @@
     { id: 'north_ring', name: '北环路', dir: 'ew', pos: -600, from: -1200, to: 1200, hw: 7, lanes: 4 },
     { id: 'school_road', name: '学院路', dir: 'ew', pos: -520, from: 300, to: 1050, hw: 3.5, lanes: 2 },
     { id: 'qixia', name: '栖霞街', dir: 'ew', pos: 380, from: -1050, to: -300, hw: 3.5, lanes: 2 },
-    { id: 'old_street', name: '老街', dir: 'ew', pos: 250, from: -260, to: 320, hw: 3.2, lanes: 2 },
+    // R98：老街 / 老城巷 在方岛之眼广场 (150,255) 交叉穿过 → 用户截图「方岛之眼建在大马路中央，车从楼中间穿」。
+    // 改为在广场两侧断开，绕广场走（广场 = 环岛）：老街止于 212、老城巷从 312 开始。
+    { id: 'old_street', name: '老街', dir: 'ew', pos: 250, from: -260, to: 212, hw: 3.2, lanes: 2 },
     { id: 'community_road', name: '社区路', dir: 'ew', pos: 600, from: -1050, to: 1050, hw: 7, lanes: 4 },
     { id: 'seaside_road', name: '海滨路', dir: 'ew', pos: 1050, from: -1250, to: 1250, hw: 7, lanes: 4 },
     { id: 'far_west_ave', name: '西环路', dir: 'ns', pos: -960, from: -600, to: 1050, hw: 7, lanes: 4 },
@@ -22,7 +24,7 @@
     { id: 'east_ave', name: '学城大道', dir: 'ns', pos: 520, from: -600, to: 1050, hw: 7, lanes: 4 },
     { id: 'far_east_ave', name: '东环路', dir: 'ns', pos: 900, from: -600, to: 1050, hw: 7, lanes: 4 },
     { id: 'qixia_lane', name: '栖霞小巷', dir: 'ns', pos: -500, from: 380, to: 600, hw: 2.6, lanes: 2 },
-    { id: 'old_lane', name: '老城巷', dir: 'ns', pos: 150, from: 250, to: 600, hw: 2.8, lanes: 2 }
+    { id: 'old_lane', name: '老城巷', dir: 'ns', pos: 150, from: 312, to: 600, hw: 2.8, lanes: 2 }
   ];
 
   // —— 地点 ——
@@ -70,7 +72,7 @@
     { id: 'biwowan', name: '碧波湾站', sub: '环岛线 · 轨道食堂', area: '海滨', x: 600, z: 1000, r: 14, kind: 'station', desc: '海风直接扑过来的观景站台，栈桥通向建在礁石上的轨道食堂。' },
     { id: 'trackcanteen', name: '轨道食堂 · 碧波湾店', sub: '海藻煎饼窗口', area: '海滨', x: 640, z: 975, r: 12, kind: 'shop', desc: '造型像展开贝壳的多层建筑，窗口卖海藻煎饼，午休的工人大军会淹没这里。' },
     { id: 'banyan_station', name: '榕树湾站', sub: '市内线 · 栖霞社区', area: '栖霞社区', x: -760, z: 780, r: 16, kind: 'station', desc: '社区外的市内线车站，和环岛线的珊瑚湾站不是同一座。站房小巧，透明电梯直达高架站台；市内线列车在纵横交错的银色轨道间穿梭，还有去学院区的专线。' },
-    { id: 'fengnian_market', name: '丰年惠市', sub: '方岛中心商场 B1 · 地下超市', area: '市中心', x: -196, z: 233, r: 12, kind: 'shop', desc: '方岛中心商场地下一层的大型超市。智能购物车、生鲜蔬果、冷冻肉食、零食饮料一应俱全；腊月里换上红金色年货包装，是全家置办年货的战场。' },
+    { id: 'fengnian_market', name: '丰年惠市', sub: '方岛中心商场 B1 · 地下超市', area: '市中心', x: -188, z: 233, r: 12, kind: 'shop', desc: '方岛中心商场地下一层的大型超市。智能购物车、生鲜蔬果、冷冻肉食、零食饮料一应俱全；腊月里换上红金色年货包装，是全家置办年货的战场。' },
     { id: 'petmart', name: '宠宠欲动', sub: '城东社区商业中心 B1 · 宠物用品超市', area: '东岸', x: 820, z: 520, r: 14, kind: 'shop', desc: '城东大型社区商业中心地下一层的宠物用品超市。猫狗粮、爬宠饲料、玩具、豪华猫爬架应有尽有，还有猫砂试用品专区，可以让主子自己挑。' },
     { id: 'fireworks', name: '新春焰火零售点', sub: '环岛南路 · 官方指定', area: '海滨', x: 700, z: 1120, r: 18, kind: 'shop', desc: '方岛官方指定的烟花爆竹零售点，设在远离住宅区的开阔空地上，长长的红棚子里烟花堆成小山。认准带“方岛安监”激光防伪标识的摊位。' }
   ];

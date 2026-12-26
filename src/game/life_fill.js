@@ -166,8 +166,15 @@
       }
     },
     {
-      id: 'amb_capsule', x: -8652, z: 2478, r: 6, label: '钻进云端胶囊',
+      // R86：原入口 (-8652,2478) 落在康岛酒店实心碰撞盒里根本走不到，且只有一段假对话；移到酒店南侧广场并改接真内景 cloud_capsule
+      id: 'amb_capsule', x: -8640, z: 2512, r: 5.0, label: '进入 · 云端胶囊（胶囊旅馆）',
       action: function () {
+        var I = XF.world && XF.world.interiors;
+        if (I && I.list && I.list.cloud_capsule) {
+          I.enter('cloud_capsule');
+          if (I.current) I.current.exitPos = { x: -8640, z: 2513.5, y: 2.74, ry: 0 };
+          return;
+        }
         sati(2);
         say([
           { name: '旁白', text: '胶囊舱只有一张床那么宽，圆窗正好对着天。躺进去的时候，整个世界的噪音都被关在了外面。' },
@@ -254,24 +261,91 @@
       }
     }
   ];
+  // ---------- R75：小方上铺躺被窝（正面朝上平躺 + 盖被子 + 睡觉/起床）----------
+  var LIE = { on: false, actorX: -561.22, actorY: 6.48, actorZ: 1003.98 };
+  function bedStart() {
+    var P = XF.player; if (!P || LIE.on) return;
+    if (P.animOverride) { toast('现在不方便躺下'); return; }
+    LIE.on = true;
+    P.inputLocked = true; P.cameraLocked = true;
+    if (P.actor) {
+      if (P.actor.setPose) P.actor.setPose('lie');
+      if (P.actor.shadow) P.actor.shadow.visible = false;
+    }
+    if (XF.world.homeFx && XF.world.homeFx.bedBlanket) XF.world.homeFx.bedBlanket(true);
+    if (XF.audio && XF.audio.ready) { try { XF.audio.sfx('pluck'); } catch (e) { } }
+    P.animOverride = function (dt) {
+      var A = P.actor; if (!A) return;
+      A.group.visible = true;
+      A.group.position.set(LIE.actorX, LIE.actorY, LIE.actorZ);
+      A.group.rotation.y = 0;
+      if (A.pose !== 'lie' && A.setPose) A.setPose('lie');
+      if (A.shadow) A.shadow.visible = false;
+      A.update(dt, { speed: 0 });
+      var cam = XF.engine && XF.engine.camera; if (!cam) return;
+      var tt = performance.now() * 0.001;
+      cam.position.set(-565.05 + Math.sin(tt * 0.3) * 0.035, 7.72 + Math.sin(tt * 0.23) * 0.022, 1004.35 + Math.sin(tt * 0.19) * 0.03);
+      cam.lookAt(LIE.actorX + 0.08, 6.9 + Math.sin(tt * 0.4) * 0.01, LIE.actorZ + 0.45);
+      cam.updateMatrixWorld();
+    };
+    P.camSnap = true;
+  }
+  function bedStand() {
+    var P = XF.player; if (!P || !LIE.on) return;
+    LIE.on = false;
+    P.animOverride = null;
+    if (P.actor) {
+      if (P.actor.setPose) P.actor.setPose('idle');
+      if (P.actor.shadow) P.actor.shadow.visible = true;
+      P.actor.group.position.set(P.x, P.y, P.z);
+    }
+    if (XF.world.homeFx && XF.world.homeFx.bedBlanket) XF.world.homeFx.bedBlanket(false);
+    P.cameraLocked = false; P.camSnap = true; P.inputLocked = false;
+  }
+  function bedSleepToMorning() {
+    var C = XF.clock, G = XF.game;
+    var now = C.minutes / 60;
+    var hours = (6.83 - now + 24) % 24;
+    if (hours < 1.2) hours += 24;
+    C.advance(hours);
+    G.state.satiety = Math.max(0, (G.state.satiety || 60) - 8);
+    sati(0);
+    if (G.autoSave) { try { G.autoSave(); } catch (e) { } }
+    toast('睡到第二天 ' + C.timeStr() + ' · 精神恢复');
+  }
+  function bedMenu(first) {
+    var P = XF.player, D = XF.ui && XF.ui.dialogue;
+    if (!P || !D) return;
+    var nodes = [
+      {
+        name: '旁白',
+        text: first ? '你爬上上铺，把自己裹进晒过的暖黄格纹被子里。被角软软地压在肩上，窗外的光落在被面上。'
+          : '被窝里暖烘烘的，窗外的光斑在被子上一晃一晃，灰尘在光柱里慢慢飘。',
+        opts: [
+          { t: '睡到明天早上', goto: 1 },
+          { t: '再躺一会儿', goto: 2 },
+          { t: '起床', end: true, cb: function () { bedStand(); } }
+        ]
+      },
+      {
+        name: '旁白',
+        text: '被子有一股晒过的味道。再睁眼时，天已经亮了，窗外有鸟落在阳台栏杆上。楼下传来妈妈开冰箱的声音。',
+        cb: function () { bedSleepToMorning(); bedStand(); },
+        next: 99
+      },
+      { name: '小方', text: '（……再躺五分钟，就五分钟。）', role: 'thought' }
+    ];
+    P.inputLocked = true;
+    D.start(nodes, null, null);
+    P.cameraLocked = true;
+  }
   var LIFE = [
     {
-      id: 'life_bed', x: -562.6, z: 1004.9, y: 5.44, r: 2.6, label: '上床睡一觉（到明天早上）',
+      id: 'life_bed', x: -562.6, z: 1004.9, y: 5.44, r: 2.6, label: '上床躺进被子里',
       action: function () {
-        var C = XF.clock, G = XF.game;
-        var now = C.minutes / 60;
-        var hours = (6.83 - now + 24) % 24;
-        if (hours < 1.2) hours += 24;         // 凌晨就别睡了太久
-        C.advance(hours);
-        G.state.satiety = Math.max(0, (G.state.satiety || 60) - 8);
-        sati(0);
-        if (G.autoSave) { try { G.autoSave(); } catch (e) { } }
-        say([
-          { name: '旁白', text: '被子有一股晒过的味道。窗外的路灯隔着窗帘，在墙上留了一小块暖黄。' },
-          { name: '旁白', text: '再睁眼时，天已经亮了。楼下传来妈妈开冰箱的声音。' },
-          { name: '小方', text: '（……明天还有一堆事。）', role: 'thought' }
-        ]);
-        toast('睡到第二天 ' + C.timeStr() + ' · 精神恢复');
+        if (LIE.on) { bedMenu(false); return; }
+        bedStart();
+        if (LIE.on) bedMenu(true);
       }
     },
     {
@@ -358,6 +432,61 @@
       SPOTS.forEach(add);
       LIFE.forEach(add);
       JOBS.forEach(add);
+      // R86：山姆会员商店改接真仓储内景 sams_club（替换 sat_islands.js 里 enterGenericShop 的 12×8.4 通用小店；
+      // 不改 sat_islands.js，等它首帧建好 sat_sams_enter 后原地换 action / label / exitPos 高度）
+      var samHooked = false;
+      function hookSams() {
+        if (samHooked) return;
+        var it = G.getInteractable('sat_sams_enter');
+        if (!it) return;
+        samHooked = true;
+        it.label = '推开玻璃门 · 进入山姆会员商店（仓储式会员店）';
+        it.action = function () {
+          var I = XF.world && XF.world.interiors;
+          if (I && I.list && I.list.sams_club) {
+            I.enter('sams_club');
+            if (I.current) I.current.exitPos = { x: it.x, z: it.z, y: 0.74, ry: 0 };
+            return;
+          }
+          if (I && I.enterGenericShop) {
+            var info = { name: '山姆会员商店', kind: 'retail', doorX: it.x, doorZ: it.z - 3, ry: Math.PI };
+            if (I.enterGenericShop(info)) { if (I.current) I.current.exitPos = { x: it.x, z: it.z, y: 0.74, ry: 0 }; }
+          }
+        };
+      }
+      hookSams();
+      if (!samHooked && XF.engine && XF.engine.register) {
+        XF.engine.register(function () { if (!samHooked) hookSams(); });
+      }
+      // R86：云端胶囊原先只有一段假对话、连外观都没有；在康岛酒店南侧广场补一座胶囊旅馆门头（白色胶囊舱 + 蓝饰条 + 招牌）
+      try {
+        var sc = XF.engine && XF.engine.scene;
+        if (sc && !window.__capsulePod) {
+          window.__capsulePod = true;
+          var pg = new THREE.Group(); pg.position.set(-8654, 1.55, 2526); pg.rotation.y = 0.16;
+          var mWhite = new THREE.MeshStandardMaterial({ color: 0xf1f4f6, roughness: 0.55, metalness: 0.08 });
+          var mBlue = new THREE.MeshStandardMaterial({ color: 0x2a8cc4, roughness: 0.45, metalness: 0.2 });
+          var mDark = new THREE.MeshStandardMaterial({ color: 0x1d2a33, roughness: 0.4 });
+          var mBase = new THREE.MeshStandardMaterial({ color: 0x8e9aa2, roughness: 0.8 });
+          var base = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.28, 2.8), mBase); base.position.y = 0.14; base.receiveShadow = true; pg.add(base);
+          var pod = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.12, 4.4, 18), mWhite); pod.rotation.z = Math.PI / 2; pod.position.y = 1.44; pod.castShadow = true; pg.add(pod);
+          [-2.22, 2.22].forEach(function (ex) {
+            var ring = new THREE.Mesh(new THREE.TorusGeometry(1.13, 0.07, 8, 20), mBlue); ring.rotation.y = Math.PI / 2; ring.position.set(ex, 1.44, 0); pg.add(ring);
+          });
+          var win = new THREE.Mesh(new THREE.CircleGeometry(0.62, 20), mDark); win.position.set(0, 1.62, 1.13); pg.add(win);
+          var winR = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.06, 8, 20), mBlue); winR.position.set(0, 1.62, 1.13); pg.add(winR);
+          var door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.7, 0.12), mDark); door.position.set(-1.25, 0.98, 1.16); pg.add(door);
+          var tmat = XF.world && XF.world.mats && XF.world.mats.textTexture;
+          if (tmat) {
+            var tex = tmat('云端胶囊 · CAPSULE HOTEL', { w: 1024, h: 128, bg: '#1c5f9e', fg: '#ffffff', size: 62 });
+            var sg = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.56), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, side: THREE.DoubleSide }));
+            sg.position.set(0, 2.86, 1.1); pg.add(sg);
+          }
+          var legL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.0, 0.1), mBlue); legL.position.set(-2.0, 2.4, 1.08); pg.add(legL);
+          var legR = legL.clone(); legR.position.x = 2.0; pg.add(legR);
+          sc.add(pg);
+        }
+      } catch (ePod) { }
       return n;
     }
   };

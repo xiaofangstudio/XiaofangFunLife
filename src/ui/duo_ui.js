@@ -235,6 +235,8 @@
   }
   ui.openWheel = openWheel;
   ui.closeWheel = closeWheel;
+  ui.movePick = movePick;
+  ui.confirmPick = confirmPick;   // R104：手柄在轮盘里选中/确认用
 
   // ---- 刷新卡片 / 面板状态 ----
   function modeText(mode) {
@@ -250,6 +252,8 @@
     if (ui.wheelLayer) ui.wheelLayer.classList.toggle('hidden', !ui.wheelOpen || !inPlay());
     var st = duo.otherStatus();
     var activeId = duo.activeId;
+    var dn = document.getElementById('duoHintName');
+    if (dn) dn.textContent = activeId === 'fangfang' ? '方方' : '小方';
     Object.keys(ui.cards).forEach(function (id) {
       var c = ui.cards[id];
       c.classList.toggle('active', id === ui.pickId);
@@ -284,24 +288,25 @@
     window.addEventListener('keydown', function (e) {
       if (ui.wheelOpen) {
         if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
-          e.preventDefault(); movePick(e.code === 'ArrowUp' ? -1 : 1); return;
+          e.preventDefault(); e.stopImmediatePropagation(); movePick(e.code === 'ArrowUp' ? -1 : 1); return;
         }
         if (e.code === 'Enter' || e.code === 'Space') {
-          e.preventDefault(); confirmPick(); return;
+          e.preventDefault(); e.stopImmediatePropagation(); confirmPick(); return;
         }
-        if (e.code === 'Escape') { e.preventDefault(); closeWheel(); return; }
+        if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeWheel(); return; }
+        if (e.code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); closeWheel(); return; }
       }
       if (e.code === 'Tab') {
-        e.preventDefault();
+        e.preventDefault(); e.stopImmediatePropagation();
         if (ui.wheelOpen) closeWheel(); else openWheel();
         return;
       }
       if (e.code === 'KeyR') {
         if (XF.game && XF.game.mode === 'play' && !duo.trans.active) duo.openPhone();
       }
-    });
+    }, true);
   }
 
   // boot 场景就绪后由 duo.init 触发一次
-  ui.bootstrap = function () { build(); };
+  ui.bootstrap = function () { build(); try { ui.refresh(); } catch (eR) { } };
 })();

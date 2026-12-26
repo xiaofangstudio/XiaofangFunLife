@@ -143,14 +143,23 @@
   var hRe = new Float32Array(NN), hIm = new Float32Array(NN), qRe = new Float32Array(NN), qIm = new Float32Array(NN);
   UW.update = function (dt, force) {
     if (!UW.ready) return;
+    // R82：FFT 是单点最贵的 CPU 更新（3 级联 ~11ms/帧）。按画质调间隔与级联数：
+    // 超高/高保持 0.05s 全 3 级联；中 0.10s / 2 级联；低/极简 0.16s / 2 级联；弱机再慢一档
+    var prof = XF.engine && XF.engine.profile;
+    // R83b：核显（weak）也降 FFT 更新频率与级联数——实测单点 CPU 1.3~9.9ms/帧，核显 CPU/GPU 都紧，浪形 2 级联肉眼几乎无差
+    var low = prof && (prof.software || prof.mobile || prof.weak);
+    var q = (XF.engine && XF.engine.quality) || 'high';
+    if (!force) {
+      var iv = (q === 'ultra' || q === 'high') ? 0.05 : (q === 'medium' ? 0.10 : 0.16);
+      if (low) iv = Math.max(iv, (prof.software || prof.mobile) ? 0.16 : 0.10);
+      UW.interval = iv;
+    }
     UW._acc += dt || 0;
     if (!force && UW._acc < UW.interval) return;
     UW._acc = 0;
     UW.time = (UW.time + (force ? 1.6 : UW.interval)) % 300;
     var t = UW.time;
-    var prof = XF.engine && XF.engine.profile;
-    var low = prof && (prof.software || prof.mobile);
-    var cascN = low ? 2 : LEN.length;
+    var cascN = (low || q === 'low' || q === 'potato' || q === 'medium') ? 2 : LEN.length;
     for (var c = 0; c < cascN; c++) {
       var L = LEN[c], dk = 2 * PI / L, h0 = H0[c], h0r = h0.re, h0i = h0.im, g = UW._g[c];
       for (var iy = 0; iy < N; iy++) {

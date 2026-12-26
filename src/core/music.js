@@ -577,12 +577,18 @@
   M._cur = null; M._pending = null; M._pendingAt = 0; M._t = 0; M._in = null;
   M._lastPick = { id: null, why: '' };
 
+  var _rainLatch = false;
   function envFlags() {
     var C = XF.clock;
     var night = !!(C && C.isNight && C.isNight());
     if (A.mood === 'night') night = true;
-    var rain = !!(C && ((C.rain || 0) > 0.4 || C.weather === 'rain' || C.weather === 'storm'));
-    return { night: night, rain: rain };
+    // R100：雨天音乐「一阵一阵」——原判定用 C.rain > 0.4 硬阈值，下雨过渡时雨量在 0.4 上下抖动，
+    // 曲目就在「雨天曲 / 晴天曲」之间来回切。加滞回：>0.55 才进雨天曲，<0.25 才退出。
+    var r = C ? (C.rain || 0) : 0;
+    var wRain = !!(C && (C.weather === 'rain' || C.weather === 'storm'));
+    if (wRain || r > 0.55) _rainLatch = true;
+    else if (r < 0.25) _rainLatch = false;
+    return { night: night, rain: _rainLatch };
   }
 
   function choose(day, nightId, rainId, f) {
@@ -767,11 +773,32 @@
     if (mood === 'none') M._stop();
   };
 
+  // R77g：独立调度器——音乐排程不再依赖游戏帧循环（主线程偶尔卡 100~300ms 时 rAF 停摆，
+  // 恢复后 nextBar 已落后 → 一次补排十几个节点同时起播 = 电流声 + 卡顿循环）。
+  // 用 setInterval 40ms 独立驱动；即使页面掉帧，WebAudio 按绝对时间精确起播，听感稳定。
+  var _pumpId = 0;
+  function _pump() {
+    if (!A.ready || !A.ctx) return;
+    if (!M._in) M._initGraph();
+    if (!M._in || !M._cur) return;
+    if (A.ctx.state !== 'running') return;
+    var now = A.ctx.currentTime, guard = 0;
+    var st = M._cur.state;
+    // 防爆音：过去的排程时间必须拉回「将来」，否则一堆节点会同时立刻起播
+    if (st.nextBar < now + 0.02) st.nextBar = now + 0.06;
+    while (M._cur && M._cur.state.nextBar < now + 0.25 && guard++ < 1) M._scheduleBar();
+  }
+  function _ensurePump() {
+    if (_pumpId || typeof setInterval === 'undefined') return;
+    _pumpId = setInterval(function () { try { _pump(); } catch (e) { } }, 40);
+  }
+
   M.update = function (dt) {
     if (!A.ready || !A.ctx) return;
     if (!M._in) M._initGraph();
     if (A.mood === 'none') { if (M._cur) M._stop(); return; }
     if (!M._in) return;
+    _ensurePump();
     M._t -= dt;
     if (M._t <= 0) {
       M._t = 0.2;
@@ -779,12 +806,8 @@
       M._lastPick = { id: want, why: (M.override ? 'override' : 'auto') };
       M._consider(want);
     }
-    if (!M._cur) return;
-    var now = A.ctx.currentTime, guard = 0;
-    if (M._cur.state.nextBar < now - 0.7) M._cur.state.nextBar = now + 0.06;
-    // R59c：前瞻从 0.55s 提到 2.0s——主线程被 GC 卡 0.5s 以上时旧前瞻会断供，听感就是"音乐卡两下"；
-    // Web Audio 按绝对时间精确起播，提前多排几小节完全不影响节奏，只是多占几个振荡器。
-    while (M._cur && M._cur.state.nextBar < now + 2.0 && guard++ < 16) M._scheduleBar();
+    // 兜底：主线程如果长时间被卡住（rAF 慢），pump 仍会按期补排；这里每帧只做一次轻量推进
+    if (M._cur) _pump();
   };
 
   M._scheduleBar = function () {
@@ -793,6 +816,8 @@
     if (st.secIdx >= secs.length) { st.secIdx = 0; st.barInSec = 0; st.loopN++; }
     var sec = secs[st.secIdx], i = st.barInSec;
     var bt = p.bt, bd = p.bd, t0 = st.nextBar, tr = p.tr, sw = p.swing;
+    // R77g：t0 兜底——绝不早于 ctx 当前时间，避免所有音符被 WebAudio 立即同时触发（爆音）
+    if (A.ctx && t0 < A.ctx.currentTime + 0.01) { t0 = A.ctx.currentTime + 0.05; st.nextBar = t0; }
     var progArr = sec.progArr, tok = progArr[i % progArr.length];
     var ch = getChord(tok, tr), nx = getChord(progArr[(i + 1) % progArr.length], tr);
     var kind = sec.kind, lvl = sec.lvl, bus = p.bus;

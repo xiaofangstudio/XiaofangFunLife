@@ -90,46 +90,151 @@
     solid(X + 8.2, Z, 8.6, 22, gy + 11.7, gy + 12.3, 'banyan_platform');
     interact('story_banyan_gate', X, Z + 5.8, gy + 0.4, 2.8,
       '榕树湾站 · 闸机', function () { toast('刷卡进站。电梯直达市内线站台，远处那条分支是去学院区的专线。'); });
-    interact('story_banyan_lift', X + 8.2, Z, gy + 0.4, 2.6,
+    // 电梯口放在站前可站立的街面（z=+6.5），电梯落到高架站台 z=+6（楼间通道上方，可站）
+    interact('story_banyan_lift', X + 7.5, Z + 6.5, gy + 0.4, 3.0,
       '榕树湾站 · 透明电梯', function () {
         var P = XF.player;
-        if (P && P.teleport) { P.teleport(X + 8.2, gy + 12.35, Z, 0, true); if (P.snapCamera) P.snapCamera(); }
+        if (P && P.teleport) { P.teleport(X + 9.0, gy + 12.4, Z + 6.0, Math.PI, true); if (P.snapCamera) P.snapCamera(); }
         toast('电梯升到站台层。纵横交错的银色轨道在阳光下泛着冷光。');
       });
-    interact('story_banyan_plat', X + 8.2, Z, gy + 12.35, 3.2,
+    interact('story_banyan_plat', X + 9.0, Z + 6.0, gy + 12.4, 3.4,
       '榕树湾站 · 站台出口', function () {
         var P = XF.player;
-        if (P && P.teleport) { P.teleport(X, gy + 0.26, Z + 6.5, 0, true); if (P.snapCamera) P.snapCamera(); }
+        if (P && P.teleport) { P.teleport(X, gy + 0.26, Z + 7.2, 0, true); if (P.snapCamera) P.snapCamera(); }
         toast('回到榕树湾站站厅。');
       });
   }
 
-  // ---------- 丰年惠市：商场 B1 地下超市入口 ----------
+  // ---------- 丰年惠市：方岛中心商场 B1 地下超市入口（贴着商场南立面、正门东侧的玻璃下沉扶梯厅） ----------
+  // R90b：旧版把 B1 入口做成商场前草坪上的孤亭（露天小平台）；R90 第一版又做成 27m 宽白棚，
+  // 挡了 A 馆正门/霓虹喷泉/广场拱门。现在收窄成 12.5×5.4m 的玻璃下沉扶梯厅，紧贴商场南墙
+  // （A 馆正门东侧、广场喷泉北侧），一进门就是往地下走的自动扶梯，厅内暖光 + 灯箱橱窗 + 年货堆头。
   function buildMallB1() {
-    var X = -196, Z = 233, gy = groundY(X, Z);
+    var X = -188, Z = 228.7, gy = groundY(X, Z);
     var O = new THREE.Group(); O.position.set(X, gy, Z); O.name = 'story_fengnian_market'; G.add(O);
-    // 下沉式扶梯口（入口朝北）
-    box(O, 6.4, 0.2, 5.2, 0, -0.05, 0, 0x8a939c);
-    box(O, 0.22, 1.05, 5.2, -3.2, 0.52, 0, 0xd9b25f);
-    box(O, 0.22, 1.05, 5.2, 3.2, 0.52, 0, 0xd9b25f);
-    box(O, 5.8, 0.08, 0.2, 0, 0.02, 2.4, 0x18b4dd);
-    sign(O, '丰年惠市 · B1 超市  ↓', 0, 2.9, 2.65, 0, 6.8, 0.82, '#8a1f1f', '#ffe9b8');
-    // 考据：小方趣生活1 第25章 丰年惠市入口：购物车列 + 年货堆头一隅
+    var W = 12.5, D = 5.4, HW = W / 2, HD = D / 2, RH = 5.35, fh = 0.19;
+    var matDark = std(0x2a3138, 0.5, 0.4);
+    var matGlass = new THREE.MeshStandardMaterial({ color: 0x9ec9df, roughness: 0.05, metalness: 0.12, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+    function gb(w, h, d, x, y, z, col, cast) { return box(O, w, h, d, x, y, z, col, cast); }
+    function ms(w, h, d, x, y, z, mat, cast) { var o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); o.castShadow = !!cast; o.receiveShadow = true; O.add(o); return o; }
+    function glow(w, h, d, x, y, z, col) { var o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); o.position.set(x, y, z); O.add(o); return o; }
+    // 地台（顶面 gy+0.19；中央给扶梯留洞：x ±2.45，z -1.75..前缘）
+    var holeX = 2.45, holeZb = -1.75, slabZ0 = -HD - 0.3, slabZ1 = HD + 0.3;
+    var wingW = HW + 0.3 - holeX, wingCx = holeX + wingW / 2;
+    gb(wingW, fh, slabZ1 - slabZ0, -wingCx, fh / 2 - 0.02, 0, 0xb6afa2);
+    gb(wingW, fh, slabZ1 - slabZ0, wingCx, fh / 2 - 0.02, 0, 0xb6afa2);
+    var backD = holeZb - slabZ0, backCz = (slabZ0 + holeZb) / 2;
+    gb(holeX * 2, fh, backD, 0, fh / 2 - 0.02, backCz, 0xb6afa2);
+    var tileW = HW - 0.2 - holeX, tileCx = holeX + tileW / 2, tileD = D - 0.5;
+    gb(tileW, 0.03, tileD, -tileCx, fh + 0.005, -0.15, 0xd6d0c3);
+    gb(tileW, 0.03, tileD, tileCx, fh + 0.005, -0.15, 0xd6d0c3);
+    gb(holeX * 2, 0.03, backD - 0.3, 0, fh + 0.005, backCz - 0.15, 0xd6d0c3);
+    // 门口红毯（金边）
+    gb(4.8, 0.03, 1.45, 0, fh + 0.01, HD + 0.92, 0x9a2a24);
+    gb(4.9, 0.02, 0.1, 0, fh + 0.02, HD + 1.67, 0xd9b25f);
+    gb(4.9, 0.02, 0.1, 0, fh + 0.02, HD + 0.2, 0xd9b25f);
+    // 玻璃幕墙：门洞两侧 + 门洞上方横窗（开口 x ±2.9，高 2.75m）
+    var sideW = HW - 2.95, sideCx = 2.95 + sideW / 2;
+    ms(sideW, 4.85, 0.08, -sideCx, 2.62, HD, matGlass);
+    ms(sideW, 4.85, 0.08, sideCx, 2.62, HD, matGlass);
+    ms(5.8, 2.1, 0.08, 0, 4.0, HD, matGlass);
+    // 侧墙玻璃（西/东）
+    ms(0.08, 4.85, D - 0.3, -HW, 2.62, 0, matGlass);
+    ms(0.08, 4.85, D - 0.3, HW, 2.62, 0, matGlass);
+    // 背墙（贴商场南立面）
+    gb(W, RH + 0.2, 0.3, 0, RH / 2, -HD, 0x39424a);
+    // 竖框（深色铝框）+ 横梁
+    [-HW + 0.1, -2.95, 2.95, HW - 0.1].forEach(function (px) { ms(0.2, RH, 0.2, px, RH / 2, HD, matDark, true); });
+    [-2.6, -0.9, 0.9, 2.6].forEach(function (pz) { [-HW, HW].forEach(function (px) { ms(0.2, RH, 0.2, px, RH / 2, pz, matDark, true); }); });
+    ms(W + 0.1, 0.2, 0.22, 0, RH - 0.08, HD, matDark, true);
+    ms(0.22, 0.2, D + 0.1, -HW, RH - 0.08, 0, matDark, true);
+    ms(0.22, 0.2, D + 0.1, HW, RH - 0.08, 0, matDark, true);
+    ms(5.9, 0.16, 0.2, 0, 2.98, HD, matDark, true);
+    // 顶棚 + 金边 + 金红门楣 + 檐下灯带
+    gb(W + 0.7, 0.32, D + 0.8, 0, RH + 0.12, 0.05, 0x232a31, true);
+    gb(W + 0.76, 0.1, D + 0.86, 0, RH + 0.31, 0.05, 0x39434c);
+    gb(W + 0.4, 1.05, 0.34, 0, 5.02, HD + 0.22, 0x8a1f1f, true);
+    gb(W + 0.46, 0.12, 0.42, 0, 5.6, HD + 0.22, 0xd9b25f);
+    glow(W, 0.07, 0.12, 0, 4.44, HD + 0.37, 0xffe6b4);
+    // 门楣大字 + 西侧面竖招
+    sign(O, '丰年惠市 · B1 地下超市  ↓', 0, 5.02, HD + 0.40, 0, 10.6, 0.9, '#8a1f1f', '#ffe9b8');
+    sign(O, '丰年惠市 · B1 地下超市', -HW - 0.16, 3.8, 0, -Math.PI / 2, 4.8, 0.56, '#8a1f1f', '#ffe9b8');
+    sign(O, '自动扶梯直达  ↓', -HW - 0.16, 3.15, 0, -Math.PI / 2, 2.9, 0.36, '#123c54', '#ffe9b8');
+    // 厅内吊顶灯板 + 暖光点光源
+    [[-4.5, -1.35], [4.5, -1.35], [-4.5, 1.25], [4.5, 1.25]].forEach(function (p) {
+      glow(1.5, 0.07, 1.0, p[0], RH - 0.16, p[1], 0xfff0d0);
+    });
+    var pl = new THREE.PointLight(0xffe8c2, 1.55, 22, 2); pl.position.set(0, 4.5, 0.7); O.add(pl);
+    // 灯箱海报（左右墙内侧，夜里像橱窗一样亮；比例贴合 1024×160 文本贴图）
+    function lightbox(x, z, side, text) {
+      glow(0.1, 0.92, 3.0, x - side * 0.02, 2.72, z, 0xfff3da);
+      sign(O, text, x + side * 0.05, 2.72, z, side > 0 ? Math.PI / 2 : -Math.PI / 2, 2.86, 0.45, '#f7e6c2', '#8a1f1f');
+    }
+    lightbox(-HW + 0.2, -1.05, 1, '年货大街 · 坚果炒货 · 糖果礼盒');
+    lightbox(-HW + 0.2, 1.2, 1, '生鲜果蔬 · 肉蛋水产 · 烘焙熟食');
+    lightbox(HW - 0.2, -1.05, -1, '会员日 · 每周三 8.8 折');
+    lightbox(HW - 0.2, 1.2, -1, '智能购物车 · 扫码即走');
+    // 自动扶梯：地面 → B1（朝北下行，11 级，梯级+黄边+玻璃护栏+橡胶扶手，梯底没入黑暗）
+    var nStep = 11, rise = 0.185, run = 0.30, topZ = HD - 0.22, topY = fh + 0.02;
+    var botY = topY - nStep * rise, botZ = topZ - nStep * run;
+    for (var si = 0; si < nStep; si++) {
+      var sz = topZ - si * run - run / 2, sy = topY - si * rise;
+      ms(3.7, 0.12, run - 0.04, 0, sy - 0.06, sz, std(0x8b959d, 0.32, 0.65), false);
+      gb(3.7, 0.04, 0.06, 0, sy + 0.006, sz - run / 2 + 0.03, 0xe8c24a);
+    }
+    // 梯井暗腔：梯口前压边 + 梯底暗箱 + 底部黑垫（把地台洞遮成「往地下走」的纯黑）
+    ms(holeX * 2, 0.08, (slabZ1 - topZ) + 0.06, 0, 0.14, (slabZ1 + topZ) / 2, std(0x14181d, 0.8, 0.3), false);
+    ms(holeX * 2, 0.06, topZ - botZ + 0.6, 0, botY - 0.28, (topZ + botZ) / 2, std(0x06080b, 1.0, 0.0), false);
+    var vZ0 = botZ - 0.15, vZ1 = holeZb + 0.05, vD = vZ1 - vZ0;
+    ms(holeX * 2, 3.4, vD, 0, botY + 0.1 - 1.7, (vZ0 + vZ1) / 2, std(0x06080b, 1.0, 0.0), false);
+    // 护栏（金属裙板 + 玻璃 + 橡胶扶手），沿坡度倾斜
+    var bzTop = HD + 0.1, bzBot = botZ - 0.2, byTop = topY, byBot = botY;
+    var bLen = Math.sqrt((bzTop - bzBot) * (bzTop - bzBot) + (byTop - byBot) * (byTop - byBot)) + 0.4;
+    var bAng = Math.atan2(byTop - byBot, bzTop - bzBot);
+    var bmz = (bzTop + bzBot) / 2, bmy = (byTop + byBot) / 2;
+    [-2.08, 2.08].forEach(function (sx) {
+      var skirt = ms(0.26, 0.9, bLen, sx, bmy + 0.36, bmz, matDark, true); skirt.rotation.x = -bAng;
+      var pan = ms(0.1, 0.82, bLen, sx, bmy + 1.02, bmz, matGlass, false); pan.rotation.x = -bAng;
+      var rail = ms(0.3, 0.13, bLen + 0.1, sx, bmy + 1.46, bmz, std(0x15191e, 0.6, 0.1), true); rail.rotation.x = -bAng;
+    });
+    // 梯口吊牌
+    sign(O, '↓  B1 地下超市', 0, 3.88, topZ + 0.1, 0, 3.0, 0.7, '#123c54', '#ffe9b8');
+    ms(0.05, 1.3, 0.05, -1.25, 4.6, topZ + 0.1, matDark);
+    ms(0.05, 1.3, 0.05, 1.25, 4.6, topZ + 0.1, matDark);
+    // 厅内年货堆头（右前）+ 小红灯笼
+    box(O, 1.9, 0.55, 1.15, 4.2, fh + 0.29, 1.55, 0x9a6a45, true);
+    [[3.65, 0.84, 1.33, 0xd8402f], [4.2, 0.84, 1.33, 0xe8b93a], [4.75, 0.84, 1.33, 0xd8402f], [3.95, 1.14, 1.63, 0xe8b93a], [4.5, 1.14, 1.63, 0xd8402f]].forEach(function (b) {
+      gb(0.46, 0.34, 0.46, b[0], b[1], b[2], b[3], true);
+    });
+    [-4.7, 4.7].forEach(function (lx) {
+      cyl(O, 0.02, 0.02, 0.5, lx, 4.72, 2.0, 0x6e3a2a, 5);
+      var lg = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), std(0xd8342b, 0.55)); lg.scale.y = 1.12; lg.position.set(lx, 4.36, 2.0); O.add(lg);
+      cyl(O, 0.07, 0.07, 0.05, lx, 4.61, 2.0, 0xe8c66a, 8);
+      cyl(O, 0.04, 0.02, 0.18, lx, 4.08, 2.0, 0xd8342b, 6);
+    });
+    // 门口购物车列（左前广场上）
     function cart(cx, cz) {
-      box(O, 0.9, 0.5, 0.6, cx, 0.65, cz, 0x8a9299, true); // 车筐
-      box(O, 0.06, 0.5, 0.06, cx - 0.42, 0.95, cz - 0.2, 0x4d5962, true); // 扶手
-      box(O, 0.06, 0.5, 0.06, cx - 0.42, 0.95, cz + 0.2, 0x4d5962, true);
+      box(O, 0.9, 0.5, 0.6, cx, fh + 0.55, cz, 0x8a9299, true);
+      box(O, 0.06, 0.5, 0.06, cx - 0.42, fh + 0.85, cz - 0.2, 0x4d5962, true);
+      box(O, 0.06, 0.5, 0.06, cx - 0.42, fh + 0.85, cz + 0.2, 0x4d5962, true);
       [-0.32, 0.32].forEach(function (wx) { [-0.2, 0.2].forEach(function (wz) {
-        cyl(O, 0.09, 0.09, 0.06, cx + wx, 0.1, cz + wz, 0x2c3238, 8);
+        cyl(O, 0.09, 0.09, 0.06, cx + wx, fh + 0.09, cz + wz, 0x2c3238, 8);
       }); });
     }
-    cart(-1.6, 1.4); cart(0, 1.4); cart(1.6, 1.4);
-    box(O, 1.6, 0.5, 1.0, 4.6, 0.25, 1.6, 0x9a6a45, true); // 年货堆头木台
-    for (var fi = 0; fi < 8; fi++) {
-      var fr = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), std(fi % 2 ? 0xd8402f : 0xe8b93a, 0.7));
-      fr.position.set(4.1 + (fi % 4) * 0.32, 0.6 + Math.floor(fi / 4) * 0.22, 1.45 + (fi % 2) * 0.3); O.add(fr);
+    cart(-5.6, 3.85); cart(-4.4, 3.85); cart(-3.2, 3.85);
+    // 草坪禁长区：门厅占地（含台边）
+    if (XF.world.grass && XF.world.grass.addBlock) {
+      XF.world.grass.addBlock(X - 7.0, X + 7.0, Z - 3.3, Z + 3.7);
+      XF.world.grass._built = false;
     }
-    interact('story_mallb1_entry', X, Z + 2.6, gy + 0.3, 3,
+    // 碰撞：左右侧墙 / 背墙 / 正面两片玻璃 / 扶梯口（防掉入梯井）
+    solid(X - HW, Z, 0.7, D + 0.5, gy, gy + 5.8, 'fengnian_wall');
+    solid(X + HW, Z, 0.7, D + 0.5, gy, gy + 5.8, 'fengnian_wall');
+    solid(X, Z - HD, W + 0.6, 0.7, gy, gy + 5.8, 'fengnian_wall');
+    solid(X - sideCx, Z + HD, sideW + 0.3, 0.4, gy, gy + 5.8, 'fengnian_glass');
+    solid(X + sideCx, Z + HD, sideW + 0.3, 0.4, gy, gy + 5.8, 'fengnian_glass');
+    solid(X, Z + 0.6, 5.2, 4.0, gy, gy + 1.5, 'fengnian_esc');
+    interact('story_mallb1_entry', X, Z + HD + 1.9, gy + 0.3, 3.4,
       '乘扶梯下到 B1 丰年惠市', function () {
         var IW = XF.world.interiors;
         toast('扶梯向下。“丰年惠市”四个金红大字亮起来，智能购物车排成一列——年货采购开始了。');

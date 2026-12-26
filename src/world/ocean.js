@@ -82,7 +82,7 @@
     var sT = function (i) { return (O._uw && O._uw.slope[i]) || O._flat; };
     var TH = [0.55, 0.18, 0.045];
     var mat = new THREE.ShaderMaterial({
-      polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 16,
+      polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 16, side: THREE.DoubleSide,
       uniforms: {
         uTime: { value: 0 },
         uSunDir: { value: new THREE.Vector3(0.5, 0.6, 0.2) },
@@ -172,6 +172,17 @@
         '  sl += fbmGrad(p * 0.42 + vec2(t * 0.22, -t * 0.16)) * 0.24 * detailFade;',
         '  sl += fbmGrad(p * 1.65 + vec2(-t * 0.42, t * 0.33)) * 0.035 * detailFade;',
         '  sl += vec2(sin(p.y * 2.9 + t * 7.5), cos(p.x * 3.1 - t * 6.8)) * uRain * 0.18;',
+        '  // R82：雨滴涟漪——每个格子里一圈向外扩散的圆环扰动法线，雨越大越密',
+        '  if (uRain > 0.02) {',
+        '    vec2 rp = p * 1.25; vec2 ri = floor(rp), rf = fract(rp);',
+        '    float rh = hash(ri + 3.7);',
+        '    vec2 rc = vec2(hash(ri + 11.3), hash(ri + 23.9));',
+        '    float rt = fract(t * (0.7 + rh * 0.5) + rh * 9.0);',
+        '    float rd = length(rf - rc);',
+        '    float rr2 = rt * 0.72;',
+        '    float ring2 = sin((rd - rr2) * 44.0) * smoothstep(0.10, 0.0, abs(rd - rr2)) * (1.0 - rt) * (1.0 - rt);',
+        '    sl += (rf - rc) / max(rd, 0.05) * ring2 * 0.34 * uRain;',
+        '  }',
         '  float waveK = (0.30 + 0.70 * calm) * (0.64 + 0.36 * uDetail);',
         '  vec3 Ns = normalize(vec3(sl0.x * waveK, 1.0, sl0.y * waveK));',
         '  vec3 N = normalize(vec3(sl.x * waveK, 1.0, sl.y * waveK));',
@@ -255,6 +266,20 @@
         '  float fogF = 1.0 - exp(-dist * uFogDensity * 0.30);',
         '  float haze = smoothstep(2600.0, 6800.0, dist) * 0.86;',
         '  col = mix(col, mix(uFogColor, uSkyHorizon, 0.45), clamp(fogF + haze, 0.0, 0.95));',
+        '  // ---- R82：水下仰视海面 —— Snell 窗（抬头见明亮天光）+ 全内反射（平视/侧视见深水倒影）----',
+        '  if (!gl_FrontFacing) {',
+        '    vec3 Vup = normalize(-V);',
+        '    float upC = clamp(Vup.y, 0.0, 1.0);',
+        // R89：Snell 窗收窄更清晰（抬头才见天光圆窗，平视/侧视是深水全内反射），天空色偏青蓝不再惨白
+        '    float win = smoothstep(0.60, 0.84, upC + sl.x * 0.05 + sl.y * 0.05);',
+        '    vec3 skyU = mix(uSkyHorizon, uSkyTop, 0.55) * (0.52 + 0.42 * uSunI) * vec3(0.70, 0.90, 0.97);',
+        '    vec3 sunU = normalize(uSunDir);',
+        '    skyU += sunCol * pow(max(dot(Vup, sunU), 0.0), 22.0) * 0.9;',
+        '    vec3 tirC = mix(uDeepF, uMidF, 0.55) * 0.30 + vec3(0.010, 0.060, 0.082);',
+        '    float tirK = clamp(0.32 + 0.68 * pow(1.0 - upC, 2.2) + (1.0 - win) * 0.32, 0.0, 1.0);',
+        '    col = mix(skyU, tirC, tirK);',
+        '    col += vec3(0.36, 0.66, 0.74) * pow(1.0 - upC, 5.0) * 0.12;',
+        '  }',
         '  gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);',
         '}'
       ].join('\n')
@@ -280,7 +305,10 @@
     if (hiW && uw) {
       if (!uw.ready && O.renderer) { try { uw.init(O.renderer); } catch (e) { } }
       if (uw.ready) {
-        uw.update(dt);
+        // R82：室内看不见海面（被墙体/天花板挡住）时跳过 FFT 更新，把 ~11ms/帧 CPU 让出来
+        var indoorSea = false;
+        try { indoorSea = !!(XF.world.interiors && XF.world.interiors.current); } catch (eI) { }
+        if (!indoorSea) uw.update(dt);
         u.uDisp0.value = uw.disp[0]; u.uDisp1.value = uw.disp[1]; u.uDisp2.value = uw.disp[2];
       }
     }

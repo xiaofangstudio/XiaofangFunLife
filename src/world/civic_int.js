@@ -62,27 +62,29 @@
     bx(g, 0.22 * s, 0.3 * s, 0.22 * s, x, y + 0.4 * s, z, std(0x4b7a3e, 0.9), false);
     bx(g, 0.13 * s, 0.22 * s, 0.13 * s, x + 0.1 * s, y + 0.58 * s, z, std(0x5d9a50, 0.9), false);
   }
-  // 低多边形"人"：护士 / 病人 / 医生 / 顾客（静态布景，不做 AI）
+  // R73：护士 / 病人 / 医生 / 顾客（静态布景，不做 AI）——统一改用主角同款 FangActor 建模
+  //（亮青蓝圆角方块 + 胶囊眼），废除旧积木小人（肉色脸/四肢）。旧参数映射：body→蓝色系
+  //（白大褂/白制服→浅蓝，深色→深蓝），cap→帽饰，mask 忽略（方族没有口罩，靠颜色区分身份）。
+  var _npcBlueCI = [0x18c4e8, 0x24b2e2, 0x3cc2ec, 0x1aa6d6, 0x2fbce8, 0x14b0e0, 0x40c6ee, 0x28b8e4, 0x2b7fb8, 0x1f5f8f];
   function person(g, x, y, z, ry, opt) {
     opt = opt || {};
-    var s = opt.s || 1;
-    var grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.y = ry || 0; g.add(grp);
-    var body = std(opt.body === undefined ? 0x9db4c8 : opt.body, 0.85);
-    var pants = std(opt.pants === undefined ? 0x46525e : opt.pants, 0.9);
-    var skin = std(opt.skin === undefined ? 0xe6c6a4 : opt.skin, 0.85);
-    var hair = std(opt.hair === undefined ? 0x2b2620 : opt.hair, 0.9);
-    bx(grp, 0.16 * s, 0.78 * s, 0.2 * s, -0.1 * s, 0.39 * s, 0, pants, true);
-    bx(grp, 0.16 * s, 0.78 * s, 0.2 * s, 0.1 * s, 0.39 * s, 0, pants, true);
-    bx(grp, 0.4 * s, 0.56 * s, 0.24 * s, 0, 1.06 * s, 0, body, true);
-    bx(grp, 0.26 * s, 0.27 * s, 0.25 * s, 0, 1.48 * s, 0, skin, true);
-    if (opt.cap) {
-      bx(grp, 0.3 * s, 0.08 * s, 0.28 * s, 0, 1.655 * s, 0, std(0xf6f9fb, 0.8), false);
-    } else {
-      // 头发只盖住头顶与后脑一条，别做成一顶黑帽子
-      bx(grp, 0.265 * s, 0.06 * s, 0.25 * s, 0, 1.625 * s, 0, hair, false);
-      bx(grp, 0.265 * s, 0.16 * s, 0.055 * s, 0, 1.56 * s, -0.105 * s, hair, false);
+    var s = (opt.s || 1) * 1.02;
+    var pick = _npcBlueCI[Math.abs(Math.round(x * 17 + z * 7 + (ry || 0) * 11)) % _npcBlueCI.length];
+    var col = pick;
+    if (opt.body !== undefined) {
+      var br = (opt.body >> 16) & 0xff, bg = (opt.body >> 8) & 0xff, bb = opt.body & 0xff;
+      var lum = br * 0.6 + bg * 1.0 + bb * 0.4;
+      if (lum > 560) col = 0xbfe4f2;          // 白大褂 / 浅色制服 → 浅蓝
+      else if (lum < 260 && pick > 0x2a90c0) col = 0x1f5f8f; // 深色制服 → 深蓝
     }
-    return grp;
+    var prof = { name: '方族居民', color: col, scale: s };
+    if (opt.cap) { prof.acc = 'cap'; prof.accColor = 0xeef4f8; }
+    var a = new XF.actors.FangActor(prof);
+    a.group.position.set(x, y, z);
+    a.group.rotation.y = ry || 0;
+    a.group.traverse(function (o) { o.name = "npc"; }); // realism_mat 见到 npc 名字会跳过，避免静态居民被按颜色套上砖纹/木纹
+    g.add(a.group);
+    return a.group;
   }
   // 吊顶灯带（一排）
   function ceilLamps(g, w, d, h, color) {
@@ -209,7 +211,7 @@
   I.defs.push({
     id: 'hosp_1f', name: '方岛医院 · 门诊大厅',
     w: 30, d: 22, h: 4.8, origin: { x: 9420, z: 9420 },
-    entry: { x: 0, z: 9.0, y: 0.06, ry: Math.PI },
+    entry: { x: 0, z: 9.0, y: 0.06, ry: 0 },
     exitPos: { x: 650, z: -550.4, y: 0.2, ry: 0 },
     spots: [],
     build: function (g, def) {
@@ -434,7 +436,7 @@
   I.defs.push({
     id: 'hosp_ward', name: '方岛医院 · 住院部病房',
     w: 22, d: 15, h: 3.4, origin: { x: 9600, z: 9420 },
-    entry: { x: 0, z: 5.6, y: 0.06, ry: Math.PI },
+    entry: { x: 0, z: 5.6, y: 0.06, ry: 0 },
     exitPos: { x: 650, z: -550.4, y: 0.2, ry: 0 },
     spots: [],
     build: function (g, def) {
@@ -534,7 +536,7 @@
   I.defs.push({
     id: 'clinic_east', name: '社区医疗中心 · 门诊',
     w: 18, d: 14, h: 3.6, origin: { x: 9780, z: 9420 },
-    entry: { x: 0, z: 5.2, y: 0.06, ry: Math.PI },
+    entry: { x: 0, z: 5.2, y: 0.06, ry: 0 },
     exitPos: { x: 1060, z: 221.4, y: 0.2, ry: 0 },
     spots: [],
     build: function (g, def) {
@@ -674,7 +676,7 @@
   I.defs.push({
     id: 'fengnian_b1', name: '丰年惠市 · 地下超市',
     w: 34, d: 24, h: 4.2, origin: { x: 9960, z: 9420 },
-    entry: { x: 0, z: 10.0, y: 0.06, ry: Math.PI },
+    entry: { x: 0, z: 10.0, y: 0.06, ry: 0 },
     exitPos: { x: -196, z: 234.4, y: 0.2, ry: 0 },
     spots: [],
     build: function (g, def) {
@@ -794,19 +796,60 @@
         person(g, cx2, 0.05, 9.0, Math.PI, { body: 0x2f6b3a, s: 0.95 });
         coll(cx2, 8.4, 2.6, 1.1, 0, 1.2, 'fm_counter');
       }
+      // ---- 逛超市的顾客（推车 / 提篮 / 排队结账）----
+      (function shoppers() {
+        function cart(x, z, ry) {
+          var cg = new THREE.Group(); cg.position.set(x, 0.02, z); cg.rotation.y = ry || 0; g.add(cg);
+          bx(cg, 0.52, 0.44, 0.74, 0, 0.48, 0, std(0xb0bcc0, 0.5, 0.3), false);
+          bx(cg, 0.52, 0.06, 0.74, 0, 0.74, 0, redM, false);
+          bx(cg, 0.05, 0.5, 0.74, -0.27, 0.9, 0, steel, false);
+          bx(cg, 0.05, 0.5, 0.74, 0.27, 0.9, 0, steel, false);
+          bx(cg, 0.52, 0.05, 0.05, 0, 1.14, -0.35, redM, false);
+          [-0.24, 0.24].forEach(function (oz) {
+            bx(cg, 0.06, 0.24, 0.06, -0.21, 0.14, oz, steel, false);
+            bx(cg, 0.06, 0.24, 0.06, 0.21, 0.14, oz, steel, false);
+          });
+          // 车里已经挑好的日用品 / 零食
+          bx(cg, 0.24, 0.2, 0.2, -0.1, 0.62, -0.1, std(0xe0b040, 0.7), false);
+          bx(cg, 0.2, 0.26, 0.16, 0.12, 0.64, 0.14, std(0x4a8ac0, 0.7), false);
+          bx(cg, 0.22, 0.12, 0.26, 0.02, 0.56, -0.2, std(0x6faa5a, 0.7), false);
+        }
+        function shopper(x, z, ry, mode) {
+          var pg = person(g, x, 0.05, z, ry, { body: mode === 1 ? 0x18c4e8 : 0x2b7fb8, s: 0.96 });
+          if (mode === 1) { cart(x + Math.sin(ry) * 0.62, z + Math.cos(ry) * 0.62, ry + Math.PI); }
+          else {
+            bx(pg, 0.36, 0.26, 0.28, 0.0, 0.62, 0.44, std(0xb8483a, 0.7), false);
+            bx(pg, 0.04, 0.18, 0.04, 0, 0.76, 0.44, steel, false);
+            bx(pg, 0.28, 0.14, 0.2, 0, 0.76, 0.44, std(0xe0b040, 0.75), false);
+          }
+          return pg;
+        }
+        shopper(-4.4, -1.5, Math.PI * 0.5, 1);    // 零食货架前看配料表
+        shopper(-4.2, 2.5, -Math.PI * 0.5, 0);    // 挑饮料
+        shopper(2.8, -1.6, Math.PI, 1);            // 生鲜区旁边
+        shopper(3.0, 2.4, 0.2, 0);                 // 拎着篮子看冷冻柜
+        shopper(5.0, 6.5, -Math.PI * 0.5, 1);      // 年货堆头前
+        shopper(8.0, 7.45, Math.PI, 0);            // 1 号收银排队
+        shopper(11.2, 7.55, Math.PI, 0);           // 2 号收银排队
+        shopper(14.4, 7.5, Math.PI, 1);            // 3 号收银排队
+        // 收银台边待取的购物袋
+        for (var gb = 0; gb < 4; gb++) bx(g, 0.34, 0.42, 0.26, 7.2 + gb * 0.5, 0.24, 8.0, std(0xe8e2d2, 0.8), false);
+      })();
       // 促销立牌 / 地贴
       sign(g, '丰年惠市 · B1 欢迎光临', 0, 3.6, 10.6, Math.PI, 8.0, 0.72, { tw: 1024, th: 96, bg: '#9b2b22', fg: '#ffe9a8', size: 48 });
       addLight(g, 0, 3.8, 6.0, 0xfff2d0, 0.42, 26);
       addLight(g, -9.0, 3.8, -2.0, 0xfff2d0, 0.4, 20);
       addLight(g, 9.0, 3.8, -2.0, 0xeef6ff, 0.35, 20);
 
-      // ---- 交互点 ----
-      function buy(itemId, price, label, line) {
+      // ---- 交互点：各货架区打开丰年惠市完整商品清单（可按分类筛选 / 搜索）----
+      function openMarket(cat, line, clerkName) {
         var G = XF.game;
-        if (!G.spend(price)) { XF.ui.hud.toast('方币不够，' + label + '要 ' + price + ' 方币'); return; }
-        G.addItem(itemId, 1);
-        XF.ui.hud.toast('买了 ' + label + ' · -' + price + ' 方币');
-        if (line) XF.ui.dialogue.start([{ name: '旁白', text: line }]);
+        if (XF.ui.shop && XF.ui.shop.openShop) {
+          XF.ui.shop.openShop('fengnian_market', null, {
+            title: '丰年惠市', clerkLine: line || '随便看看，生鲜、零食、饮料、日用品、数码配件、书籍都有。',
+            clerkName: clerkName || '理货员', cat: cat || '全部'
+          });
+        }
       }
       spot(def, 'fm_cart', 6.8, 8.4, 2.6, '推一辆智能购物车', function () {
         XF.game.setFlag('fm_cart', true);
@@ -815,24 +858,25 @@
           { name: '智能购物车', text: '丰年惠市为您服务。左侧生鲜，中部零食，东侧冷冻，收银台在前方。' }
         ]);
       });
-      spot(def, 'fm_produce', -11.0, -0.2, 2.8, '生鲜蔬果 · 挑点新鲜的', function () {
-        buy('water', 3, '矿泉水', '果菜区的喷雾刚定时喷过一轮，叶子上还挂着水珠，空气里是清清凉凉的土腥味。');
+      spot(def, 'fm_produce', -11.0, -0.2, 2.8, '生鲜食材 · 挑点新鲜的', function () {
+        openMarket('生鲜食材', '早上刚到的货，肉蛋菜都还带着水汽，要什么我帮您拿。');
       });
-      spot(def, 'fm_snack', -3.0, -1.4, 2.8, '零食货架 · 买一包', function () {
-        buy('snackbox', 20, '零食大礼包', '红金包装的零食大礼包被堆在货架最显眼的一层，堆成一堵彩色的墙。');
+      spot(def, 'fm_snack', -3.0, -1.4, 2.8, '零食货架 · 挑几包', function () {
+        openMarket('零食', '薯片、饼干、辣条、巧克力都在这排，追剧别忘了饮料。');
       });
       spot(def, 'fm_drink', -3.0, 2.6, 2.8, '饮料柜 · 拿一瓶', function () {
-        buy('coconut', 12, '椰子水', '冰柜的玻璃门一拉开，一股冷气扑出来，把脸糊了一下。');
+        openMarket('饮料', '冰柜门一拉开就凉快，牛奶、果汁、汽水都有。');
       });
       spot(def, 'fm_frozen', 9.4, -2.2, 2.8, '冷冻柜 · 拿一袋', function () {
-        buy('steak', 28, '黑胡椒牛排', '卧式冷柜里码着整整齐齐的真空袋，标签上印着「-18℃ 全程冷链」。');
+        openMarket('食品', '卧式冷柜里都是 -18℃ 全程冷链，牛排、烤鸡拿回家热一下就能吃。');
       });
       spot(def, 'fm_newyear', 9.0, 7.4, 2.8, '年货堆头 · 抓两包', function () {
-        buy('bread', 5, '面包', '年货堆头旁边挤着几个推车的人，说的都是「今年在哪儿过年」。');
+        openMarket('全部', '年货大集都摆这儿了，书和礼盒要送人的话，上面那排有《方趣原文》《方旅原文》。');
       });
       spot(def, 'fm_pay', 9.6, 7.2, 2.4, '在收银台结账', function () {
         var G = XF.game;
         var n = G.bagTotal();
+        if (XF.audio && XF.audio.ready) { try { XF.audio.sfx('register'); } catch (e) { } }
         XF.ui.dialogue.start([
           { name: '收银员', text: '一共 ' + n + ' 件。袋子要吗？——不要啊，那给您装篮子里。' },
           { name: '旁白', text: '扫码枪滴、滴、滴，节奏很稳。后面的队伍安静地往前挪了一步。' }
@@ -851,7 +895,7 @@
   I.defs.push({
     id: 'bookshop', name: '方岛书城',
     w: 20, d: 16, h: 5.0, origin: { x: 10140, z: 9420 },
-    entry: { x: 0, z: 6.6, y: 0.06, ry: Math.PI },
+    entry: { x: 0, z: 6.6, y: 0.06, ry: 0 },
     exitPos: { x: -250, z: -167.4, y: 0.2, ry: 0 },
     spots: [],
     build: function (g, def) {
@@ -973,14 +1017,13 @@
           { name: '小方', text: '（《CW Script 入门》还在，翻到折角那页。）', role: 'thought' }
         ]);
       }, { y: 2.82 });
-      spot(def, 'bs_buy', 6.2, 5.6, 2.4, '在收银台买一本书', function () {
-        var G = XF.game;
-        if (!G.spend(25)) { XF.ui.hud.toast('方币不够，这本书要 25 方币'); return; }
-        G.addItem('cwb', 1);
-        XF.ui.dialogue.start([
-          { name: '店员', text: '二十五方币，谢谢。要包书皮吗？——好，那我给您包一下。' },
-          { name: '旁白', text: '牛皮纸包好书，四个角折得很整齐。' }
-        ]);
+      spot(def, 'bs_buy', 6.2, 5.6, 2.4, '在收银台买书 / 读原文书', function () {
+        if (XF.ui.shop && XF.ui.shop.openShop) {
+          XF.ui.shop.openShop('bookstore', null, {
+            title: '方岛书城', clerkLine: '《方趣原文》和《方旅原文》今天刚补货，买回去还能摆在自家书架上慢慢读。',
+            clerkName: '店员', cat: '书籍'
+          });
+        }
       });
       spot(def, 'bs_down', 5.0, 4.4, 2.0, '下楼梯回一层', function () {
         var P = XF.player;
@@ -1002,7 +1045,7 @@
     list: [
       { id: 'hosp_entrance', x: 650, z: -552.2, r: 3.6, label: '进入 · 方岛医院（门诊大厅）', room: 'hosp_1f' },
       { id: 'clinic_east_door', x: 1060, z: 221.2, r: 3.2, label: '进入 · 社区医疗中心（门诊）', room: 'clinic_east' },
-      { id: 'fengnian_entrance', x: -196, z: 233.4, r: 3.2, label: '进入 · 丰年惠市（B1 地下超市）', room: 'fengnian_b1' },
+      { id: 'fengnian_entrance', x: -188, z: 233.6, r: 3.2, label: '进入 · 丰年惠市（B1 地下超市）', room: 'fengnian_b1' },
       { id: 'bookshop_entrance', x: -250, z: -168.4, r: 3.4, label: '进入 · 方岛书城', room: 'bookshop' }
     ],
     attach: function () {

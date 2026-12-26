@@ -24,7 +24,9 @@
       '  <div class="quest-box pe" id="questBox"><div class="qh"><span id="questKicker">主线</span><span id="questToggle">▾</span></div><div class="qt" id="questTitle"></div><div class="qd" id="questDesc"></div><div class="qo" id="questObj"></div><div class="qdist" id="questDist"></div></div>',
       '</div>',
       '<div class="hud-bl">',
-      '  <span class="keyhint"><b>WASD</b>移动</span><span class="keyhint"><b>Shift</b>奔跑</span><span class="keyhint"><b>空格</b>跳跃</span><span class="keyhint"><b>E</b>互动</span><span class="keyhint"><b>T</b>聊天</span><span class="keyhint"><b>P</b>手机</span><span class="keyhint"><b>M</b>地图</span><span class="keyhint"><b>B</b>背包</span><span class="keyhint"><b>F</b>拍照</span>',
+      '  <button type="button" class="duo-hint pe" id="hbDuo" title="切换主角（Tab）"><b>Tab</b><span>切换主角</span><em id="duoHintName">小方</em></button>',
+      '  <span class="keyhint"><b>WASD</b>移动</span><span class="keyhint"><b>Shift</b>跑/走</span><span class="keyhint"><b>空格</b>跳跃</span><span class="keyhint"><b>E</b>互动</span><span class="keyhint"><b>T</b>聊天</span><span class="keyhint"><b>P</b>手机</span><span class="keyhint"><b>M</b>地图</span><span class="keyhint"><b>B</b>背包</span><span class="keyhint"><b>F</b>拍照</span><span class="keyhint"><b>V</b>视角</span>',
+      '  <button type="button" class="keyhint pe" id="hudCfgBtn" title="HUD 元素开关" style="cursor:pointer;font:inherit">⚙ HUD</button>',
       '</div>',
       '<div class="hud-br">',
       '  <div class="roundbtn pe" id="hbPhone" title="手机 (P)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2.5" width="12" height="19" rx="3"/><line x1="10" y1="18.5" x2="14" y2="18.5"/></svg></div>',
@@ -52,11 +54,67 @@
     this.el.questBox.addEventListener('click', function () { H.el.questBox.classList.toggle('collapsed'); });
     var mmw = hud.querySelector('#minimapWrap');
     if (mmw) { mmw.style.cursor = 'pointer'; mmw.title = '打开方岛地图 (M)'; mmw.addEventListener('click', function (e) { e.stopPropagation(); if (XF.ui.map) XF.ui.map.open(); }); }
+    var hbDuo = hud.querySelector('#hbDuo');
+    if (hbDuo) hbDuo.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (XF.duo && XF.duo.ui && XF.duo.ui.openWheel) XF.duo.ui.openWheel();
+    });
     hud.querySelector('#hbPhone').addEventListener('click', function () { if (XF.ui.phone) XF.ui.phone.toggle(); });
     hud.querySelector('#hbMap').addEventListener('click', function () { if (XF.ui.map) XF.ui.map.toggle(); });
     hud.querySelector('#hbBag').addEventListener('click', function () { if (XF.ui.bag) XF.ui.bag.toggle(); else if (XF.ui.phone) XF.ui.phone.openApp('bag'); });
     hud.querySelector('#hbSet').addEventListener('click', function () { if (XF.ui.settings) XF.ui.settings.open(); });
     // 旧的 HUD 时间/方币点击入口已随明面 UI 瘦身移除；时间轮盘从手机「时钟」App 进入
+    // R100：HUD 元素开关面板（用户：「左下角 HUD 这种的需要改成那种可以选择的去开的」）
+    var cfgBtn = hud.querySelector('#hudCfgBtn');
+    if (cfgBtn) cfgBtn.addEventListener('click', function (e) { e.stopPropagation(); H.openHudConfig(); });
+    H.applyHudParts();
+  };
+  // HUD 可开关元素：按键提示 / 切换主角 / 任务框 / 小地图 / 导航箭头 / 区域横幅
+  H.HUD_PARTS = [
+    { id: 'keyhint', label: '按键提示（左下角）', sel: '.hud-bl .keyhint' },
+    { id: 'duo', label: '切换主角提示', sel: '#hbDuo' },
+    { id: 'quest', label: '主线任务框（右上）', sel: '#questBox' },
+    { id: 'minimap', label: '小地图（右上）', sel: '#minimapWrap' },
+    { id: 'nav', label: '导航箭头', sel: '#navArrow' }
+  ];
+  H._hudParts = function () {
+    try { var s = JSON.parse(localStorage.getItem('xf_hud_parts_v1') || '{}'); return s && typeof s === 'object' ? s : {}; } catch (e) { return {}; }
+  };
+  H._saveHudParts = function (o) { try { localStorage.setItem('xf_hud_parts_v1', JSON.stringify(o)); } catch (e) { } };
+  H.applyHudParts = function () {
+    if (!H.el || !H.el.hud) return;
+    var st = H._hudParts();
+    H.HUD_PARTS.forEach(function (p) {
+      var on = st[p.id] !== false;
+      var list = H.el.hud.querySelectorAll(p.sel);
+      for (var i = 0; i < list.length; i++) list[i].style.display = on ? '' : 'none';
+    });
+  };
+  H.openHudConfig = function () {
+    var old = document.getElementById('hudCfgMask'); if (old) old.remove();
+    var st = H._hudParts();
+    var mask = document.createElement('div'); mask.id = 'hudCfgMask';
+    mask.style.cssText = 'position:fixed;inset:0;z-index:9990;background:rgba(10,30,45,.35);display:flex;align-items:center;justify-content:center';
+    var box = document.createElement('div');
+    box.style.cssText = 'width:min(380px,90vw);background:rgba(250,253,255,.97);border:1px solid rgba(14,168,207,.3);border-radius:18px;box-shadow:0 18px 48px rgba(22,72,104,.28);padding:16px 18px;font-family:/"Microsoft YaHei",sans-serif;color:#123447';
+    box.innerHTML = '<div style="font-size:15px;font-weight:800;letter-spacing:.06em;margin-bottom:10px">HUD 元素开关</div>';
+    H.HUD_PARTS.forEach(function (p) {
+      var on = st[p.id] !== false;
+      var row = document.createElement('label');
+      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;margin-bottom:6px;border-radius:10px;background:rgba(14,168,207,.07);cursor:pointer;font-size:13px';
+      row.innerHTML = '<span>' + p.label + '</span>';
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = on;
+      cb.style.cssText = 'width:18px;height:18px;accent-color:#17b3dc;cursor:pointer';
+      cb.onchange = function () { var s2 = H._hudParts(); s2[p.id] = cb.checked; H._saveHudParts(s2); H.applyHudParts(); };
+      row.appendChild(cb); box.appendChild(row);
+    });
+    var close = document.createElement('button');
+    close.textContent = '完成'; close.style.cssText = 'margin-top:6px;width:100%;padding:9px 0;border:0;border-radius:11px;background:#17b3dc;color:#fff;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit';
+    close.onclick = function () { mask.remove(); };
+    box.appendChild(close);
+    mask.appendChild(box);
+    mask.onclick = function (ev) { if (ev.target === mask) mask.remove(); };
+    document.body.appendChild(mask);
   };
 
   H.setVisible = function (v) { this.visible = v; if (this.el.hud) this.el.hud.classList.toggle('hidden', !v); };
@@ -149,10 +207,37 @@
     this.el.qDist.textContent = '';
   };
 
+  // R103：手柄模式——连接手柄时把左下角 keyhint 的键名换成手柄按键（A/X/Y/Start…），
+  // 没手柄时保持原键盘提示。每 0.4s 同步一次，避免每帧改 DOM。
+  H._syncGpHint = function () {
+    var I = XF.input; if (!I) return;
+    var gp = !!(I.usingGamepad && I.gamepad);
+    if (gp === this._gpHintOn) return;
+    this._gpHintOn = gp;
+    var w = this.el.hud; if (!w) return;
+    var hints = w.querySelectorAll('.keyhint');
+    if (!hints.length) return;
+    if (gp) {
+      var MAP = { 'WASD': '左摇杆', 'Shift': 'RT', '空格': 'A', 'E': 'X', 'T': 'Back', 'P': '长按B', 'M': '十字键上', 'B': 'RB', 'F': 'LT', 'V': 'LB' };
+      for (var i = 0; i < hints.length; i++) {
+        var b = hints[i].querySelector('b'); if (!b) continue;
+        var k = b.textContent.trim();
+        if (MAP[k]) { if (!b.getAttribute('data-kb')) b.setAttribute('data-kb', k); b.textContent = MAP[k]; }
+      }
+    } else {
+      for (var j = 0; j < hints.length; j++) {
+        var b2 = hints[j].querySelector('b'); if (!b2) continue;
+        var old = b2.getAttribute('data-kb');
+        if (old) b2.textContent = old;
+      }
+    }
+  };
   H.update = function (dt) {
     if (!this.visible) return;
     var C = XF.clock;
     this._t2 += dt;
+    this._gpHintT = (this._gpHintT || 0) + dt;
+    if (this._gpHintT > 0.4) { this._gpHintT = 0; try { this._syncGpHint(); } catch (eGpH) { } }
     if (this._t2 > 0.2) {
       this._t2 = 0;
       if (this.el.area) { /* 区域铭牌由下方区域检测更新 */ }

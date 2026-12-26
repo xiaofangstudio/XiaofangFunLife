@@ -23,7 +23,7 @@
       bio: '6 岁妹妹。粉色大蝴蝶结永动机，爱椰子水、爱拍照。'
     },
     fangjia: {
-      id: 'fangjia', name: '方佳', full: '刘方佳', color: BLUE.mid, hair: 'ponytail', hairColor: 0x113a5a,
+      id: 'fangjia', name: '方佳', full: '刘方佳', color: BLUE.mid, hair: 'ponytail', hairColor: 0x9a6f47,
       accessories: ['ribbon_darkblue'], outfit: 0xdfe5e8, outfitStyle: 'jacket', height: 1.12, eye: 'capsule',
       idle: ['phone', 'hair', 'call'], voice: '冷静，带点调侃',
       bio: '23 岁姐姐。生物向学霸，冷静能干，驾技灾难现场制造者，楼梯下藏着一间秘密基地。'

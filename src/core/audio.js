@@ -72,13 +72,22 @@
   A.setVolumes = function (v) {
     A.vol.master = v.master; A.vol.music = v.music; A.vol.sfx = v.sfx; A.vol.amb = v.amb;
     if (!A.ready) return;
-    A.master.gain.value = v.master; A.gMusic.gain.value = v.music; A.gSfx.gain.value = v.sfx; A.gAmb.gain.value = v.amb;
+    A.master.gain.value = v.master; A.gMusic.gain.value = v.music * (A._duck ? 0 : 1); A.gSfx.gain.value = v.sfx; A.gAmb.gain.value = v.amb;
+  };
+  // 手机外放 / 车内媒体播放时压低（静音）游戏 BGM，停止后自动恢复
+  A._duck = false;
+  A.setMusicDuck = function (on) {
+    A._duck = !!on;
+    if (A.ready && A.gMusic) {
+      var target = A.vol.music * (A._duck ? 0 : 1);
+      try { A.gMusic.gain.cancelScheduledValues(A.ctx.currentTime); A.gMusic.gain.setTargetAtTime(target, A.ctx.currentTime, 0.12); } catch (e) { A.gMusic.gain.value = target; }
+    }
   };
 
   // ---------- 基础发声 ----------
   function tone(freq, dur, type, gain, when, slideTo, dest) {
     if (!A.ready) return;
-    var ctx = A.ctx, t0 = ctx.currentTime + (when || 0);
+    var ctx = A.ctx, t0 = ctx.currentTime + Math.max(0, when || 0);
     var o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
     if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
@@ -90,7 +99,7 @@
   }
   function noise(dur, gain, freq, type, when, dest) {
     if (!A.ready) return;
-    var ctx = A.ctx, t0 = ctx.currentTime + (when || 0);
+    var ctx = A.ctx, t0 = ctx.currentTime + Math.max(0, when || 0);
     var s = ctx.createBufferSource(); s.buffer = A.noiseBuf;
     var f = ctx.createBiquadFilter(); f.type = type || 'lowpass'; f.frequency.value = freq || 800;
     var g = ctx.createGain();
@@ -131,6 +140,18 @@
       case 'type': tone(1500 + Math.random() * 300, 0.02, 'square', 0.025); break;
       case 'horn': tone(392, 0.28, 'square', 0.09); tone(329.6, 0.28, 'square', 0.07, 0.02); break;
       case 'splash': noise(0.34, 0.22, 900, 'lowpass'); noise(0.18, 0.1, 2400, 'highpass', 0.02); break;
+      case 'trainPass': noise(1.7, 0.24, 760, 'bandpass', 0, A.gAmb); noise(1.5, 0.14, 2200, 'bandpass', 0.1); tone(96, 1.5, 'sawtooth', 0.05, 0, 58, A.gAmb); tone(180, 0.7, 'sine', 0.045, 0.55, 90); break;
+      case 'busPass': noise(1.0, 0.14, 360, 'lowpass', 0, A.gAmb); tone(72, 0.9, 'sawtooth', 0.045, 0, 54, A.gAmb); break;
+      case 'bird': tone(2500 + Math.random() * 700, 0.08, 'sine', 0.032, 0, 3300); tone(2800 + Math.random() * 500, 0.07, 'sine', 0.026, 0.11, 2400); break;
+      case 'gull': tone(1450, 0.16, 'sawtooth', 0.028, 0, 1850); tone(1700, 0.2, 'sawtooth', 0.022, 0.16, 1250); break;
+      case 'meow2': tone(620, 0.16, 'sawtooth', 0.055, 0, 880); tone(900, 0.22, 'sawtooth', 0.045, 0.14, 520); tone(500, 0.2, 'triangle', 0.03, 0.3, 420); break;
+      case 'acOn': tone(180, 0.3, 'sine', 0.05, 0, 320); noise(0.5, 0.03, 900, 'bandpass'); break;
+      case 'acOff': tone(300, 0.3, 'sine', 0.045, 0, 140); break;
+      case 'register': tone(1175, 0.07, 'square', 0.05); tone(1568, 0.12, 'square', 0.045, 0.07); noise(0.18, 0.05, 2600, 'highpass', 0.12); break;
+      case 'page': noise(0.16, 0.07, 2400, 'highpass'); noise(0.1, 0.05, 3200, 'highpass', 0.12); break;
+      case 'notify': tone(988, 0.09, 'sine', 0.08); tone(1319, 0.14, 'sine', 0.07, 0.08); break;
+      case 'dial': tone(880 + Math.random() * 160, 0.04, 'sine', 0.06); break;
+      case 'pluck': noise(0.06, 0.05, 1800, 'bandpass'); break;
     }
   };
 
@@ -160,7 +181,12 @@
     if (cricketTimer <= 0) {
       cricketTimer = night ? 1.5 + Math.random() * 2.5 : 4 + Math.random() * 6;
       if (!night && (c.weather === 'sunny' || c.weather === 'cloudy')) {
-        tone(2200 + Math.random() * 900, 0.09, 'sine', 0.02, 0, 2900); tone(2500 + Math.random() * 600, 0.08, 'sine', 0.015, 0.12, 3100);
+        // R75：白天更丰富的鸟叫（2~4 声雀鸣，随机音高/间隔），偶有海鸥
+        if (Math.random() < 0.18) { A.sfx('gull'); }
+        else {
+          var bn = 2 + Math.floor(Math.random() * 3), bf = 2100 + Math.random() * 1100;
+          for (var bi = 0; bi < bn; bi++) tone(bf * (0.9 + Math.random() * 0.3), 0.07 + Math.random() * 0.05, 'sine', 0.022 + Math.random() * 0.012, bi * (0.1 + Math.random() * 0.05), bf * (1.15 + Math.random() * 0.25));
+        }
       } else if (night) {
         for (var i = 0; i < 3; i++) tone(4200, 0.03, 'square', 0.012, i * 0.08);
       }

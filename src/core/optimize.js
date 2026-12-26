@@ -189,6 +189,9 @@
           if (!root || !(ROOTS[root.name] || /^seaport_/.test(root.name))) continue;
           var an = o, ap = o.parent;
           while (ap && ap !== root) { an = ap; ap = ap.parent; }
+          // R82：直接挂在顶层分组下的网格（r23_mall 248 个 / waterplay 263 个 / home_lot 158 个）
+          // 以前把网格自己当锚点 → anchorN=1 < 12 整批漏合。它们的显隐本来就跟着顶层分组走，锚点=顶层分组即可
+          if (o.parent === root) an = root;
           anchors.set(o, an);
           anchorN.set(an, (anchorN.get(an) || 0) + 1);
         }
@@ -210,7 +213,8 @@
           if (before && !sameM(before, m2.matrixWorld)) { dyncount++; continue; }
           if (m2.name && DYN.test(m2.name)) { dyncount++; continue; }
           var pn = m2.parent.name || '';
-          if (pn && DYN.test(pn)) { dyncount++; continue; }
+          // R82：waterplay 是静态合批白名单根分组，名字里含 'water' 会被 DYN 误判成动态组整批跳过
+          if (pn && pn !== 'waterplay' && DYN.test(pn)) { dyncount++; continue; }
           var mm = m2.material;
           if (!mm || Array.isArray(mm)) continue;
           var sig = matSig(mm);
@@ -231,7 +235,7 @@
 
         var made = 0, killed = 0;
         groups.forEach(function (g) {
-          if (g.geos.length < 5) { for (var q = 0; q < g.geos.length; q++) g.geos[q].dispose(); return; }
+          if (g.geos.length < 2) { for (var q = 0; q < g.geos.length; q++) g.geos[q].dispose(); return; }
           var merged = null;
           try { merged = U.mergeGeoms(g.geos); } catch (e) { merged = null; }
           if (!merged || !merged.attributes.position || merged.attributes.position.count < 3) {

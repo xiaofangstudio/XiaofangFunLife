@@ -20,7 +20,7 @@
       bag: [{ id: 'key', count: 1 }, { id: 'trafficcard', count: 1 }, { id: 'fandao_card', count: 1 }],
       flags: {}, chapterIdx: 0, objIdx: 0, storyBook: 1, storyDone: [],
       phone: { installed: [], unread: { fangfang: 1 }, theme: 0 },
-      album: [], chatLog: {}, notes: null, ledger: [], delivery: null, fishCaught: {}, skills: { cook: 1, code: 1, body: 1, social: 1 }, playSec: 0, day: 1,
+      album: [], chatLog: {}, notes: null, ledger: [], delivery: null, fishCaught: {}, skills: { cook: 1, code: 1, body: 1, social: 1 }, playSec: 0, day: 1, homeItems: [],
       beach: { hasTools: false, activeTool: 'none', bucketEquipped: false, catches: [], caught: {}, best: {}, exp: 0, sold: 0 }
     };
   }
@@ -44,7 +44,7 @@
     if (!XF.data.items[id]) return false;
     var bag = this.state.bag, e = null;
     for (var i = 0; i < bag.length; i++) if (bag[i].id === id) { e = bag[i]; break; }
-    var stackable = ['食物', '猫用品', '杂物', '关键', '零件'].indexOf((XF.data.items[id] || {}).kind) >= 0;
+    var stackable = ['食物', '零食', '饮料', '食材', '猫用品', '杂物', '关键', '零件', '电子', '日用品', '文具', '书'].indexOf((XF.data.items[id] || {}).kind) >= 0;
     if (e && stackable) e.count += n;
     else if (this.bagTotal() + n > this.bagCap() && !e) { if (UI.hud) UI.hud.toast('背包满了（' + this.bagTotal() + '/' + this.bagCap() + '）'); return false; }
     else if (e) e.count += n;
@@ -58,8 +58,18 @@
     return false;
   };
 
-  // ---- 交互点 ----
+  // 交互点 ----
   G.registerInteractable = function (it) { this.interactables.push(it); return it; };
+  // 室内点位以 action 字符串注册（spot() 的原始 action 不是函数）：统一用这里包装。
+  // 启动期由 wrapInteriorSpots 批量包装；懒建室内在进门构建后才拿到 spots，由 interiors.js 调这里。
+  G.wrapSpot = function (it) {
+    if (it && typeof it.action === 'string' && !it._spotWrapped) {
+      it._spotWrapped = true;
+      it._spotAct = it.action;
+      it.action = function () { onSpot(it); };
+    }
+    return it;
+  };
   G.removeInteractable = function (id) { this.interactables = this.interactables.filter(function (x) { return x.id !== id; }); };
   G.getInteractable = function (id) { for (var i = 0; i < this.interactables.length; i++) if (this.interactables[i].id === id) return this.interactables[i]; return null; };
   G.matchInterior = function (it, cur) {
@@ -184,9 +194,17 @@
       E.renderFrame(0.0001);
       var cv = E.renderer.domElement;
       var url = cv.toDataURL('image/jpeg', 0.82);
+      // A2/C4：同时生成小缩略图（存档只单独存缩略图）；相册上限与相机统一为 24 张
+      var th = url;
+      try {
+        var tc = document.createElement('canvas'), tw = 320, tht = Math.max(1, Math.round(tw * cv.height / cv.width));
+        tc.width = tw; tc.height = tht; tc.getContext('2d').drawImage(cv, 0, 0, tw, tht);
+        th = tc.toDataURL('image/jpeg', 0.6);
+      } catch (eT) { }
       if (!this.state.album) this.state.album = [];
-      this.state.album.push({ url: url, title: '方岛留影', date: C.dateStr() + ' ' + C.timeStr() });
-      if (this.state.album.length > 18) this.state.album.shift();
+      this.state.album.push({ url: url, thumb: th, title: '方岛留影', date: C.dateStr() + ' ' + C.timeStr() });
+      if (this.state.album.length > 24) this.state.album.shift();
+      if (S.writeAlbum) S.writeAlbum(this.state.album);
       if (A.ready) A.sfx('camera');
       if (UI.hud) UI.hud.toast('📷 已存入手机相册（共 ' + this.state.album.length + ' 张）');
       return url;
@@ -197,9 +215,14 @@
   // ---- 存档 ----
   G.snapshot = function () {
     var cur = XF.world.interiors.current;
+    var st = JSON.parse(JSON.stringify(this.state));
+    delete st.album;   // A2：相册单独存缩略图，不随每个存档槽重复存整张原图
+    var ch = (XF.data.story && XF.data.story.chapters && XF.data.story.chapters[this.state.chapterIdx || 0]) || null;
     return {
       v: 1, ts: Date.now(),
-      state: JSON.parse(JSON.stringify(this.state)),
+      area: '方岛', chapter: ch ? ch.num : '', chapterTitle: ch ? ch.title : '', money: this.state.money || 0,
+      state: st,
+      riding: !!(XF.world && XF.world.transit && XF.world.transit.riding),
       pos: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, interior: cur ? cur.id : null },
       clock: { minutes: C.minutes, year: C.year, month: C.month, day: C.day, weather: C.weather },
       discovered: Object.keys(this.discovered)
@@ -209,8 +232,9 @@
     if (G.testMode) return false;   // 测试版本：不入任何存档槽
     try {
       var snap = this.snapshot();
-      S.write(slot, snap);
-      return true;
+      var ok = S.write(slot, snap);
+      if (ok && S.writeAlbum) S.writeAlbum(this.state.album || []);
+      return ok;
     } catch (e) { console.error('save failed', e); return false; }
   };
   G.autoSave = function () { if (G.testMode) { saveTestPos(); return; } if (UI.story && UI.story.replay) return; if (mode === 'play' || mode === 'opening') { try { this.saveTo('auto'); } catch (e) { } } };
@@ -229,6 +253,9 @@
       if (UI.hud) UI.hud.toast('主线已按《小方趣生活1》全 50 章重制，旧主线进度已清空');
     }
     if (!Array.isArray(this.state.storyDone)) this.state.storyDone = [];
+    // A2：相册从独立 key 回读缩略图
+    if (S.readAlbum) { var alb = S.readAlbum(); if (alb && alb.length) this.state.album = alb; }
+    if (!this.state.album) this.state.album = [];
     if (snap.discovered) { var self = this; snap.discovered.forEach(function (k) { self.discovered[k] = true; }); }
     var c = snap.clock || {};
     C.year = c.year || 2026; C.month = c.month || 7; C.day = c.day || 18; C.minutes = c.minutes !== undefined ? c.minutes : 480;
@@ -239,6 +266,21 @@
       if (snap.pos.interior) { XF.world.interiors.enter(snap.pos.interior); P.teleport(snap.pos.x, snap.pos.y, snap.pos.z, snap.pos.yaw, true); }
       else P.teleport(snap.pos.x, snap.pos.y, snap.pos.z, snap.pos.yaw, true);
     }
+    // A3：存档时正在坐车 → 落到最近站台，避免读档卡在车厢/轨道上
+    if (snap.riding) {
+      var T = XF.world.transit;
+      if (T && T.stations && T.stations.length) {
+        var bx = snap.pos ? snap.pos.x : 0, bz = snap.pos ? snap.pos.z : 0, bestS = T.stations[0], bdS = 1e18;
+        for (var si = 0; si < T.stations.length; si++) {
+          var ss = T.stations[si], dd = (ss.px - bx) * (ss.px - bx) + (ss.pz - bz) * (ss.pz - bz);
+          if (dd < bdS) { bdS = dd; bestS = ss; }
+        }
+        if (T.riding && T.alight) { try { T.alight(); } catch (eR) { } }
+        P.hidden = false; P.cameraLocked = false;
+        P.teleport(bestS.px, T.PLAT_Y + 0.06, bestS.pz, (bestS.angle || 0) + Math.PI, true);
+      }
+    }
+    if (XF.ui && XF.ui.homePlace && XF.ui.homePlace.sync) { try { XF.ui.homePlace.sync(); } catch (eH) { } }
     return true;
   };
   G.loadFrom = function (slot) {
@@ -269,6 +311,33 @@
       uiDialogue: es.uiDialogue || 'normal', uiStyle: es.uiStyle || 'glass'
     });
   };
+  // R74：后处理开关 + 按设备内存自动分档
+  //   ?nopost        强制关后处理（泛光/云隙光柱都在后处理里；光照、阴影、PBR、玻璃、颜色不变）
+  //   deviceMemory≤4 低内存设备自动走「后处理关 + 视距缩到 360m」；室内懒建对所有设备默认开启
+  //   ?mem=4         调试用，手动模拟设备内存（GB）
+  G.perfAuto = function () {
+    var E = XF.engine, s = E && E.settings; if (!s) return;
+    var qs = '';
+    try { qs = location.search || ''; } catch (eQ) { }
+    var nopost = /[?&]nopost($|&|=1)/.test(qs);
+    var mem = NaN;
+    try { if (navigator.deviceMemory !== undefined) mem = Number(navigator.deviceMemory); } catch (eM) { }
+    var mm = /[?&]mem=([\d.]+)/.exec(qs); if (mm) mem = parseFloat(mm[1]);
+    var lowMem = isFinite(mem) && mem > 0 && mem <= 4;
+    G.perfTier = lowMem ? 'lowmem' : 'auto';
+    G.perfFlags = { nopost: nopost, lowMem: lowMem, mem: isFinite(mem) ? mem : null };
+    if (nopost || lowMem) {
+      s.post = false;
+      if (lowMem) {
+        s.viewDist = Math.min(s.viewDist || 720, 360);
+        try { document.documentElement.classList.add('low-mem'); } catch (eD) { }
+      }
+      if (nopost) { try { document.documentElement.classList.add('nopost'); } catch (eD2) { } }
+      try { if (E.resize) E.resize(); } catch (eR) { }
+      try { if (window.console) console.info('[perf] tier=' + G.perfTier + ' post=' + s.post + ' viewDist=' + s.viewDist + ' mem=' + (isFinite(mem) ? mem + 'GB' : 'unknown')); } catch (eL) { }
+    }
+  };
+
   G.applySettings = function () {
     var s = S.readSettings() || {};
     // R37：不再强制覆盖玩家的画质选择（无 GPU / 手机也能手动开超高，由引擎内部像素预算 + 自适应降档保帧率）
@@ -378,7 +447,7 @@
     { id: 'ticket', title: '到售票机前 · 看姐姐买票', desc: '买票在<b>车站外面</b>。走到广场上的自助售票机旁，按 <b>E</b>，看方佳姐姐把三张票买好。', keys: ['E'], lx: -32, lz: -107.4, r: 3.9, label: '走到姐姐身边' },
     { id: 'gate', title: '跟着姐姐进站检票', desc: '拿好票，从进站口进站，往东走到检票口，站到闸机通道前，按 <b>E</b> 刷票通过。', keys: ['E'], lx: 38, lz: -1.9, r: 6.2, label: '刷票过闸机' },
     { id: 'wait', title: '去候车口等「信风号」', desc: '检票后往东南走到候车区，站到弧形玻璃墙前——墙那边就是真空管道。走进光圈里等车。', keys: ['W'], lx: 62, lz: 24, r: 6.5, auto: true },
-    { id: 'board', title: '登上「信风号」', desc: '信风号进站了。走到登车口的扶梯前，按 <b>E</b> 登车，去方岛。', keys: ['E'], lx: 74, lz: 26.6, r: 5.8, label: '登上「信风号」· 前往方岛' }
+    { id: 'board', title: '走上三号站台 · 登上「信风号」', desc: '信风号进站了，车门和屏蔽门都开了。沿着登车口的扶梯<b>自己走上三号站台</b>，走到 <b>78 号车门</b>前看清方向（同一个站台发两个方向的车），再<b>走进车厢</b>——去方岛。', keys: ['W', 'E'], _walk: 1 }
   ];
 
   // 云上站和方岛相隔 3000 米：在站里时把整座岛（含 600 万三角面的地形和两万多个装饰）收起来，
@@ -395,12 +464,13 @@
       if (o.isLight || o.isCamera || o === E.scene) return;
       if (XF.sky && (o === XF.sky.dome || o === XF.sky.cloudSea)) return;
       if (keep.has(o)) return;
+      if (o.userData.s2Keep) return;   // R95：S2 空港快线（站前巴士湾/跨云海高架/巴士）在天空区也保持可见
       if (o.userData._zoneVis === undefined) o.userData._zoneVis = o.visible;
       o.visible = on ? false : o.userData._zoneVis;
     });
     if (tr2.skySet) tr2.skySet.visible = on;
     if (XF.sky && XF.sky.cloudSea) XF.sky.cloudSea.visible = on;
-    if (tr2.skyTrain) tr2.skyTrain.visible = on;
+    if (tr2.skyTrain) tr2.skyTrain.visible = on && !tr2.skyTrain.userData._gone;
     XF.player.rebuildGrid();
   };
 
@@ -456,12 +526,15 @@
       } else if (kind === 'transfer') {
         var rows = SKY_LINES.map(function (L) {
           var ok = L.stations.indexOf('云上中转站') >= 0;
+          var isSkyLine = L.name === '云上快线';
           return {
             label: '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + L.color + ';margin-right:8px"></span>' + L.name,
-            desc: ok ? '本站停靠 · 共用「云上中转站」，可站内换乘' : '线路不经过本站，无法换乘',
-            value: ok ? '可换乘' : '不经过本站', disabled: !ok,
+            // R76：云上快线是真的可以换乘到天空王国新城站 2F 站台的（之前只弹一句文案，等于去不了）
+            desc: isSkyLine ? '本站停靠 · G-8 次换乘「云上快线」→ 天空王国新城站 2F 站台（新生号 1 站台）' : (ok ? '本站停靠 · 共用「云上中转站」，可站内换乘' : '线路不经过本站，无法换乘'),
+            value: isSkyLine ? '立即换乘 →' : (ok ? '可换乘' : '不经过本站'), disabled: !ok, active: isSkyLine,
             onClick: function () {
               H.closeStationPanel();
+              if (isSkyLine) { if (G.travelToSky) G.travelToSky(); return; }
               dialog([{ name: '换乘口', role: '广播', text: '换乘' + L.name + '的旅客，请沿换乘通道前往对应站台。' },
                 { name: '小方', role: '心想', text: L.name + '和云上中转站是同一个站，刷票就能过去。' }]);
             }
@@ -516,9 +589,41 @@
     });
   };
 
+  // R76：天空王国 ⇄ 云上中转站 / 方岛 的真实乘降（补全「真空管道列车 → 天空王国」的最后一环）
+  G.travelToSky = function () {
+    var P0 = XF.player, SK = XF.world.skycity, H2 = XF.ui.hud;
+    if (!P0 || !SK) return;
+    if (!G.getInteractable('sky_transfer')) { try { G.installSkyInteractables(); } catch (eIS) { } }
+    SK.wasIn = false;   // 防止「掉下云端」保护把刚上车的玩家拽回广场
+    if (G.setSkyZone) G.setSkyZone(false);
+    P0.teleport(SK.x - 10, SK.y + 9.06, SK.z - 178, -Math.PI / 2, true);
+    if (P0.snapCamera) P0.snapCamera();
+    if (H2 && H2.toast) H2.toast('🚄 云上快线 G-8 次已抵达「天空王国 · 新城站」2F 站台（新生号 1 站台就在前面）', 4200);
+    if (XF.audio && XF.audio.ready) XF.audio.sfx('chime');
+  };
+  G.rideSkyTrain = function (to) {
+    var VAC = XF.transport && XF.transport.routes ? XF.transport.routes.vac : null;
+    var P0 = XF.player, H2 = XF.ui.hud, SK = XF.world.skycity;
+    if (!VAC || !VAC.arrive) return;
+    // 关键：清掉天空王国的「掉下云端」标记——否则列车刚把玩家送回方岛/云上站（y<280），
+    // 天空王国的保护逻辑会误判为踩空掉下云端，又把玩家瞬移回天空王国广场
+    if (SK) SK.wasIn = false;
+    if (to === 'fang') {
+      if (G.setSkyZone) G.setSkyZone(false);
+      VAC.arrive[0]();
+    } else {
+      if (!G.getInteractable('sky_transfer')) { try { G.installSkyInteractables(); } catch (eIS2) { } }
+      VAC.arrive[1]();   // 云上中转站 2F 站台（旁边就是信风号登车口 / 换乘口）
+    }
+    if (P0 && P0.snapCamera) P0.snapCamera();
+    if (XF.audio && XF.audio.ready) XF.audio.sfx('chime');
+  };
+
   G.startPrologue = function () {
     var tr = XF.world.transit, N = XF.actors.npc, S = tr.SKY, sky = XF.sky;
     G.setSkyZone(true);
+    // 开场只留教程用的「信风号」外观车；真实的真空管道列车收起来，别和教程车叠在一起
+    if (tr.vacTrain) tr.vacTrain.visible = false;
     mode = 'opening'; G.mode = 'opening';
     document.body.classList.add('prologue');
     G.state = defaultState(); G.state.flags = G.state.flags || {};
@@ -552,10 +657,11 @@
     var DN = XF.data.npc;
     var extras = [
       ['open_biz', 58, 19.5, 0.35],
-      ['open_pass0', 12, 6, 1.9], ['open_pass1', -6, 18, 2.4], ['open_pass2', 48, -12, 0.6], ['open_pass3', 66, 11, 2.9],
-      ['open_pass4', -18, 4, 1.2], ['open_pass5', 30, 20, 0.1], ['open_pass6', 52, 21, 2.2], ['open_pass7', 22, -24, 1.5],
-      ['open_pass8', -44, 10, 0.9], ['open_pass9', 26, 4, 2.6], ['open_pass10', -8, -30, 0.2], ['open_pass11', 12, 12, 3.0],
-      ['open_pass12', 44, -20, 1.1], ['open_pass13', 66, 4, 2.2],
+      // R95：三号站台上候车的旅客（第 6 位 = 站台面高 6.6；车停稳后会真的走到各车门口上车）
+      ['open_pass0', 57.6, 35.4, 0.6, 6.6], ['open_pass1', 66.3, 35.9, 0.35, 6.6], ['open_pass2', 70.2, 35.1, -0.25, 6.6], ['open_pass3', 82.6, 35.7, 0.25, 6.6],
+      ['open_pass4', -18, 4, 1.2], ['open_pass5', 86.4, 36.2, 0.15, 6.6], ['open_pass6', 93.2, 35.3, -0.3, 6.6], ['open_pass7', 22, -24, 1.5],
+      ['open_pass8', -44, 10, 0.9], ['open_pass9', 100.5, 35.8, 0.3, 6.6], ['open_pass10', -8, -30, 0.2], ['open_pass11', 12, 12, 3.0],
+      ['open_pass12', 44, -20, 1.1], ['open_pass13', 106.2, 34.9, -0.15, 6.6],
       // 站外广场：买票、进站、等人
       ['open_pass14', -47, -95, 0.8], ['open_pass15', -39.2, -107.2, 2.6], ['open_pass16', -23.8, -107.4, 2.9], ['open_pass17', -4, -88, 0.3],
       ['open_pass18', 18, -74, 1.2], ['open_pass19', -22, -72, 2.2], ['open_pass20', 34, -96, 3.4], ['open_pass21', 6, -122, 0.5],
@@ -567,8 +673,8 @@
         var pp = DN.randomPasser(100 + pidx);
         if (id === 'open_biz') { pp.accessories = ['cap_grey']; pp.height = 1.12; pp.hair = 'short'; pp.idle = 'phone'; }
         DN.npcs[pp.id] = pp;
-        N.spawn(E.scene, id, S.x + c[2], S.z + c[3], { ry: c[4], y: S.y + 0.02, actor: XF.actors.createFromProfile(pp.id), noLabel: true });
-      } else { N.place(id, S.x + c[2], S.z + c[3], c[4], S.y + 0.02); N.setVisible(id, true); }
+        N.spawn(E.scene, id, S.x + c[2], S.z + c[3], { ry: c[4], y: S.y + (c[5] || 0) + 0.02, actor: XF.actors.createFromProfile(pp.id), noLabel: true });
+      } else { N.place(id, S.x + c[2], S.z + c[3], c[4], S.y + (c[5] || 0) + 0.02); N.setVisible(id, true); }
       var rc2 = N.get(id); if (rc2 && rc2.sprite) rc2.sprite.visible = false;
       if (G._proActors.indexOf(id) < 0) G._proActors.push(id);
     });
@@ -587,12 +693,13 @@
       var rc3 = N.get(id); if (rc3 && rc3.sprite) rc3.sprite.visible = false;
       if (G._proActors.indexOf(id) < 0) G._proActors.push(id);
     });
-    G.installSkyInteractables();
+    try { G.installSkyInteractables(); } catch (eIS) { console.error('[prologue] installSkyInteractables', eIS); }
     N.all.forEach(function (r) {
       if (r.id.indexOf('open_') !== 0 && !r.hidden) { r._openHide = true; r._wasHidden = r.hidden; r.group.visible = false; r.hidden = true; }
     });
-    // 信风号先退回隧道里，等候选站口时再进站
-    if (tr.skyTrain) tr.skyTrain.position.x = 128;
+    // R95：信风号先停在管道西端（x=-24，车头朝东正对站台），候车口看到它从西边滑进站
+    if (tr.skyTrain) tr.skyTrain.position.x = -24;
+    tr.skyPSDK = 0;
     // 玩家站在售票机北侧的广场上、背对方岛方向：正对着「自助售票处」和远处的大屋顶车站
     P.hidden = false; P.inputLocked = false; P.cameraLocked = false; P.firstPerson = false;
     P.teleport(S.x - 33.4, S.y + 0.06, S.z - 114.8, 3.56, true);
@@ -633,16 +740,22 @@
     if (G._proArrow) G._proArrow.visible = false;
   }
 
-  // 候车旅客真的走向登车扶梯（不是站着不动），到门口就算上车
+  // R95：车停稳后，站台上候车的旅客真的走到各自车门口上车；站厅里的商务方走到玻璃墙前目送
   function boardCrowd() {
     var S = XF.world.transit.SKY, N = XF.actors.npc;
-    ['open_biz', 'open_pass0', 'open_pass1', 'open_pass2', 'open_pass5', 'open_pass6', 'open_pass9', 'open_pass13'].forEach(function (id, i) {
-      var r = N.get(id); if (!r || r.hidden) return;
-      r.wanderR = 1.6; r.wanderT = 90; r.faceT = 0;
-      r.tx = S.x + 74 + ((i % 3) - 1) * 1.5;
-      r.tz = S.z + 29.4 + (i % 2) * 1.6;
+    var doors = [53, 65, 78, 90, 102, 114];
+    ['open_pass0', 'open_pass1', 'open_pass2', 'open_pass3', 'open_pass5', 'open_pass6', 'open_pass9', 'open_pass13'].forEach(function (id, i) {
+      var r = N.get(id); if (!r || r.hidden || r.y < S.y + 5) return;
+      r.wanderR = 0; r.wanderT = 0; r.faceT = 99;
+      r.tx = S.x + doors[i % doors.length] - 0.36;
+      r.tz = S.z + 39.1;
       r.moving = true; r._board = true; r._boardT = 0;
     });
+    var bz = N.get('open_biz');
+    if (bz && !bz.hidden && bz.y < S.y + 5) {
+      bz.wanderR = 0; bz.wanderT = 0; bz.faceT = 99;
+      bz.tx = S.x + 74.8; bz.tz = S.z + 29.2; bz.moving = true; bz._board = true; bz._boardT = 0; bz._boardStay = true;
+    }
   }
   function updateCrowd(dt) {
     var N = XF.actors.npc;
@@ -650,12 +763,69 @@
       var r = N.all[i];
       if (!r._board || r.hidden) continue;
       var d = Math.hypot(r.tx - r.x, r.tz - r.z);
-      if (d < 1.9) {
-        r.wanderR = 0;
+      if (d < (r._boardStay ? 1.6 : 0.55)) {
+        r.moving = false;
+        if (r._boardStay) { r._board = false; continue; }
         r._boardT = (r._boardT || 0) + dt;
-        if (r._boardT > 1.5) { r._board = false; r.hidden = true; r.group.visible = false; }
+        if (r._boardT > 0.35) { r._board = false; r.hidden = true; r.group.visible = false; }
       } else if (!r.moving) r.moving = true;
     }
+  }
+
+  // R95：玩家真的走进「信风号」车厢后触发过场（不再按 E 瞬移进车）
+  function startRideCine() {
+    var pro = G.prologue, P0 = P;
+    if (!pro || !pro.active || pro._riding) return;
+    pro._riding = true;
+    pro.active = false;
+    if (G._proRing) G._proRing.visible = false;
+    if (G._proArrow) G._proArrow.visible = false;
+    if (G._proBeam) G._proBeam.visible = false;
+    G.hideTut(); if (UI.hud) UI.hud.hideInteract();
+    G.state.flags.boughtTicket = true;
+    P0.hidden = true; P0.inputLocked = true; P0.vx = P0.vz = 0;
+    if (A.ready) A.sfx('train');
+    var finish = function () {
+      G.prologue = null;
+      document.body.classList.remove('prologue');
+      mode = 'play'; G.mode = 'play';
+      P0.hidden = false; P0.inputLocked = false; P0.cameraLocked = false;
+      if (XF.world.interiors.current) XF.world.interiors.current = null;
+      P.teleport(11.0, 0.2, -92, 0.2, true);
+      P.pitch = 0.2;
+      P0.snapCamera();
+      if (UI.hud) UI.hud.setVisible(true);
+      if (A.ready) A.setMood('explore');
+      // 方岛中央车站出站口：按小说原文——爸妈（刘方伟、周方零）等在接站人群最前面；姐姐、妹妹走在小方身边
+      var N2 = XF.actors.npc;
+      var arr = [['open_mom', 10.2, -99.6, 0.08], ['open_dad', 13.4, -100.0, -0.1], ['open_fangjia', 7.2, -95.2, 0.45], ['open_fangqi', 14.4, -94.6, -0.45]];
+      arr.forEach(function (c) { if (N2.get(c[0])) { N2.place(c[0], c[1], c[2], c[3], 0.2); N2.setVisible(c[0], true); } });
+      // 云上站的其他旅客留在云上（但岛上的居民要恢复，否则整个方岛会空无一人）；留在方岛的爸妈姐妹不隐藏
+      G._proActors.forEach(function (id) {
+        if (id.indexOf('open_') !== 0 || !N2.get(id)) return;
+        for (var ci = 0; ci < arr.length; ci++) if (arr[ci][0] === id) return;
+        N2.setVisible(id, false);
+      });
+      N2.all.forEach(function (r) { if (r._openHide) { r._openHide = false; r.hidden = !!r._wasHidden; r.group.visible = !r.hidden; } });
+      // 离开云上站：把云海和站台收起来，站内设施的交互点也一起撤掉
+      var tr2 = XF.world.transit;
+      if (tr2.skySet) tr2.skySet.visible = false;
+      // 教程专用的信风号退休；真实信风号恢复（之后在方岛/云上站正常乘降）
+      if (tr2.skyTrain) { tr2.skyTrain.userData._gone = true; tr2.skyTrain.visible = false; }
+      tr2.skyPSDK = 0;
+      if (tr2.vacTrain) tr2.vacTrain.visible = true;
+      if (XF.sky && XF.sky.cloudSea) XF.sky.cloudSea.visible = false;
+      G.interactables = G.interactables.filter(function (it) { return it.id.indexOf('sky_') !== 0; });
+      if (UI.hud) UI.hud.closeStationPanel();
+      G.setSkyZone(false);
+      G._familyWait = { t: 0 };
+      var st2 = ST();
+      st2.startChapter(0);
+      G.showTut('新手教学 5 / 5 · 方岛到了', '爸妈在接站口等你', '还没走到闸机，小方就一眼看到了等在接站人群最前面的那两个身影。走过去和爸妈说句话吧！<br><b>Shift</b> 跑/走切换 · <b>空格</b> 跳跃 · <b>E</b> 互动 · <b>M</b> 地图 · <b>P</b> 手机 · <b>F</b> 相机 · <b>Esc</b> 设置', ['Shift', '空格', 'E', 'M', 'P', 'F', 'Esc'], 14000);
+      G.autoSave();
+    };
+    var st = ST();
+    try { st.playRide(finish); } catch (e) { console.error('ride cine error', e); finish(); }
   }
 
   function prologueTick(dt, just) {
@@ -664,6 +834,35 @@
     pro.t += dt;
     updateArrow();
     updateCrowd(dt);
+    // 教程期间真实信风号保持隐藏（它的停靠点和教程登车口几乎重合，露出来会叠车）
+    if (tr.vacTrain && tr.vacTrain.visible) tr.vacTrain.visible = false;
+    // R95：信风号停稳后，三号站台 78 号门 PSD 屏蔽门与列车门一起滑开（updateVac 里按 tr.skyPSDK 驱动门叶/碰撞）
+    if (pro.arrived) tr.skyPSDK = Math.min(1, (tr.skyPSDK || 0) + dt * 1.15);
+    // 救援：误上了真实信风号（真空管道线）→ 接回三号站台登车口（扶梯口），继续教程第 5 步，别把第一章卡死
+    function proRescue(txt) {
+      pro.step = 4; pro.stage = ''; pro._deckTip = false; pro._inT = 0;
+      if (!pro.arrived) {
+        pro.arrived = true; tr.skyPSDK = 1;
+        if (tr.skyTrain) tr.skyTrain.position.x = tr.skyTrainHome || 96;
+        boardCrowd();
+        var fjR = XF.actors.npc && XF.actors.npc.get('open_fangjia');
+        if (fjR) XF.actors.npc.place('open_fangjia', S.x + 80.6, S.z + 35.4, -1.05, S.y + 6.62);
+      }
+      var rb = prologueTargets(74, 25.6);
+      P0.teleport(rb.x, S.y + 0.08, rb.z, Math.PI, true);
+      if (UI.hud) { UI.hud.hideInteract(); UI.hud.toast(txt || '已回到三号站台登车口 · 沿扶梯走上站台，走进「信风号」'); }
+      G.showTut('新手教学 5 / 5', PRO_STEPS[4].title, PRO_STEPS[4].desc, PRO_STEPS[4].keys);
+      if (G._proRing) { G._proRing.visible = true; G._proRing.position.set(rb.x, S.y + 0.08, rb.z - 0.4); }
+    }
+    if (P0.riding && P0.riding.route && P0.riding.route.kind === 'vac') {
+      try { XF.transport.alight(P0.riding.route); } catch (eR) { console.error('[prologue] 救援下车失败', eR); }
+      if (P0.riding) P0.riding = null;
+      proRescue('已回到三号站台登车口 · 沿扶梯走上站台，走进「信风号」');
+    }
+    // 兜底：教程期间人被带到云上站范围外（岛/半空），直接接回登车口，避免第一章永久卡住
+    if (!P0.riding && Math.hypot(P0.x - S.x, P0.z - S.z) > 420) {
+      proRescue('已把你接回云上中转站 · 扶梯口，沿扶梯走上三号站台');
+    }
     // —— 站内设施：电梯面板 / 服务中心 / 换乘口 / 站次表 / 售票窗口 / 检票员 ——
     if (UI.hud.stationOpen) {
       P0.vx = P0.vz = 0;
@@ -671,12 +870,66 @@
       return true;
     }
     if (tr.skyElevator && tr.skyElevator.state !== 'idle') { UI.hud.hideInteract(); return true; }
+    // ===== R95 第 5 步：真实走上三号站台 → 走到 78 号车门 → 走进「信风号」车厢（不瞬移）=====
+    if (PRO_STEPS[pro.step] && PRO_STEPS[pro.step].id === 'board') {
+      var onDeck = P0.y > S.y + 6.1 && P0.z > S.z + 33.0;
+      var mkX = onDeck ? S.x + 77.3 : S.x + 74, mkZ = onDeck ? S.z + 36.2 : S.z + 25.4;
+      if (G._proRing) {
+        G._proRing.visible = true;
+        G._proRing.position.set(mkX, S.y + (onDeck ? 6.69 : 0.09), mkZ);
+        G._proRing.scale.setScalar(1 + Math.sin(performance.now() * 0.005) * 0.12);
+        G._proTarget = { x: mkX, z: mkZ };
+      }
+      // 第一次走上站台：提示 + 把妹妹放到站台上
+      if (onDeck && !pro._deckTip) {
+        pro._deckTip = true;
+        if (UI.hud) UI.hud.toast('三号站台到了 · 往东几步就是 <b>78 号车门</b>（G-7 次 → 方岛）；同一站台还发反方向的 G-8，别上错车', 4800);
+        var fq2 = XF.actors.npc && XF.actors.npc.get('open_fangqi');
+        if (fq2 && !fq2.hidden && fq2.y < S.y + 5) XF.actors.npc.place('open_fangqi', S.x + 76.2, S.z + 35.0, 0.62, S.y + 6.62);
+      }
+      // 站台上走到 78 号车门前 → 可（不强制）按 E 看方向牌；直接走进车厢也行
+      var nearDoor = onDeck && Math.abs(P0.x - (S.x + 78)) < 2.6 && P0.z > S.z + 34.0 && P0.z < S.z + 37.35;
+      // 走进车厢（越过门线、踩进车内过道）
+      var inside = P0.y > S.y + 6.35 && P0.z > S.z + 38.5 && Math.abs(P0.x - (S.x + 78)) < 1.3;
+      if (inside) {
+        pro._inT = (pro._inT || 0) + dt;
+        if (pro._inT > 0.22) { startRideCine(); return true; }
+      } else pro._inT = 0;
+      if (!nearDoor) { UI.hud.hideInteract(); return true; }
+      UI.hud.showInteract(pro.boardOk ? '走进「信风号」车厢 →' : '看清方向：G-7 次「信风号」· 方岛（E）');
+      if (just['KeyE'] || (I.wasPressed && I.wasPressed('interact'))) {
+        UI.hud.hideInteract();
+        if (A.ready) A.sfx('ui');
+        if (UI.hud.stationPanel) {
+          UI.hud.stationPanel({
+            title: '三号站台 · 78 号车门',
+            sub: '同一个站台会发两个方向的车。看清终到站再上车——这列车头朝东，开往方岛。',
+            rows: [
+              { label: '→ 方岛　G-7 次', desc: '08:40 发车 · 三号站台 78 号门 · 屏蔽门与车门已开', value: '往方岛', active: true, onClick: function () {
+                UI.hud.closeStationPanel(); pro.boardOk = true;
+                if (A.ready) A.sfx('chime');
+                if (UI.hud) UI.hud.toast('就是这班——<b>走进车厢</b>，找个靠窗的位置', 3600);
+              } },
+              { label: '← 天空王国旧址　G-8 次', desc: '08:52 发车 · 反方向 · 这列车不到', value: '别上错', onClick: function () {
+                UI.hud.closeStationPanel();
+                if (UI.hud) UI.hud.tip('这是反方向的 G-8 次——去方岛要坐 <b>G-7</b>，站台吊牌和车门上都写着呢。', 3400);
+              } }
+            ]
+          });
+        }
+        if (I.flush) I.flush();
+        return true;
+      }
+      return true;
+    }
     var stepNow = PRO_STEPS[pro.step], stepTg = null, inStepRange = false;
     if (stepNow && stepNow.lx !== undefined) {
       stepTg = prologueTargets(stepNow.lx, stepNow.lz);
       inStepRange = Math.hypot(P0.x - stepTg.x, P0.z - stepTg.z) < stepNow.r;
     }
     var stnIt = inStepRange ? null : G.nearestInteractable();
+    // 教程期间不闲聊：闲聊面板会暂停教程，还会把 E 抢走，导致第一章永远开不了
+    if (stnIt && String(stnIt.id || '').indexOf('fc_talk') === 0) stnIt = null;
     // 没站在步骤目标里时，站内设施提示优先（否则每帧被教程的 hideInteract 抹掉）
     function hideI() { if (!stnIt) UI.hud.hideInteract(); }
     if (stnIt) {
@@ -699,7 +952,8 @@
     // 妹妹方琪：一直跟在哥哥身后半步（不穿模、不挡视线）
     (function () {
       var fq = XF.actors.npc && XF.actors.npc.get('open_fangqi');
-      if (!fq || fq.hidden || pro.step >= 4) return;
+      if (!fq || fq.hidden || fq.y > S.y + 5) return;   // 已经站到三号站台上了（第 5 步接管站位）
+      if (P0.y > S.y + 1.2) { fq.ry = Math.PI; return; } // 哥哥正在爬扶梯：妹妹在扶梯口下面等
       var sy = Math.sin(P0.yaw), cy = Math.cos(P0.yaw);
       var fx2 = P0.x + 1.35 * sy + 0.95 * cy, fz2 = P0.z + 1.35 * cy - 0.95 * sy;
       var near = Math.hypot(fx2 - fq.x, fz2 - fq.z) < 9;
@@ -721,10 +975,10 @@
       var k = Math.min(1, pro.trainT / 6.2), e = 1 - Math.pow(1 - k, 3);
       if (tr.skyTrain) tr.skyTrain.position.x = pro.trainFrom + ((tr.skyTrainHome || 90) - pro.trainFrom) * e;
       if (k >= 1) {
-        pro.stage = 'arrived';
+        pro.stage = 'arrived'; pro.arrived = true;
         if (A.ready) A.sfx('chime');
-        if (UI.hud) UI.hud.toast('「信风号」稳稳停靠在三号站台，防泄压膜展开了');
-        // 候车的旅客起身去登车口（真的会走）
+        if (UI.hud) UI.hud.toast('「信风号」稳稳停靠在三号站台，<b>78 号车门</b>屏蔽门正在打开');
+        // 站台上候车的旅客真的走向各自车门上车
         boardCrowd();
       }
     }
@@ -772,11 +1026,14 @@
         return true;
       }
       if (pro.stage === 'arrived') {
-        pro.step = 4; pro.stage = '';
+        pro.step = 4; pro.stage = ''; pro._deckTip = false; pro._inT = 0;
         var s5 = PRO_STEPS[4];
         G.showTut('新手教学 5 / 5', s5.title, s5.desc, s5.keys);
-        var t5 = prologueTargets(s5.lx, s5.lz); placeMarker(t5.x, t5.z, true);
-        if (UI.hud) UI.hud.toast('车门开了，<b>三号站台</b>就在前面');
+        if (UI.hud) UI.hud.toast('车门开了——从背后<b>登车口的扶梯走上去</b>，上三号站台，走进「信风号」', 4200);
+        // 姐姐已经先上了三号站台，在 78 号车门旁等我们
+        var fjA = XF.actors.npc && XF.actors.npc.get('open_fangjia');
+        if (fjA) XF.actors.npc.place('open_fangjia', S.x + 80.6, S.z + 35.4, -1.05, S.y + 6.62);
+        if (A.ready) A.sfx('door');
         return true;
       }
       if (UI.hud) hideI();
@@ -818,65 +1075,6 @@
           var tg3 = prologueTargets(s3.lx, s3.lz); placeMarker(tg3.x, tg3.z, true);
           // 姐姐已先到候车区等着
           if (XF.actors.npc.get('open_fangjia')) XF.actors.npc.place('open_fangjia', S.x + 47.5, S.z + 5.4, 2.5, S.y + 0.02);
-        } else if (step.id === 'board') {
-          var doBoard = function () {
-            pro.active = false; G._proRing.visible = false; G._proArrow.visible = false; if (G._proBeam) G._proBeam.visible = false; G.hideTut(); UI.hud.hideInteract();
-          G.state.flags.boughtTicket = true;
-          P0.hidden = true; P0.inputLocked = true; P0.vx = P0.vz = 0;
-          if (A.ready) A.sfx('train');
-          var finish = function () {
-            G.prologue = null;
-            document.body.classList.remove('prologue');
-            mode = 'play'; G.mode = 'play';
-            P0.hidden = false; P0.inputLocked = false; P0.cameraLocked = false;
-            if (XF.world.interiors.current) XF.world.interiors.current = null;
-            P.teleport(11.0, 0.2, -92, 0.2, true);
-            P.pitch = 0.2;
-            P0.snapCamera();
-            if (UI.hud) UI.hud.setVisible(true);
-            if (A.ready) A.setMood('explore');
-            // 方岛中央车站出站口：按小说原文——爸妈（刘方伟、周方零）等在接站人群最前面；姐姐、妹妹走在小方身边
-            var N2 = XF.actors.npc;
-            var arr = [['open_mom', 10.2, -99.6, 0.08], ['open_dad', 13.4, -100.0, -0.1], ['open_fangjia', 7.2, -95.2, 0.45], ['open_fangqi', 14.4, -94.6, -0.45]];
-            arr.forEach(function (c) { if (N2.get(c[0])) { N2.place(c[0], c[1], c[2], c[3], 0.2); N2.setVisible(c[0], true); } });
-            // 云上站的其他旅客留在云上（但岛上的居民要恢复，否则整个方岛会空无一人）；留在方岛的爸妈姐妹不隐藏
-            G._proActors.forEach(function (id) {
-              if (id.indexOf('open_') !== 0 || !N2.get(id)) return;
-              for (var ci = 0; ci < arr.length; ci++) if (arr[ci][0] === id) return;
-              N2.setVisible(id, false);
-            });
-            N2.all.forEach(function (r) { if (r._openHide) { r._openHide = false; r.hidden = !!r._wasHidden; r.group.visible = !r.hidden; } });
-            // 离开云上站：把云海和站台收起来，站内设施的交互点也一起撤掉
-            var tr2 = XF.world.transit;
-            if (tr2.skySet) tr2.skySet.visible = false;
-            if (XF.sky && XF.sky.cloudSea) XF.sky.cloudSea.visible = false;
-            G.interactables = G.interactables.filter(function (it) { return it.id.indexOf('sky_') !== 0; });
-            if (UI.hud) UI.hud.closeStationPanel();
-            G.setSkyZone(false);
-            G._familyWait = { t: 0 };
-            var st2 = ST();
-            st2.startChapter(0);
-            G.showTut('新手教学 5 / 5 · 方岛到了', '爸妈在接站口等你', '还没走到闸机，小方就一眼看到了等在接站人群最前面的那两个身影。走过去和爸妈说句话吧！<br><b>Shift</b> 奔跑 · <b>空格</b> 跳跃 · <b>E</b> 互动 · <b>M</b> 地图 · <b>P</b> 手机 · <b>F</b> 相机 · <b>Esc</b> 设置', ['Shift', '空格', 'E', 'M', 'P', 'F', 'Esc'], 14000);
-            G.autoSave();
-          };
-          var st = ST();
-          try { st.playRide(finish); } catch (e) { console.error('ride cine error', e); finish(); }
-          };
-          // 上车前必须看清方向：同一个站台会发两个方向的车
-          if (UI.hud.stationPanel) {
-            UI.hud.stationPanel({
-              title: '三号站台 · 本次列车',
-              sub: '同一个站台会发两个方向的车。看清终到站再上车。',
-              rows: [
-                { label: '→ 方岛　G-7 次', desc: '08:40 发车 · 三号站台 · 正在检票', value: '往方岛', active: true, onClick: function () { UI.hud.closeStationPanel(); if (A.ready) A.sfx('chime'); doBoard(); } },
-                { label: '← 天空王国旧址　G-8 次', desc: '08:52 发车 · 反方向', value: '别上错', onClick: function () {
-                  UI.hud.closeStationPanel();
-                  if (UI.hud) UI.hud.tip('这是反方向的 G-8 次——去方岛要坐 <b>G-7</b>，站次表上写着呢。', 3200);
-                } }
-              ]
-            });
-          } else doBoard();
-          return true;
         }
       }
     } else {
@@ -898,10 +1096,12 @@
     G.setNav(null);
     G._proActors = [];
     if (UI.hud) UI.hud.setVisible(false);
-    if (A.ready) { A.init && A.resume && A.resume(); }
+    // R77d：音频在点击手势内再兜底初始化一次（wake 可能因异常/已解绑而没建起 AudioContext，BGM 会整场静音）
+    try { if (!A.ready) A.init(); A.resume(); if (A.ready && A.setMood) A.setMood('explore'); } catch (eNA) { console.error('[newGame] audio init failed', eNA); }
     // 淡出 → 直接进入可玩的开场：云上中转站买票 → 过闸机 → 上信风号 → 穿云到方岛
     fade(true, 450, function () {
-      G.startPrologue();
+      // R77c：try-catch 兜底——startPrologue 若抛错，不能把玩家困在 fade 黑屏里
+      try { G.startPrologue(); } catch (ePG) { console.error('[newGame] startPrologue failed', ePG); mode = 'play'; G.mode = 'play'; if (UI.hud) UI.hud.setVisible(true); }
       fade(false, 450);
     });
   };
@@ -1028,7 +1228,9 @@
   }
   function alightAt(sd) {
     var T = XF.world.transit, cam = E.camera;
-    var px = sd.px + 2 * Math.sin(sd.angle), pz = sd.pz + 2 * Math.cos(sd.angle);
+    // H6：落点对齐车门（站台本地 0,-1.4），不再沿切线随意偏移
+    var dl = sd.l2w ? sd.l2w(0, -1.4) : [sd.px + 2 * Math.sin(sd.angle), sd.pz + 2 * Math.cos(sd.angle)];
+    var px = dl[0], pz = dl[1];
     T.alight();
     P.hidden = false; P.cameraLocked = false;
     P.teleport(px, T.PLAT_Y + 0.06, pz, sd.angle + Math.PI, true);
@@ -1173,12 +1375,7 @@
   // 室内点位以 action 字符串注册（spot() 的原始 action 不是函数，这里包装）
   function wrapInteriorSpots() {
     var list = G.interactables;
-    for (var i = 0; i < list.length; i++) {
-      var it = list[i];
-      if (typeof it.action === 'string') {
-        (function (x) { x._spotAct = x.action; x.action = function () { onSpot(x); }; })(it);
-      }
-    }
+    for (var i = 0; i < list.length; i++) G.wrapSpot(list[i]);
     // R17：商场室外大门交互（城市大楼门在 (-200, 225.6)）
     if (XF.world.interiors.list.mall_1f && !G.getInteractable('mall_entrance')) {
       G.registerInteractable({ id: 'mall_entrance', x: -200, z: 225.6, r: 4.6, label: '进入 · 方岛中心商场', action: function () { XF.world.interiors.enter('mall_1f'); } });
@@ -1374,6 +1571,8 @@
     var itemName = P.held.name, itemId = P.held.id;
     var def = (XF.data.items && XF.data.items[itemId]) || { kind: '' };
     P.takeHeld();
+    // B3：送出的物品真的从背包扣掉，并写入正确的礼物标记（原来调了只读的 G.flag）
+    G.removeItem(itemId, 1);
     var nm = (best.actor && best.actor.name) || (best.sprite ? '' : '') || '对方';
     if (best.id === 'fangqi') nm = '方琪';
     var react = '拿着这个干吗？……谢谢啦！';
@@ -1387,7 +1586,7 @@
       { name: nm, text: react },
       { name: '旁白', text: '你把「' + itemName + '」递了过去。对方小心地收好了。' }
     ], null, null);
-    G.flag('gift_' + itemId, 1);
+    G.setFlag('gift_' + itemId, 1);
     if (H) H.toast('把 <b>' + itemName + '</b> 送给了 ' + nm, true);
     if (A.ready) A.sfx('confirm');
   }
@@ -1419,6 +1618,8 @@
       return;
     }
     if (UI.freechat && UI.freechat.isOpen) {
+      // 开场教程期间：闲聊面板不许卡住流程（否则教程暂停、E 也被吃掉，第一章永远开始不了）
+      if (G.prologue && G.prologue.active) { try { UI.freechat.close(); } catch (eFC) { } return; }
       if (just['Escape']) UI.freechat.close();
       return;
     }
@@ -1451,12 +1652,20 @@
       prologueTick(dt, just);
       return;
     }
-    // 下车后一家人在出站口，走远了就各自回家（不占着镜头）；走到爸妈跟前触发一段接站对话
+    // R95：开场接站是一次性剧情演出，不是"全家跟着主角"。问候结束立刻退场，
+    // 之后由 familyLife 日程里的真家人（mom/dad/fangjia/fangqi…）在各自家里/岗位上过自己的生活。
     if (G._familyWait) {
       G._familyWait.t += dt;
       var dlgOpen = XF.ui.dialogue && XF.ui.dialogue.isOpen && XF.ui.dialogue.isOpen();
-      if (!G._familyWait.talk && !dlgOpen && Math.hypot(P.x - 11.8, P.z + 100.2) < 5.4) {
-        G._familyWait.talk = true;
+      var distFam = Math.hypot(P.x - 11.8, P.z + 100.2);
+      var dismissFam = function () {
+        ['open_mom', 'open_dad', 'open_fangjia', 'open_fangqi'].forEach(function (id) {
+          if (XF.actors.npc.get(id)) XF.actors.npc.setVisible(id, false);
+        });
+        G._familyWait = null;
+      };
+      if (!G._familyWait.talk && !dlgOpen && distFam < 5.4) {
+        G._familyWait.talk = true; G._familyWait.dlg = false;
         XF.actors.npc.facePlayer('open_mom'); XF.actors.npc.facePlayer('open_dad');
         XF.ui.dialogue.start([
           { name: '小方', text: '爸！妈！我们在这儿！' },
@@ -1466,10 +1675,11 @@
           { name: '爸爸', role: '刘方伟', text: '佳佳，辛苦了。走，车停在停车场，咱们回家。' }
         ], null, null);
       }
-      if (Math.hypot(P.x - 11.8, P.z + 100.2) > 62 || G._familyWait.t > 90) {
-        ['open_mom', 'open_dad', 'open_fangjia', 'open_fangqi'].forEach(function (id) { if (XF.actors.npc.get(id)) XF.actors.npc.setVisible(id, false); });
-        G._familyWait = null;
+      if (G._familyWait.talk) {
+        if (dlgOpen) G._familyWait.dlg = true;
+        else if (G._familyWait.dlg) { dismissFam(); }
       }
+      if (G._familyWait && (distFam > 22 || G._familyWait.t > 12)) dismissFam();
     }
     // 手机相机模式（第一人称拍风景 / 前置自拍摆动作）
     if (UI.cam && UI.cam.active) { UI.cam.tick(dt, just); return; }
@@ -1491,6 +1701,7 @@
       if (UI.settings && UI.settings.vis) { UI.settings.close(); return; }
     }
     if (just['Escape']) {
+      if (XF.duo && XF.duo.ui && XF.duo.ui.wheelOpen) return;
       if (isOpen.saves || isOpen.set || isOpen.shop || isOpen.bag || isOpen.phone || isOpen.map || isOpen.beach) { closePanels(); return; }
       if (XF.input && performance.now() - (XF.input._unlockAt || 0) < 220) return; // 刚退出指针锁定的那下 Esc 不弹设置
       UI.settings.open(); return;
@@ -1565,7 +1776,8 @@
     if (XF.world.beach && XF.world.beach.tick) XF.world.beach.tick(dt);
     // R52：只有云上中转站（x≈3000）才做岛/云互斥；160km² 天空王国在 x>4000，
     // 旧判定 P.x>2000 会把整座新城一起隐藏，导致云基道路上什么都没有。
-    var inCloudStation = P.x > 2200 && P.x < 3800;
+    // 6号岛机场（x≈3620, z≈1940, y≈0）也在旧 x 区间里，必须再限定云上站的高度/纵深，否则一到机场整座方岛被收起
+    var inCloudStation = P.x > 2200 && P.x < 3800 && P.y > 180 && Math.abs(P.z - 3000) < 600;
     if (G.setSkyZone && G._skyZone !== inCloudStation) G.setSkyZone(inCloudStation);
 
     // 2b) 真空管道列车（信风号 II）：乘坐中报站与下车
@@ -1590,7 +1802,7 @@
     // 3a) 真空管道：信风号已进站且闸门开启 → 上车
     if (!P.riding && VAC && VAC.state === 'dwell' && (XF.world.transit.vacDoorK || 0) > 0.5 && XF.transport.atStop) {
       var vacStop = (performance.now() - (XF.world.transit._lastAlightT || 0) < 300) ? -1 : (XF.transport.atStop(VAC, VAC.at, P) ? VAC.at : -1);
-      if (vacStop >= 0) {
+      if (vacStop >= 0 && P.vacTicket) {
         UI.hud.showInteract('上车 · 信风号 → ' + (vacStop === 0 ? '云上中转站' : '方岛中央真空站') + '（E）');
         if (just['KeyE'] && !(XF.ui.dialogue && XF.ui.dialogue.active)) {
           XF.transport.board(VAC);
@@ -1613,8 +1825,10 @@
         return;
       }
     } else if (psd && P.y > XF.world.transit.PLAT_Y - 1.5) {
-      var etaS = Math.round(T.etaAt(psd));
-      UI.hud.showInteract(etaS === 0 ? '列车已进站' : ('候车 · 下一班约 ' + etaS + ' 秒（E 站次表）'));
+      // R81：未停稳就绝不喊"已进站"；真实剩余秒数向上取整，至少显示 1 秒
+      var etaS = T.etaAt(psd);
+      etaS = etaS > 0 ? Math.max(1, Math.ceil(etaS)) : etaS;
+      UI.hud.showInteract('候车 · 下一班约 ' + etaS + ' 秒（E 站次表）');
       if (just['KeyE']) {
         var itSS = null;
         var _all = XF.game.interactables || [];
@@ -1706,7 +1920,8 @@
           emissiveMap: m.emissiveMap || null,
           transparent: !!m.transparent, opacity: m.opacity !== undefined ? m.opacity : 1,
           side: m.side, depthWrite: m.depthWrite, alphaTest: m.alphaTest || 0,
-          vertexColors: !!m.vertexColors, flatShading: !!m.flatShading
+          alphaMap: m.alphaMap || null,   // R111：保留 alphaMap，软件渲染下树冠阴影仍按叶簇镂空
+          vertexColors: !!m.vertexColors
         });
         nm.name = m.name || ''; nm.userData = m.userData || {};
         cache.set(m, nm); return nm;
@@ -1744,7 +1959,7 @@
     }],
     ['正在接入手机、导航与方岛电台…', function () {
       // 注册引擎更新循环
-      E.register(function (dt) { I.update(); });
+      E.register(function (dt) { I.update(dt); });
       E.register(function (dt) { if (mode !== 'title') C.update(dt); else C.minutes = 8 * 60 + 40 + (_titleT * 0.4) % 600; });
       E.register(function (dt) { XF.sky.update(dt, E.camera, P, mode === 'title' ? false : undefined); });
       E.register(function (dt) { if (XF.sky && XF.sky.state) XF.world.ocean.update(dt, XF.sky.state); });
@@ -1779,6 +1994,7 @@
       E.register(function (dt) { A.updateAmbient(dt); A.updateMusic(dt); });
       E.register(function (dt) { I.flush(); });
       G.applySettings();
+      try { G.perfAuto(); } catch (ePA) { }
       // 调试/低配加速：?fast=1 关阴影 + 低像素比（无头测试用）
       try {
         if (/[?&]fast=1/.test(location.search)) {
@@ -1788,8 +2004,12 @@
           E.renderer.setPixelRatio(0.55);
         }
       } catch (e) { }
-      // 音频在首次交互时唤醒
-      var wake = function () { try { A.init(); A.resume(); A.setMood(A.mood || 'title'); } catch (e) { } window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', wake); };
+      // 音频在首次交互时唤醒（R77d：catch 不再静默吞错——音频建不起来要能看见，并尝试用 resume 兜底）
+      var wake = function () {
+        try { A.init(); A.resume(); A.setMood(A.mood || 'title'); }
+        catch (eAW) { console.error('[audio] wake failed', eAW); try { if (A.ctx && A.ctx.resume) A.ctx.resume(); } catch (e2) { } }
+        window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', wake);
+      };
       window.addEventListener('pointerdown', wake); window.addEventListener('keydown', wake);
       // 标题按钮
       $('btnNew').addEventListener('click', function () { G.newGame(); });

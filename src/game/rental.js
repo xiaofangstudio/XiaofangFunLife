@@ -10,7 +10,8 @@
   var U = XF.util;
   var R = { stations: [], bikes: null, bikeGeo: null, bikeMat: null, riding: null, km: 0, built: false, hud: null };
   XF.world.rental = R;
-  var MAX = 260;
+  // R76：租还点扩到 120+ 处（方岛 120 + 康岛 8 + 天空王国 4）→ 每个点 3 辆，MAX 相应放大
+  var MAX = 440;
 
   // ---------- 自行车/电驴模型（顶点色合并成 1 个几何） ----------
   function cbox(w, h, d, x, y, z, c, rx, ry, rz) {
@@ -44,56 +45,142 @@
     g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     return g;
   }
-  function buildBikeGeo() {
-    // R68：重做成「国标踏板电驴」——低踏板 + 前围护板 + 长条坐垫 + 后尾箱/牌照 + 前后挡泥板。
-    // 旧版是几根斜管拼的自行车，从背后看只剩一块青色方盒，用户一眼就看出不对。
-    var body = 0xf4f7f3;       // 车壳米白
-    var frame = 0x2f9e8f;      // 品牌青绿
-    var dark = 0x181d22;       // 坐垫 / 轮胎
-    var chrome = 0xc9d4d8;     // 铝件
-    var glass = 0xdfeef2;      // 灯罩
+  // R76：电驴整车建模大升级——前后独立车轮（可转可滚）、可转向的前叉/车把/前筐组、
+  // 双色车壳腰线、轮毂电机与刹车盘、辐条、双减震、后货架尾箱、后视镜、灯具/牌照/侧撑。
+  // 返回 4 组几何：body（车身）/ front（转向组，原点=转向立柱）/ fw、rw（前后轮，原点=轮心）
+  function bikeParts() {
+    var body = 0xf4f7f3, frame = 0x2f9e8f, frameD = 0x1f7a70, dark = 0x181d22, leather = 0x25211e,
+      chrome = 0xc9d4d8, steel = 0x8b989e, glass = 0xdfeef2, lens = 0xbff3fb, amber = 0xffb347,
+      red = 0xd6342f, plate = 0xf1f4ef, mat = 0x1c2226, basket = 0x93a9a4;
+    var B = [], F = [], s, k;
+    // ---- 车身（不随车把转向）----
+    B.push(cbox(0.26, 0.12, 0.86, 0, 0.235, -0.02, 0x222a2e));          // 底盘大梁
+    B.push(cbox(0.37, 0.075, 0.64, 0, 0.305, 0.05, frame));             // 踏板
+    B.push(cbox(0.31, 0.02, 0.46, 0, 0.345, 0.05, mat));                // 防滑胶垫
+    for (s = 0; s < 4; s++) B.push(cbox(0.30, 0.016, 0.032, 0, 0.352, -0.13 + s * 0.12, 0x2a3338));
+    B.push(cbox(0.40, 0.05, 0.58, 0, 0.27, 0.04, body));                // 踏板下沿包边
+    B.push(cbox(0.39, 0.60, 0.10, 0, 0.585, 0.395, body, -0.10));       // 前围腿挡板
+    B.push(cbox(0.33, 0.30, 0.025, 0, 0.60, 0.338, 0x232a2f, -0.10));   // 内侧膝盖垫
+    B.push(cbox(0.20, 0.055, 0.02, 0, 0.715, 0.452, frame, -0.10));     // 车标
+    B.push(cbox(0.05, 0.045, 0.035, 0.165, 0.665, 0.44, amber));        // 前转向灯
+    B.push(cbox(0.05, 0.045, 0.035, -0.165, 0.665, 0.44, amber));
+    B.push(cbox(0.20, 0.16, 0.16, 0, 0.40, 0.36, frameD, -0.2));        // 头管
+    // 座桶 / 电池仓（双色 + 腰线）
+    B.push(cbox(0.36, 0.34, 0.56, 0, 0.50, -0.26, frame));
+    B.push(cbox(0.37, 0.15, 0.47, 0, 0.595, -0.28, body));
+    B.push(cbox(0.378, 0.035, 0.40, 0, 0.555, -0.26, frameD));
+    B.push(cbox(0.378, 0.03, 0.14, 0, 0.47, -0.12, body));
+    B.push(cbox(0.03, 0.10, 0.06, 0.186, 0.40, -0.40, chrome));         // 充电口
+    B.push(cbox(0.30, 0.06, 0.20, 0, 0.31, -0.50, 0x222a2e));
+    // 坐垫（前主座 + 后乘员座）
+    B.push(cbox(0.33, 0.095, 0.54, 0, 0.668, -0.24, leather));
+    B.push(cbox(0.30, 0.055, 0.18, 0, 0.725, -0.50, leather, -0.12));
+    B.push(cbox(0.05, 0.05, 0.02, 0, 0.68, 0.035, dark));
+    // 后挡泥板 / 后摇臂 / 双减震
+    B.push(cbox(0.19, 0.05, 0.46, 0, 0.552, -0.61, body, 0.10));
+    B.push(cbox(0.20, 0.17, 0.03, 0, 0.36, -0.865, mat, 0.10));
+    B.push(cbox(0.05, 0.08, 0.34, 0.135, 0.30, -0.44, 0x2b3238));
+    B.push(cbox(0.05, 0.08, 0.34, -0.135, 0.30, -0.44, 0x2b3238));
+    B.push(ccyl(0.028, 0.30, 0.135, 0.42, -0.50, steel, 0.45, 0, 0, 6));
+    B.push(ccyl(0.028, 0.30, -0.135, 0.42, -0.50, steel, 0.45, 0, 0, 6));
+    // 尾灯 / 后转向灯 / 牌照
+    B.push(cbox(0.17, 0.055, 0.05, 0, 0.615, -0.565, red));
+    B.push(cbox(0.035, 0.045, 0.03, 0.155, 0.615, -0.55, amber));
+    B.push(cbox(0.035, 0.045, 0.03, -0.155, 0.615, -0.55, amber));
+    B.push(cbox(0.17, 0.11, 0.02, 0, 0.47, -0.60, plate));
+    B.push(cbox(0.13, 0.03, 0.012, 0, 0.49, -0.612, 0x25406e));
+    // 后货架 / 扶手 / 尾箱
+    B.push(cbox(0.30, 0.035, 0.32, 0, 0.80, -0.62, 0x3a444a));
+    B.push(ccyl(0.016, 0.30, 0.16, 0.745, -0.48, chrome, Math.PI / 2, 0, 0, 6));
+    B.push(ccyl(0.016, 0.30, -0.16, 0.745, -0.48, chrome, Math.PI / 2, 0, 0, 6));
+    B.push(cbox(0.36, 0.23, 0.30, 0, 0.945, -0.655, frame));
+    B.push(cbox(0.372, 0.045, 0.312, 0, 1.082, -0.655, body));
+    B.push(cbox(0.30, 0.045, 0.012, 0, 1.00, -0.808, body));
+    B.push(cbox(0.08, 0.045, 0.02, 0, 1.01, -0.818, chrome));
+    B.push(cbox(0.02, 0.05, 0.16, 0.185, 0.95, -0.655, amber));
+    B.push(cbox(0.02, 0.05, 0.16, -0.185, 0.95, -0.655, amber));
+    B.push(cbox(0.22, 0.05, 0.03, 0, 0.885, -0.812, red));
+    // 侧撑 / 乘员脚踏
+    B.push(ccyl(0.016, 0.34, 0.17, 0.17, -0.10, chrome, 0, 0, 0.42, 6));
+    B.push(cbox(0.10, 0.02, 0.06, 0.24, 0.03, -0.10, dark));
+    B.push(cbox(0.24, 0.025, 0.05, 0.27, 0.33, -0.34, dark));
+    B.push(cbox(0.24, 0.025, 0.05, -0.27, 0.33, -0.34, dark));
+    // ---- 转向组（局部坐标：转向立柱在 (0,0,0)，世界 z = 局部 z + 0.44）----
+    F.push(ccyl(0.032, 0.68, 0, 0.62, 0.03, chrome, -0.20, 0, 0, 8));     // 转向立管
+    F.push(ccyl(0.05, 0.10, 0, 0.955, -0.035, dark, -0.20, 0, 0, 8));     // 把立
+    F.push(cbox(0.05, 0.44, 0.06, 0.078, 0.49, 0.115, dark, -0.12));      // 前叉（左右）
+    F.push(cbox(0.05, 0.44, 0.06, -0.078, 0.49, 0.115, dark, -0.12));
+    F.push(cbox(0.185, 0.05, 0.46, 0, 0.548, 0.175, body, -0.08));        // 前挡泥板
+    F.push(cbox(0.19, 0.035, 0.34, 0, 0.567, 0.155, frame, -0.08));
+    F.push(cbox(0.19, 0.13, 0.035, 0, 0.455, 0.385, body, 0.28));         // 挡泥板下唇
+    F.push(ccyl(0.021, 0.64, 0, 0.992, -0.01, dark, 0, 0, Math.PI / 2, 8)); // 车把横管
+    F.push(ccyl(0.033, 0.12, 0.265, 0.992, -0.01, leather, 0, 0, Math.PI / 2, 8)); // 握把套
+    F.push(ccyl(0.033, 0.12, -0.265, 0.992, -0.01, leather, 0, 0, Math.PI / 2, 8));
+    F.push(cbox(0.035, 0.035, 0.05, 0.20, 0.992, -0.01, frame));
+    F.push(cbox(0.035, 0.035, 0.05, -0.20, 0.992, -0.01, frame));
+    F.push(cbox(0.15, 0.02, 0.028, 0.235, 0.965, 0.06, chrome, 0, 0.18, 0));  // 刹把
+    F.push(cbox(0.15, 0.02, 0.028, -0.235, 0.965, 0.06, chrome, 0, -0.18, 0));
+    F.push(cbox(0.27, 0.095, 0.16, 0, 1.01, 0.0, 0x1b2126, -0.34));        // 仪表
+    F.push(cbox(0.18, 0.014, 0.085, 0, 1.048, -0.03, lens, -0.34));        // 仪表屏
+    F.push(cbox(0.06, 0.03, 0.04, 0, 0.985, 0.09, frame));
+    F.push(cbox(0.24, 0.15, 0.12, 0, 0.845, 0.055, body));                 // 大灯壳
+    F.push(cbox(0.17, 0.10, 0.04, 0, 0.848, 0.118, glass));                // 大灯
+    F.push(cbox(0.10, 0.06, 0.02, 0, 0.848, 0.142, 0xeafcff));
+    F.push(cbox(0.15, 0.022, 0.03, 0, 0.757, 0.112, lens));                // 日行灯
+    F.push(ccyl(0.012, 0.22, 0.225, 1.09, 0.0, chrome, 0, 0, -0.5, 5));    // 后视镜杆
+    F.push(ccyl(0.012, 0.22, -0.225, 1.09, 0.0, chrome, 0, 0, 0.5, 5));
+    F.push(cbox(0.13, 0.085, 0.035, 0.285, 1.20, -0.01, dark, 0, 0.22, 0)); // 后视镜
+    F.push(cbox(0.13, 0.085, 0.035, -0.285, 1.20, -0.01, dark, 0, -0.22, 0));
+    F.push(cbox(0.105, 0.062, 0.014, 0.282, 1.20, -0.026, 0xa9d8e6, 0, 0.22, 0));
+    F.push(cbox(0.105, 0.062, 0.014, -0.282, 1.20, -0.026, 0xa9d8e6, 0, -0.22, 0));
+    // 前筐
+    F.push(cbox(0.36, 0.03, 0.24, 0, 0.695, 0.295, basket));
+    F.push(cbox(0.36, 0.21, 0.025, 0, 0.795, 0.185, basket));
+    F.push(cbox(0.36, 0.21, 0.025, 0, 0.795, 0.405, basket));
+    F.push(cbox(0.025, 0.21, 0.22, 0.168, 0.795, 0.295, basket));
+    F.push(cbox(0.025, 0.21, 0.22, -0.168, 0.795, 0.295, basket));
+    F.push(cbox(0.385, 0.03, 0.26, 0, 0.905, 0.295, chrome));
+    F.push(cbox(0.32, 0.015, 0.20, 0, 0.712, 0.295, 0x3b474b));
+    F.push(cbox(0.05, 0.22, 0.04, 0, 0.69, 0.16, steel));
+    return { body: B, front: F };
+  }
+  function bikeWheelGeos(rear) {
     var gs = [];
-    // ---- 车轮（前 +0.6 / 后 -0.62，半径 0.26）----
-    gs.push(torus(0.255, 0.072, 0, 0.27, 0.60, dark));          // 前胎
-    gs.push(torus(0.255, 0.072, 0, 0.27, -0.60, dark));         // 后胎
-    gs.push(ccyl(0.17, 0.055, 0, 0.27, 0.60, chrome, 0, 0, Math.PI / 2, 12));  // 前轮毂
-    gs.push(ccyl(0.17, 0.09, 0, 0.27, -0.60, chrome, 0, 0, Math.PI / 2, 12));  // 后轮毂（轮毂电机）
-    gs.push(ccyl(0.045, 0.30, 0, 0.27, 0.60, chrome, 0, 0, Math.PI / 2, 6));   // 前轴
-    gs.push(ccyl(0.045, 0.30, 0, 0.27, -0.60, chrome, 0, 0, Math.PI / 2, 6));  // 后轴
-    // ---- 挡泥板（浅色弧形，用扁盒近似）----
-    gs.push(cbox(0.20, 0.05, 0.44, 0, 0.56, 0.60, body, 0.06));
-    gs.push(cbox(0.20, 0.05, 0.44, 0, 0.56, -0.60, body, -0.06));
-    // ---- 踏板（低平脚踏板 + 防滑条）----
-    gs.push(cbox(0.34, 0.07, 0.60, 0, 0.30, 0.02, frame));
-    gs.push(cbox(0.28, 0.02, 0.10, 0, 0.345, 0.16, dark));
-    gs.push(cbox(0.28, 0.02, 0.10, 0, 0.345, -0.10, dark));
-    // ---- 前围护板 / 车头立柱 ----
-    gs.push(cbox(0.32, 0.62, 0.11, 0, 0.60, 0.40, body, 0.14));   // 腿挡板
-    gs.push(cbox(0.10, 0.34, 0.10, 0, 0.72, 0.45, chrome, 0.10)); // 转向立管
-    gs.push(cbox(0.24, 0.10, 0.16, 0, 0.90, 0.44, body));         // 车头仪表台
-    // ---- 车把 / 握把 / 后视镜 ----
-    gs.push(cbox(0.56, 0.05, 0.05, 0, 0.96, 0.44, dark));
-    gs.push(cbox(0.09, 0.06, 0.06, 0.25, 0.96, 0.44, dark));
-    gs.push(cbox(0.09, 0.06, 0.06, -0.25, 0.96, 0.44, dark));
-    gs.push(ccyl(0.014, 0.20, 0.24, 1.06, 0.42, chrome, 0, 0, 0.55, 5));
-    gs.push(ccyl(0.014, 0.20, -0.24, 1.06, 0.42, chrome, 0, 0, -0.55, 5));
-    gs.push(cbox(0.10, 0.07, 0.03, 0.28, 1.15, 0.42, dark, 0, -0.25));
-    gs.push(cbox(0.10, 0.07, 0.03, -0.28, 1.15, 0.42, dark, 0, 0.25));
-    // ---- 前灯 / 车头小筐 ----
-    gs.push(cbox(0.17, 0.12, 0.09, 0, 0.83, 0.47, glass));
-    gs.push(cbox(0.30, 0.22, 0.26, 0, 0.74, 0.62, 0x9fb8b4));     // 前筐
-    gs.push(cbox(0.26, 0.03, 0.22, 0, 0.63, 0.62, chrome));
-    // ---- 电池仓 / 座桶 / 长坐垫 ----
-    gs.push(cbox(0.30, 0.24, 0.46, 0, 0.44, -0.28, frame));        // 座桶侧板
-    gs.push(cbox(0.32, 0.10, 0.54, 0, 0.66, -0.26, dark));         // 坐垫
-    gs.push(cbox(0.30, 0.05, 0.20, 0, 0.72, -0.50, dark, -0.16));  // 坐垫后翘
-    // ---- 后尾箱 / 尾灯 / 牌照 ----
-    gs.push(cbox(0.28, 0.16, 0.20, 0, 0.80, -0.56, frame));
-    gs.push(cbox(0.16, 0.09, 0.05, 0, 0.62, -0.60, 0xd6342f));     // 尾灯
-    gs.push(cbox(0.18, 0.11, 0.02, 0, 0.50, -0.63, 0xf1f4ef));     // 牌照
-    // ---- 侧撑 + 后视镜杆固定 ----
-    gs.push(ccyl(0.022, 0.36, 0.17, 0.16, -0.16, chrome, 0.35, 0, 0.45, 5));
+    gs.push(torus(0.252, 0.066, 0, 0, 0, 0x15181c));                      // 轮胎
+    gs.push(torus(0.198, 0.018, 0, 0, 0, 0x2a3036));                      // 胎肩
+    gs.push(ccyl(0.172, 0.045, 0, 0, 0, 0xb9c6ca, 0, 0, Math.PI / 2, 16)); // 轮辋
+    gs.push(ccyl(0.058, rear ? 0.15 : 0.11, 0, 0, 0, 0x2b3238, 0, 0, Math.PI / 2, 10)); // 轮毂
+    if (rear) gs.push(ccyl(0.135, 0.115, 0, 0, 0, 0x374248, 0, 0, Math.PI / 2, 14));    // 轮毂电机
+    gs.push(ccyl(0.028, 0.19, 0, 0, 0, 0xd7e2e6, 0, 0, Math.PI / 2, 8));   // 轴
+    gs.push(ccyl(0.125, 0.014, 0.05, 0, 0, 0x9aa7ab, 0, 0, Math.PI / 2, 14)); // 刹车盘
+    for (var k = 0; k < 5; k++) {
+      var a = k * Math.PI * 2 / 5;
+      gs.push(cbox(0.04, 0.036, 0.155, 0, Math.sin(a) * 0.082, Math.cos(a) * 0.082, 0xcfdadd, -a));
+    }
+    return gs;
+  }
+  function buildBikeGeo() {
+    // 停放车（InstancedMesh）用：整车合并成 1 个几何
+    var pt = bikeParts(), gs = [];
+    pt.body.forEach(function (g) { gs.push(g); });
+    pt.front.forEach(function (g) { g.translate(0, 0, 0.44); gs.push(g); });
+    bikeWheelGeos(false).forEach(function (g) { g.translate(0, 0.27, 0.61); gs.push(g); });
+    bikeWheelGeos(true).forEach(function (g) { g.translate(0, 0.27, -0.61); gs.push(g); });
     return U.mergeGeoms(gs);
+  }
+  function buildBikeRig() {
+    // 骑行用：车身 + 转向组（前叉/车把/前筐/前轮）+ 后轮，可转向、可滚轮
+    var pt = bikeParts(), mat = R.bikeMat;
+    var root = new THREE.Group();
+    root.add(new THREE.Mesh(U.mergeGeoms(pt.body), mat));
+    var front = new THREE.Group(); front.position.set(0, 0, 0.44);
+    front.add(new THREE.Mesh(U.mergeGeoms(pt.front), mat));
+    var fw = new THREE.Mesh(U.mergeGeoms(bikeWheelGeos(false)), mat);
+    fw.position.set(0, 0.27, 0.17); front.add(fw);
+    root.add(front);
+    var rw = new THREE.Mesh(U.mergeGeoms(bikeWheelGeos(true)), mat);
+    rw.position.set(0, 0.27, -0.61); root.add(rw);
+    return { root: root, front: front, fw: fw, rw: rw, steer: 0, spin: 0 };
   }
 
   function kioskTexture() {
@@ -117,28 +204,31 @@
 
   // ---------- 租车点生成 ----------
   function addStation(x, z, region) {
-    if (R.stations.length >= 80) return;
+    if (R.stations.length >= 150) return;
     var R2 = R.stations;
     for (var i = 0; i < R2.length; i++) {
       var dx = R2[i].x - x, dz = R2[i].z - z;
-      if (dx * dx + dz * dz < 30 * 30) return; // 同点不重复
+      if (dx * dx + dz * dz < 26 * 26) return; // 同点不重复
     }
     R2.push({ x: x, z: z, region: region || '方岛', ground: null });
   }
+  var FANG_CAP = 120;
   function generateStations() {
     var roads = (XF.data && XF.data.roads) || [];
     var main = roads.filter(function (r) { return !r.kangdao && !r.sky; });
     var all = main.length ? main : roads;
+    function fangCount() { var n = 0; for (var i = 0; i < R.stations.length; i++) if (R.stations[i].region === '方岛') n++; return n; }
+    // 沿主路两侧交错布点：步距 48m（原来 62m），方岛布满 120 处
     for (var ri = 0; ri < all.length; ri++) {
       var r = all[ri], isEW = r.dir === 'ew';
       var len = r.to - r.from;
       if (len < 24) continue;
-      var step = 62;
+      var step = 48;
       var n = Math.floor(len / step);
       for (var k = 0; k < n; k++) {
-        var t = r.from + step * (k + 1.15);
-        if (t > r.to - 4) continue;
-        if (R.stations.length >= 62) break;
+        var t = r.from + 14 + step * k;
+        if (t > r.to - 6) continue;
+        if (fangCount() >= FANG_CAP) break;
         var side = (k % 2 === 0) ? 1 : -1;
         var off = r.hw + 3.55;
         var x = isEW ? t : r.pos + side * off;
@@ -153,27 +243,30 @@
         if (near) continue;
         addStation(x, z, '方岛');
       }
-      if (R.stations.length >= 62) break;
+      if (fangCount() >= FANG_CAP) break;
     }
-    // 康岛度假区（世界坐标 -8600/2600 附近）
+    // 兜底：没凑满 120 就沿路随机补
+    var extra = 0;
+    while (fangCount() < FANG_CAP && extra < 160) {
+      var rr = all[extra % all.length]; if (!rr) break;
+      var tt = rr.from + (rr.to - rr.from) * (0.15 + 0.7 * Math.random());
+      var isEW2 = rr.dir === 'ew', sd2 = (extra % 2 === 0) ? 1 : -1, of2 = rr.hw + 3.55;
+      addStation(isEW2 ? tt : rr.pos + sd2 * of2, isEW2 ? rr.pos + sd2 * of2 : tt, '方岛');
+      extra++;
+    }
+    // 康岛度假区 + 康岛中转枢纽站台（甲板 y≈1.84，上面就有车可租）
     [[-8600, 2600], [-8568, 2618], [-8640, 2585], [-8590, 2665], [-8556, 2726]].forEach(function (p) { addStation(p[0], p[1], '康岛'); });
+    [[-9600, 2840], [-9626, 2822], [-9574, 2822]].forEach(function (p) { addStation(p[0], p[1], '康岛'); });
     // 天空王国（高空平台，坐标由 skycity 提供）
     try {
       var SK = XF.world.skycity;
       if (SK && isFinite(SK.x)) {
         addStation(SK.x - 44, SK.z + 46, '天空王国');
         addStation(SK.x + 44, SK.z + 46, '天空王国');
+        addStation(SK.x - 68, SK.z - 8, '天空王国');
+        addStation(SK.x + 68, SK.z - 8, '天空王国');
       }
     } catch (e) { }
-    // 兜底：数量不足 70 时沿主干道补
-    var extra = 0;
-    while (R.stations.length < 70 && extra < 40) {
-      var rr = all[extra % all.length]; if (!rr) break;
-      var tt = rr.from + (rr.to - rr.from) * (0.2 + 0.6 * Math.random());
-      var isEW2 = rr.dir === 'ew';
-      addStation(isEW2 ? tt : rr.pos + 7.6, isEW2 ? rr.pos + 7.6 : tt, '方岛');
-      extra++;
-    }
   }
 
   function build(scene) {
@@ -253,7 +346,7 @@
           XF.data.pois.push({
             id: 'rental_' + key, name: '小方电驴 · ' + key + '租还点', sub: '共享电驴 · 3km 内任意还车',
             area: key, x: s.x, z: s.z, r: 24, kind: 'shop',
-            desc: '扫码租一辆小方电驴，速度约是跑步的 3 倍；全城 70+ 个租还点，骑到哪还到哪。'
+            desc: '扫码租一辆小方电驴，速度约是跑步的 3 倍；方岛 / 康岛 / 天空王国共 120+ 处租还点，骑到哪还到哪。'
           });
         });
       }
@@ -313,6 +406,10 @@
       if (P.actor && P.actor.setPose) P.actor.setPose('idle');
       if (P.actor) { P.actor.rideLean = 0; P.actor.ridePitch = 0; }
       R.lean = 0; R._pyaw = undefined;
+      P._vehOn = false; P.steerK = 0;
+      // R98：还车回到第三人称（骑行默认用第一人称，见借车处）
+      P.firstPerson = false; P.hidden = false; P.eyeBoost = 0; P.camSnap = true;
+      if (P.actor && P.actor.group) P.actor.group.visible = true;
       var km = R.km;
       tip('已还车 · 本次骑行 ' + km.toFixed(2) + ' km');
       if (XF.game && XF.game.addMoney) XF.game.addMoney(-Math.max(1, Math.round(km * 0.5)), '共享电驴');
@@ -324,18 +421,22 @@
     if (!st2) { tip('走近「小方电驴」站牌（3 米内）再按 E'); return; }
     var b = hideBike(st2, true);
     if (!b) { tip('这个点的车都被骑走了，换个站点试试'); return; }
-    var mesh = new THREE.Mesh(R.bikeGeo, R.bikeMat);
-    mesh.castShadow = false;
+    // R76：骑行用带转向/滚轮的分件模型（前叉车把组随 A/D 转，车轮按车速滚动）
+    var rig = buildBikeRig();
     var holder = new THREE.Group();
     holder.position.y = -0.02;
-    holder.add(mesh);
+    holder.add(rig.root);
     if (P.actor && P.actor.group) P.actor.group.add(holder);
     else if (XF.engine.scene) XF.engine.scene.add(holder);
-    R.riding = { from: st2, mesh: holder };
+    R.riding = { from: st2, mesh: holder, rig: rig };
     P.bike = R.riding;
+    P._vehOn = false; P.steerK = 0;
     R.km = 0; R.lean = 0; R._pyaw = undefined;
+    // R98：骑行默认第一人称（用户：「虽然说还能控制小方，但是也需要切换到第一人称」）；
+    // V 键仍可切回第三人称。
+    P.firstPerson = true; P.hidden = false; P.eyeBoost = 0.0; P.camSnap = true;
     if (P.actor && P.actor.setPose) P.actor.setPose('ride');
-    tip('扫码成功 · 小方电驴已解锁。<b>Shift</b> 全速（约 25m/s），<b>空格</b> 翘头耍帅，到任意租还点按 <b>E</b> 还车');
+    tip('扫码成功 · 小方电驴已解锁（第一人称骑行，V 可切换视角）。<b>W/S</b> 油门刹车，<b>A/D</b> 转向，<b>Shift</b> 全速，<b>空格</b> 翘头，到任意租还点按 <b>E</b> 还车');
   }
 
   var TIP = null;
@@ -343,7 +444,7 @@
     if (XF.ui && XF.ui.hud && XF.ui.hud.toast) { XF.ui.hud.toast(msg, true); return; }
     if (!TIP) {
       TIP = document.createElement('div');
-      TIP.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);background:rgba(10,24,32,.92);color:#eafcff;padding:10px 16px;border-radius:10px;font:14px/1.5 "Microsoft YaHei",sans-serif;z-index:9999;max-width:70vw';
+      TIP.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);background:rgba(255,255,255,.95);color:#123447;border:1px solid rgba(14,168,207,.35);box-shadow:0 10px 26px rgba(22,72,104,.2);padding:10px 16px;border-radius:10px;font:14px/1.5 "Microsoft YaHei",sans-serif;z-index:9999;max-width:70vw';
       document.body.appendChild(TIP);
     }
     TIP.textContent = String(msg).replace(/<[^>]+>/g, '');
@@ -373,14 +474,20 @@
     if (R.riding) {
       // 骑进水里自动还车
       if (P.swim) {
-        var st = nearestStation(8);
+        // B6：落水自动锁车——车一定归还到最近站点（找不到就还回借车站），并同样结算里程与费用
+        var st = nearestStation(8) || (R.riding && R.riding.from) || null;
         if (st) { hideBike(st, false); }
+        var kmW = R.km || 0;
         if (R.riding.mesh && R.riding.mesh.parent) R.riding.mesh.parent.remove(R.riding.mesh);
         R.riding = null; P.bike = null;
         if (P.actor && P.actor.setPose) P.actor.setPose('idle');
         if (P.actor) { P.actor.rideLean = 0; P.actor.ridePitch = 0; }
-        R.lean = 0; R._pyaw = undefined;
-        tip('扑通！电驴不能下水，已自动锁车');
+        R.lean = 0; R._pyaw = undefined; P._vehOn = false; P.steerK = 0;
+        P.firstPerson = false; P.eyeBoost = 0; P.camSnap = true;
+        var feeW = Math.max(1, Math.round(kmW * 0.5));
+        if (XF.game && XF.game.addMoney) XF.game.addMoney(-feeW, '共享电驴');
+        R.km = 0;
+        tip('扑通！电驴不能下水，已自动锁车 · 本次骑行 ' + kmW.toFixed(2) + ' km，扣费 ¥' + feeW);
       } else {
         var d2 = (P.vx * P.vx + P.vz * P.vz);
         R.km += Math.sqrt(d2) * dt / 1000;
@@ -388,28 +495,40 @@
         var kmh = Math.sqrt(d2) * 3.6;
         h.querySelector('#ebSpeed').textContent = kmh.toFixed(0);
         h.querySelector('#ebKm').textContent = R.km.toFixed(2);
-        // R69：压弯——按转向角速度 × 车速给出明显侧倾（±0.45 rad ≈ 26°），车身与骑手一起倾
+        // R69：压弯——车身与骑手一起侧倾
         // R72：NaN 防护——一旦 dt / 速度为非有限值，lean 会变 NaN 并污染整棵车身矩阵导致电驴凭空消失
+        // R96：压弯改由「转向输入 × 车速」驱动（和真实小电驴一致：打把才压弯，速度越高压得越少），
+        // 不再用 yaw 角速度反推——上一版那样一打方向 lean 立刻顶到上限 18°，画面里像整台车横着甩。
         var sp3 = Math.sqrt(d2);
-        var yawNow = Math.atan2(P.vx, P.vz);
-        if (!isFinite(yawNow)) yawNow = isFinite(P.vehYaw) ? P.vehYaw : 0;
-        if (R._pyaw === undefined || !isFinite(R._pyaw)) R._pyaw = yawNow;
-        var dyaw = yawNow - R._pyaw;
-        while (dyaw > Math.PI) dyaw -= Math.PI * 2;
-        while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-        R._pyaw = yawNow;
-        var wTurn = (dt > 0.0001 && isFinite(dyaw)) ? dyaw / dt : 0;
-        var tgtLean = Math.max(-0.45, Math.min(0.45, -wTurn * sp3 * 0.12)) * (sp3 > 1 ? 1 : sp3);
+        var accelT = (sp3 > 0.8) ? Math.min(1, sp3 / 16) : 0;
+        var tgtLean = Math.max(-0.30, Math.min(0.30, -(P.steerK || 0) * 0.26 * (0.35 + 0.65 * accelT)));
         if (!isFinite(tgtLean)) tgtLean = 0;
-        R.lean = (isFinite(R.lean) ? R.lean : 0) + (tgtLean - (isFinite(R.lean) ? R.lean : 0)) * Math.min(1, dt * 9);
+        R.lean = (isFinite(R.lean) ? R.lean : 0) + (tgtLean - (isFinite(R.lean) ? R.lean : 0)) * Math.min(1, dt * 7);
         if (!isFinite(R.lean)) R.lean = 0;
-        if (P.actor) { P.actor.rideLean = R.lean; P.actor.ridePitch = P.bikePitch || 0; }
+        if (P.actor) { P.actor.rideLean = R.lean * 0.9; P.actor.ridePitch = P.bikePitch || 0; }
         if (R.riding.mesh) {
+          // R96：车身压弯由世界空间转向角速度驱动（不再跟着「车头 vehYaw」走，避免车头提前拧过去、
+          // 车身还朝旧方向滑出的甩尾感）；同时骑手 body 倾斜用同一份 R.lean。
           R.riding.mesh.rotation.z = R.lean;
           // R70：空格翘头——前轮抬起（近似绕后轮轴心转），松开弹性落地；保留怠速微颤
           var wp = P.bikePitch || 0;
           R.riding.mesh.rotation.x = -wp + Math.sin(performance.now() * 0.004) * 0.008;
           R.riding.mesh.position.y = -0.02 + Math.sin(wp) * 0.60;
+          // R96：车身朝向与车头解耦——用 vehYaw 的「已对齐部分」做 mesh 朝向，
+          // 让车体在急转时也只倾斜、不跟着瞬间掉头。
+          R.riding.mesh.rotation.y = 0;
+        }
+        // R76：把立/前叉/前筐跟着 A/D 转，车轮按实际前进速度滚动
+        var rig = R.riding.rig;
+        if (rig) {
+          // R96：车把转角只跟「当前实际转向输入」走（steerK 已经过平滑），
+          // 不再和车体 lean 同相位放大；高速时把把角收一点，避免看着像整台车在拧。
+          rig.steer = (rig.steer || 0) + ((P.steerK || 0) - (rig.steer || 0)) * Math.min(1, dt * 14);
+          var _hf = Math.min(1, sp3 / 12);
+          rig.front.rotation.y = -rig.steer * 0.40 * (1 - 0.35 * _hf);
+          var vFwd = P.vx * Math.sin(P.vehYaw || 0) + P.vz * Math.cos(P.vehYaw || 0);
+          rig.spin = (rig.spin || 0) + vFwd * dt / 0.27;
+          rig.fw.rotation.x = rig.spin; rig.rw.rotation.x = rig.spin;
         }
         if (XF.ui && XF.ui.hud && XF.ui.hud.setRide) { try { XF.ui.hud.setRide(kmh, R.km); } catch (e) { } }
       }

@@ -262,6 +262,32 @@
             alley: ['asphalt', { color: 0xb6b2aa }],
             parkPath: ['paving', { color: 0xe6e4df }]
           };
+          // R96：路面批次的 UV 是米制世界坐标（buildRoad 里 uv = len/7、W/7），
+          // 以前直接 applyMaterial 拿 0..1 的贴图 → 沥青/人行道出现「一块块错位 + 像被拉成纯色」。
+          // 这里按「一片 7m 贴图」对贴图做 repeat，角度正确；注意贴图对象按 set+repeat 缓存，不会污染别的网格。
+          // 注意：这些批次几何的 UV 已经是「米 / 瓦片尺寸」的世界尺度（见 city.js buildRoad / paveRect / lawnRect），
+          // 贴图本身 repeat 必须保持 1；之前压成 1/7 把贴图又放大 7 倍，沥青被拉成灰白色大块（用户：
+          // 「沥青没有了」），同时法线/粗糙度也一起被拉平。
+          var UVW = { asphalt: 1, asphaltLight: 1, alley: 1, sidewalk: 1, promPave: 1, courtPave: 1, parkPath: 1, parkGrass: 1, roadGrass: 1, medianGreen: 1 };
+          if (UVW[key] && map[key]) {
+            var uvm = 1 / UVW[key];
+            var um = P.get(map[key][0], 'color', uvm, uvm);
+            var un = P.get(map[key][0], 'normal', uvm, uvm);
+            var ur = P.get(map[key][0], 'rough', uvm, uvm);
+            var dynMat2 = o.material;
+            if (um) {
+              dynMat2.map = um;
+              if (un) { dynMat2.normalMap = un; dynMat2.normalScale = new THREE.Vector2(1.0, 1.0); }
+              if (ur) dynMat2.roughnessMap = ur;
+              dynMat2.roughness = 1.0; dynMat2.metalness = 0;
+              if (dynMat2.color) dynMat2.color.set(map[key][1].color || 0xffffff);
+              dynMat2.userData = dynMat2.userData || {};
+              dynMat2.userData._pbrDone = key;
+              dynMat2.needsUpdate = true;
+              P.applied++;
+              return;
+            }
+          }
           if (key === 'lineWhite') {
             o.material = makeRoadPaint(0xe8ebec);
             o.receiveShadow = true;

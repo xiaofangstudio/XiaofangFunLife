@@ -346,7 +346,9 @@
     var ex = TF.car.position.x + Math.sin(side) * 2.4, ez = TF.car.position.z + Math.cos(side) * 2.4;
     P.teleport(ex, groundY(ex, ez) + 0.14, ez, TF.yaw, true);
     var pay = charged || TF.fare;
-    if (st) st.money = Math.max(0, st.money - pay);
+    // B7/C5：扣钱走 addMoney 记账（余额不会为负、账单可查）
+    if (XF.game && XF.game.addMoney) XF.game.addMoney(-pay, '出租车 · ' + (TF.dest ? TF.dest.name : ''));
+    else if (st) st.money = Math.max(0, st.money - pay);
     toast('🚕 已到达 <b>' + TF.dest.name + '</b> · 本次车费 ' + pay + ' 方币（余额 ' + (st ? st.money : '?') + '）');
     if (XF.game && XF.game.rideNotify) XF.game.rideNotify('飞驰出行 · 已到达', '已抵达 ' + TF.dest.name + '，本次车费 ' + pay + ' 方币', { target: 'taxi' });
     TF.state = 'idle'; TF.path = null;
@@ -376,7 +378,9 @@
   function dodgeNPC(rec, fx, fz) {
     if (!rec) return;
     // 往车行进方向的侧前方小跑闪避（选离自己近的一侧）
-    var sgn = ((rec.x * fz - rec.z * fx) >= 0) ? 1 : -1;
+    // B7：用相对车体的坐标判左右侧（原来用绝对坐标，变道方向在大部分路面上都是错的）
+    var rx = rec.x - TF.car.position.x, rz = rec.z - TF.car.position.z;
+    var sgn = ((rx * fz - rz * fx) >= 0) ? 1 : -1;
     rec.tx = rec.x + fz * sgn * 5 + fx * 4;
     rec.tz = rec.z - fx * sgn * 5 + fz * 4;
     rec.moving = true; rec._walkSpeed = 3.4; rec.wanderT = 5;
@@ -502,10 +506,23 @@
       }
       return out.slice(0, 18);
     }
-    var ids = ['home', 'central_station', 'plaza', 'mall', 'school', 'qixia_beach', 'oldtown', 'hospital', 'pier', 'eye'];
+    // R98：打车覆盖全岛（用户：「打车的话可以覆盖 60% 的交通」）——
+    // 旧版写死 10 个 POI。改为：全部 POI + 全部空铁站（11 站）+ 全部电驴租还点。
     var o = [];
-    (XF.data.pois || []).forEach(function (p) { if (ids.indexOf(p.id) >= 0) o.push(p); });
-    if (!o.length) (XF.data.pois || []).slice(0, 12).forEach(function (p) { o.push(p); });
+    (XF.data.pois || []).forEach(function (p) { if (p && p.name) o.push(p); });
+    // 空铁站（可直接打车到站）
+    var T = XF.world && XF.world.transit;
+    if (T && T.stations) T.stations.forEach(function (st, i) {
+      o.push({ id: 'st_taxi_' + i, name: st.name + '（空铁站）', sub: '空铁 · 环岛线', x: st.px !== undefined ? st.px : st.x, z: st.pz !== undefined ? st.pz : st.z, kind: 'station' });
+    });
+    // 电驴租还点（每隔几个取一个，避免列表爆掉）
+    var RL = XF.world && XF.world.rental;
+    if (RL && RL.stations) RL.stations.forEach(function (rs, i) {
+      if (i % 3 === 0 && Math.abs(rs.x) < 1500 && rs.z > -1100 && rs.z < 1400) {
+        o.push({ id: 'eg_taxi_' + i, name: '小方电驴 · 租还点', sub: '共享电驴', x: rs.x, z: rs.z, kind: 'rental' });
+      }
+    });
+    if (!o.length) o = (XF.data.pois || []).slice(0, 12);
     return o;
   };
 })();

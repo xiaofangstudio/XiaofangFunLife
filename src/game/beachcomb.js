@@ -384,8 +384,10 @@
   }
 
   // 自挂号
-  if (E && E.register) E.register(tick);
-  window.addEventListener('keydown', onKey);
+  // A4：本模块没有被任何剧情/系统引用，且潮汐窗口按游戏分钟计、撒点可能远离玩家、QTE 无界面 → 停用注册（文件与调试钩子保留）
+  var ENABLED = false;
+  if (ENABLED && E && E.register) E.register(tick);
+  if (ENABLED) window.addEventListener('keydown', onKey);
 
   // 调试 / 静态校验钩子（不进普通玩法流程）
   XF.__r23bc = {

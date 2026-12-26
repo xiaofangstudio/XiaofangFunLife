@@ -138,6 +138,30 @@
     if (FX.envUsers.indexOf(m) < 0) FX.envUsers.push(m);
   };
 
+  // R73：金属材质自动扫挂——全场景凡 metalness>0.35 且无 envMap 的 MeshStandardMaterial 自动补环境反射。
+  // 背景：transit.js 轨道大梁 beamMat（metalness 0.8）等从未手动注册过 envMap，金属材质没有环境反射
+  // 时漫反射为零、只剩灯的高光，整根梁渲染成纯黑（用户截图里"顶上那坨黑黑的"）。逐个手动注册永远漏，
+  // 改为低频自动扫（4s 一次，traverse 只读 material 引用，毫秒级），新建 chunk 里的新材质下一轮自动补上。
+  FX.sweepEnv = function (scene) {
+    if (!FX.envTex || !scene) return 0;
+    var E = XF.engine;
+    if (E && E.quality === 'low') return 0;
+    var seen = FX._sweepSeen || (FX._sweepSeen = new Set());
+    var found = [];
+    scene.traverse(function (o) {
+      if (!o.material) return;
+      var ms = Array.isArray(o.material) ? o.material : [o.material];
+      for (var i = 0; i < ms.length; i++) {
+        var m = ms[i];
+        if (!m || !m.isMeshStandardMaterial || m.envMap || m.metalness <= 0.35 || seen.has(m)) continue;
+        seen.add(m);
+        found.push(m);
+      }
+    });
+    for (var j = 0; j < found.length; j++) FX.registerEnv(found[j], 0.85);
+    return found.length;
+  };
+
   // ---------- 每帧更新 ----------
   var _c1 = new THREE.Color();
   FX.update = function (dt, elapsed) {
@@ -163,6 +187,12 @@
         FX.envKey = bucket;
         FX.buildEnv();
       }
+    }
+    // R73：金属材质自动扫挂（4s 一次）
+    FX._sweepT = (FX._sweepT === undefined ? 2.0 : FX._sweepT) - (dt || 0.016);
+    if (FX._sweepT <= 0) {
+      FX._sweepT = 4;
+      if (FX.envTex && q !== 'low') { try { FX.sweepEnv(E.scene); } catch (eS) { } }
     }
   };
   var _c2n = new THREE.Color(), _c2d = new THREE.Color();

@@ -120,6 +120,7 @@
     return s;
   };
   // 常规房间壳：地板/天花/四面墙 + 碰撞 + 灯光
+  // R74b：南墙真开门洞（doorW，默认 2.2）+ 实体门框 + 玻璃自动门扇——之前四面全是实墙，出口只是贴墙交互点
   IApi.prototype.room = function (w, d, h, opt) {
     opt = opt || {};
     var fc = opt.floor === undefined ? 0xcfc8b8 : opt.floor, wc = opt.wall === undefined ? 0xeee8da : opt.wall, cc = opt.ceil === undefined ? 0xf7f5ef : opt.ceil;
@@ -131,9 +132,32 @@
     // 四面墙（厚 0.3，放在地板范围外侧）
     var t = 0.3;
     this.box(w + 1.2, h + 0.5, t, 0, h / 2 + 0.1, -d / 2 - 0.2, wc); this.collide(0, -d / 2 - 0.2, w + 1.2, t, 0, h + 1);
-    this.box(w + 1.2, h + 0.5, t, 0, h / 2 + 0.1, d / 2 + 0.2, wc); this.collide(0, d / 2 + 0.2, w + 1.2, t, 0, h + 1);
     this.box(t, h + 0.5, d + 0.2, -w / 2 - 0.2, h / 2 + 0.1, 0, wc); this.collide(-w / 2 - 0.2, 0, t, d + 0.2, 0, h + 1);
     this.box(t, h + 0.5, d + 0.2, w / 2 + 0.2, h / 2 + 0.1, 0, wc); this.collide(w / 2 + 0.2, 0, t, d + 0.2, 0, h + 1);
+    // 南墙：R74b 开门洞 + 门框 + 玻璃门扇
+    var doorW = opt.doorW === undefined ? 2.2 : opt.doorW, doorX = opt.doorX || 0, doorH = opt.doorH || 2.3;
+    if (doorW > 0.05 && doorW < w - 0.4) {
+      var lLen = (doorX - doorW / 2) - (-w / 2 - 0.6), rLen = (w / 2 + 0.6) - (doorX + doorW / 2), wz = d / 2 + 0.2;
+      if (lLen > 0.05) { this.box(lLen, h + 0.5, t, (-w / 2 - 0.6) + lLen / 2, h / 2 + 0.1, wz, wc); this.collide((-w / 2 - 0.6) + lLen / 2, wz, lLen, t, 0, h + 1); }
+      if (rLen > 0.05) { this.box(rLen, h + 0.5, t, (w / 2 + 0.6) - rLen / 2, h / 2 + 0.1, wz, wc); this.collide((w / 2 + 0.6) - rLen / 2, wz, rLen, t, 0, h + 1); }
+      if (h + 0.5 > doorH) { this.box(doorW, h + 0.5 - doorH, t, doorX, doorH + (h + 0.5 - doorH) / 2, wz, wc); }
+      var frameC = opt.doorFrame === undefined ? 0x6a7a84 : opt.doorFrame;
+      this.box(0.14, doorH + 0.14, 0.42, doorX - doorW / 2 - 0.07, (doorH + 0.14) / 2, d / 2 + 0.03, frameC, { metal: 0.25, rough: 0.5 });
+      this.box(0.14, doorH + 0.14, 0.42, doorX + doorW / 2 + 0.07, (doorH + 0.14) / 2, d / 2 + 0.03, frameC, { metal: 0.25, rough: 0.5 });
+      this.box(doorW + 0.3, 0.16, 0.42, doorX, doorH + 0.08, d / 2 + 0.03, frameC, { metal: 0.25, rough: 0.5 });
+      // 玻璃自动门两扇（中缝微开，看得出是门）
+      var pw = doorW / 2 - 0.08, gc = 0x9fd0dc;
+      this.box(pw, doorH - 0.1, 0.05, doorX - pw / 2 - 0.1, (doorH - 0.1) / 2 + 0.02, d / 2 + 0.02, gc, { rough: 0.15, metal: 0.1 });
+      this.box(pw, doorH - 0.1, 0.05, doorX + pw / 2 + 0.1, (doorH - 0.1) / 2 + 0.02, d / 2 + 0.02, gc, { rough: 0.15, metal: 0.1 });
+      // 中缝把手（两扇相邻边）
+      this.box(0.05, 0.5, 0.08, doorX - 0.06, 1.05, d / 2 + 0.06, 0xd0b070, { metal: 0.6, rough: 0.3 });
+      this.box(0.05, 0.5, 0.08, doorX + 0.06, 1.05, d / 2 + 0.06, 0xd0b070, { metal: 0.6, rough: 0.3 });
+      // 门槛条
+      this.box(doorW, 0.04, 0.3, doorX, 0.05, d / 2 + 0.0, shade(frameC, 0.8));
+      this.collide(doorX, d / 2 + 0.02, doorW, 0.16, 0, doorH);
+    } else {
+      this.box(w + 1.2, h + 0.5, t, 0, h / 2 + 0.1, d / 2 + 0.2, wc); this.collide(0, d / 2 + 0.2, w + 1.2, t, 0, h + 1);
+    }
     // 踢脚线
     var sk = opt.skirt === undefined ? shade(wc, 0.72) : opt.skirt;
     this.box(w - 0.02, 0.14, 0.04, 0, 0.09, -d / 2 + 0.03, sk); this.box(w - 0.02, 0.14, 0.04, 0, 0.09, d / 2 - 0.03, sk);

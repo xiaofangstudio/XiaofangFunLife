@@ -63,29 +63,29 @@
     bx(g, 0.22 * s, 0.3 * s, 0.22 * s, x, y + 0.4 * s, z, M.green, false);
     bx(g, 0.13 * s, 0.22 * s, 0.13 * s, x + 0.1 * s, y + 0.58 * s, z, M.leaf, false);
   }
-  // 静态布景人（无 AI）
+  // 静态布景人（无 AI）：R73 起统一用主角同款 FangActor 建模（亮青蓝圆角方块 + 胶囊眼 + 悬浮小方块手），
+  // 彻底废除旧积木小人（肉色脸/四肢/头发——被用户痛批"马赛克人"）。旧参数尽量映射：
+  // body→蓝色系身体色（接近白的制服→浅蓝"白大褂"，深色制服→深蓝），cap→ FangActor 帽饰，其余忽略。
+  var _npcBlue71 = [0x18c4e8, 0x24b2e2, 0x3cc2ec, 0x1aa6d6, 0x2fbce8, 0x14b0e0, 0x40c6ee, 0x28b8e4, 0x2b7fb8, 0x1f5f8f];
   function person(g, x, y, z, ry, opt) {
     opt = opt || {};
-    var s = opt.s || 1;
-    var grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.y = ry || 0; g.add(grp);
-    var body = std(opt.body === undefined ? 0x9db4c8 : opt.body, 0.85);
-    var pants = std(opt.pants === undefined ? 0x46525e : opt.pants, 0.9);
-    var skin = std(opt.skin === undefined ? 0xe6c6a4 : opt.skin, 0.85);
-    var hair = std(opt.hair === undefined ? 0x2b2620 : opt.hair, 0.9);
-    bx(grp, 0.16 * s, 0.78 * s, 0.2 * s, -0.1 * s, 0.39 * s, 0, pants, true);
-    bx(grp, 0.16 * s, 0.78 * s, 0.2 * s, 0.1 * s, 0.39 * s, 0, pants, true);
-    bx(grp, 0.4 * s, 0.56 * s, 0.24 * s, 0, 1.06 * s, 0, body, true);
-    bx(grp, 0.26 * s, 0.27 * s, 0.25 * s, 0, 1.48 * s, 0, skin, true);
-    if (opt.cap) bx(grp, 0.3 * s, 0.09 * s, 0.29 * s, 0, 1.655 * s, 0, opt.capMat || std(0xf6f9fb, 0.8), false);
-    else {
-      bx(grp, 0.265 * s, 0.06 * s, 0.25 * s, 0, 1.625 * s, 0, hair, false);
-      bx(grp, 0.265 * s, 0.16 * s, 0.055 * s, 0, 1.56 * s, -0.105 * s, hair, false);
+    var s = (opt.s || 1) * 1.02;
+    var pick = _npcBlue71[Math.abs(Math.round(x * 17 + z * 7 + (ry || 0) * 11)) % _npcBlue71.length];
+    var col = pick;
+    if (opt.body !== undefined) {
+      var br = (opt.body >> 16) & 0xff, bg = (opt.body >> 8) & 0xff, bb = opt.body & 0xff;
+      var lum = br * 0.6 + bg * 1.0 + bb * 0.4;
+      if (lum > 560) col = 0xbfe4f2;          // 白大褂/浅制服 → 浅蓝
+      else if (lum < 260 && pick > 0x2a90c0) col = 0x1f5f8f; // 深色制服 → 深蓝
     }
-    if (opt.vest) { // 反光背心
-      bx(grp, 0.43 * s, 0.34 * s, 0.27 * s, 0, 1.14 * s, 0, std(opt.vest, 0.7), false);
-      bx(grp, 0.44 * s, 0.05 * s, 0.28 * s, 0, 1.1 * s, 0, std(0xdfe8ea, 0.6), false);
-    }
-    return grp;
+    var prof = { name: '方族居民', color: col, scale: s };
+    if (opt.cap) { prof.acc = 'cap'; prof.accColor = (opt.capMat && opt.capMat.color) ? opt.capMat.color.getHex() : 0xeef4f8; }
+    var a = new XF.actors.FangActor(prof);
+    a.group.position.set(x, y, z);
+    a.group.rotation.y = ry || 0;
+    a.group.traverse(function (o) { o.name = "npc"; }); // realism_mat 见到 npc 名字会跳过，避免静态居民被按颜色套上砖纹/木纹
+    g.add(a.group);
+    return a.group;
   }
   // 地砖贴图（网格缝 + 轻微色差/污渍）
   var _texCache = {};
@@ -1813,7 +1813,7 @@
     bx(G0, 0.56, 0.14, 0.56, 155.6, gy + 0.07, 287.2, dark, false);
     bx(G0, 0.16, 1.86, 0.16, 155.6, gy + 1.0, 287.2, brass, false);
     bx(G0, 2.0, 0.92, 0.12, 155.6, gy + 2.2, 287.2, std(0x0d4f6a, 0.6), false);
-    sign(G0, '观光电梯 · 上方岛之眼观光层 255m', 155.6, gy + 2.42, 287.27, 0, 1.9, 0.3, { bg: '#0d4f6a', fg: '#ffe9b8', tw: 1024, size: 44 });
+    sign(G0, '观光电梯 · 上方岛之眼观光层 315m', 155.6, gy + 2.42, 287.27, 0, 1.9, 0.3, { bg: '#0d4f6a', fg: '#ffe9b8', tw: 1024, size: 44 });
     sign(G0, '请由此进站 · 凭票乘梯', 155.6, gy + 2.04, 287.27, 0, 1.7, 0.26, { bg: '#0d4f6a', fg: '#bfe8ff', tw: 768, size: 40 });
     if (XF.world.addCircle) XF.world.addCircle(155.6, 287.2, 0.42, gy - 0.2, gy + 2.7, 'r71_eye_sign');
     [149.1, 150.9].forEach(function (sx) { bx(G0, 0.16, 0.014, 3.8, sx, gy + 0.012, 286.5, yellow, false); });
@@ -1839,7 +1839,7 @@
     bx(g, 0.05, 2.36, 0.15, 0, 1.18, 6.56, dark, false);
     bx(g, 0.26, 0.36, 0.06, 1.42, 2.7, 6.58, std(0x14232e, 0.4), false);
     bx(g, 0.2, 0.16, 0.05, 1.42, 2.72, 6.55, new THREE.MeshBasicMaterial({ color: 0x7fe4ff }), false);
-    sign(g, '观光电梯 · 255m ⇅ 1F 售票厅', 0, 2.86, 6.4, Math.PI, 2.0, 0.26, { bg: '#0e2434', fg: '#aee8ff', tw: 768, size: 42 });
+    sign(g, '观光电梯 · 315m ⇅ 1F 售票厅', 0, 2.86, 6.4, Math.PI, 2.0, 0.26, { bg: '#0e2434', fg: '#aee8ff', tw: 768, size: 42 });
     [-1.5, 1.5].forEach(function (hx) { bx(g, 0.06, 0.06, 0.5, hx, 1.05, 6.42, brass, false); });
     function reg(id, lx, lz, r, label, action) {
       if (G.getInteractable(id)) return;
@@ -1848,13 +1848,13 @@
     reg('r71_eye_post', 2.2, -4.7, 1.8, '高空邮筒 · 寄一张明信片（5 方币）', function () {
       if (!G.spend(5)) { eyeToast('方币不够，明信片 5 方币一张'); return; }
       G.addItem('postcard', 1);
-      eyeToast('明信片投进高空邮筒——邮戳上印着「方岛之眼 · 255m」');
+      eyeToast('明信片投进高空邮筒——邮戳上印着「方岛之眼 · 315m」');
     });
     reg('r71_eye_scope', -2.7, 2.3, 1.7, '投币望远镜 · 看看栖霞社区', function () {
       if (!G.spend(2)) { eyeToast('望远镜投币 2 方币，口袋里的硬币不够了'); return; }
       eyeSay([
         { name: '旁白', text: '投了两枚方币，望远镜里的方岛一下子拉到了眼前：栖霞社区的红瓦屋顶一排排挤在海边，楼下的小广场上有人遛猫。' },
-        { name: '小方', text: '（从 255 米往下看，连家门口那棵大榕树都只有一粒绿豆那么大。）', role: 'thought' }
+        { name: '小方', text: '（从 315 米往下看，连家门口那棵大榕树都只有一粒绿豆那么大。）', role: 'thought' }
       ]);
     });
     reg('r71_eye_booth', -4.2, -2.3, 1.8, '玻璃留声亭 · 听一段方岛之声', function () {
@@ -2610,7 +2610,7 @@
             var Gm = XF.game;
             function say(lines) { if (XF.ui && XF.ui.dialogue) XF.ui.dialogue.start(lines); }
             if (Gm.flag('r71_eye_ticket')) {
-              say([{ name: '售票员', text: '您的票已经买好啦（当日有效），出这扇门往东走到塔下南门，凭票乘观光电梯上 255 米观光层就行。' }]);
+              say([{ name: '售票员', text: '您的票已经买好啦（当日有效），出这扇门往东走到塔下南门，凭票乘观光电梯上 315 米观光层就行。' }]);
               return;
             }
             if (!Gm.spend(80)) {
@@ -2619,7 +2619,7 @@
             }
             Gm.setFlag('r71_eye_ticket', true);
             say([
-              { name: '售票员', text: '好嘞，成人票一张，80 方币，收好——出这扇门往东走到塔下南门，刷票进观光电梯，直达 255 米观光层！' },
+              { name: '售票员', text: '好嘞，成人票一张，80 方币，收好——出这扇门往东走到塔下南门，刷票进观光电梯，直达 315 米观光层！' },
               { name: '小方', text: '（票面印着方岛之眼的剪影，背面还有一张小小的全岛地图。）', role: 'thought' }
             ]);
           }
@@ -2627,14 +2627,14 @@
       }
       if (!G.getInteractable('r71_eye_lift')) {
         G.registerInteractable({
-          id: 'r71_eye_lift', x: 150, z: 286.2, r: 2.8, label: '乘观光电梯 · 上方岛之眼观光层（255m）',
+          id: 'r71_eye_lift', x: 150, z: 286.2, r: 2.8, label: '乘观光电梯 · 上方岛之眼观光层（315m）',
           action: function () {
             var Gm = XF.game;
             if (!Gm.flag('r71_eye_ticket')) {
               if (XF.ui && XF.ui.dialogue) XF.ui.dialogue.start([{ name: '检票员', text: '请先到西侧蓝色雨棚的「方岛之眼 · 售票厅」买票，再凭票乘观光电梯。' }]);
               return;
             }
-            if (XF.ui && XF.ui.hud) XF.ui.hud.toast('叮——观光电梯门合上，高速上行 · 255 米观光层到了');
+            if (XF.ui && XF.ui.hud) XF.ui.hud.toast('叮——观光电梯门合上，高速上行 · 315 米观光层到了');
             I.enter('observation');
           }
         });

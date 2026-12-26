@@ -133,7 +133,8 @@
     return {
       g: g, beacon: beacon, wheels: wheels, isEW: isEW, road: road, dirSign: dirSign, off: offset,
       t: isEW ? (dirSign > 0 ? road.from + 8 : road.to - 8) : (dirSign > 0 ? road.from + 8 : road.to - 8),
-      yaw: isEW ? (dirSign > 0 ? Math.PI / 2 : -Math.PI / 2) : (dirSign > 0 ? Math.PI : 0)
+      // B5：车头在 -z（铲刀在前），沿 +x 行驶应转 -π/2（原来反向，车倒着开）
+      yaw: isEW ? (dirSign > 0 ? -Math.PI / 2 : Math.PI / 2) : (dirSign > 0 ? Math.PI : 0)
     };
   }
 
@@ -150,7 +151,7 @@
       if (r.dir === 'ns' && (!ns || len > ns.to - ns.from) && Math.abs(r.pos) < 5) ns = r;
     });
     if (ew) { WX.plows.push(makePlow(scene, ew, 1, 1.7)); WX.plows.push(makePlow(scene, ew, -1, -1.7)); }
-    else if (ns) WX.plows.push(makePlow(scene, ns, 1, 1.7));
+    if (ns) { WX.plows.push(makePlow(scene, ns, 1, 1.7)); WX.plows.push(makePlow(scene, ns, -1, -1.7)); }
   }
 
   function addFootprint(px, py, pz, yaw) {

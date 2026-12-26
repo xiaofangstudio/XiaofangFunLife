@@ -159,6 +159,7 @@
     var cab = r.cabin; if (!cab) return;
     if (r.kind === 'vac') { placeVac(r); return; }
     if (r.kind === 'boat') { placeBoat(r); return; }
+    if (r.kind === 'plane') { placePlane(r); return; }
     var sway = Math.sin(r.t * 1.7) * 0.022, bob = Math.sin(r.t * 2.3) * 0.035;
     if (r.state === 'dwell') {
       var a = r.at === 0 ? r.A : r.B;
@@ -181,9 +182,32 @@
     return Math.hypot(P.x - r.B.wx, P.z - r.B.wz);
   }
   function atStop(r, idx, P) {
+    if (r.kind === 'plane') {
+      var pw = idx === 0 ? r.A : r.B;
+      return Math.hypot(P.x - pw.wx, P.z - pw.wz) < 30 && Math.abs(P.y - pw.wy) < 9;
+    }
     if (r.kind === 'boat') {
       var sxw = idx === 0 ? r.A.wx : r.B.wx, szw = idx === 0 ? r.A.wz : r.B.wz;
       return Math.hypot(P.x - sxw, P.z - szw) < (r.waitR ? r.waitR[idx] : 12);
+    }
+    if (r.kind === 'vac') {
+      var wy = idx === 0 ? r.A.wy : r.B.wy;
+      if (Math.abs(P.y - wy) > 2.5) return false;
+      var tr = XF.world && XF.world.transit;
+      if (idx === 0) {
+        var sd0 = tr && tr.vacSd0;
+        if (sd0 && sd0.l2w) {
+          var ang = sd0.ang || 0, ca = Math.cos(ang), sa = Math.sin(ang);
+          var dx0 = P.x - r.A.wx, dz0 = P.z - r.A.wz;
+          var lx0 = dx0 * ca - dz0 * sa, lz0 = dx0 * sa + dz0 * ca;
+          var onPlat = Math.abs(lx0) < 6.6 || (lx0 > 3.8 && lx0 < 9.6 && lz0 > -6.7 && lz0 < -3.4);
+          return onPlat && Math.abs(lz0) < 48.2;
+        }
+        return stopDist(r, 0, P) < 10;
+      }
+      var S = tr && tr.SKY;
+      if (S) { var sxv = P.x - S.x, szv = P.z - S.z; return sxv > 46 && sxv < 120 && szv > 32.8 && szv < 38.6; }
+      return stopDist(r, 1, P) < 17;
     }
     if (idx === 0) return stopDist(r, 0, P) < 10 && Math.abs(P.y - r.A.wy) < 14;
     return stopDist(r, 1, P) < 17 && Math.abs(P.y - r.B.y) < 46;
@@ -207,17 +231,21 @@
     return rem + r.dwellDur + r.dur;
   }
 
+  // 开场教程期间禁止上真实信风号（真空管道线），否则会把第一章教程顶掉
+  function prologueActive() { return !!(XF.game && XF.game.prologue && XF.game.prologue.active); }
+
   // ---------------- 上下车 / 座位 ----------------
   T.board = function (r) {
     var P = XF.player; if (!P || P.riding) return false;
+    if (r.kind === 'vac' && prologueActive()) return false;
     if (P.hidden || (P.inputLocked && !P.riding)) return false;
     var Ir = XF.world && XF.world.interiors, cab = r.cabin;
     if (Ir && Ir.current) Ir.exitTo(cab.position.x, cab.position.z, cab.position.y + 0.05, r.yaw + PI);
-    P.riding = { route: r, lx: 0, lz: 0.06, ly: 0.02, seated: null };
+    P.riding = { route: r, lx: 0, lz: 0.06, ly: (r.floorY || 0.02), seated: null };
     P.vx = P.vz = P.vy = 0; P.onGround = true; P.hidden = false;
     if (P.actor) { P.actor.group.visible = true; }
     sfx('door');
-    toast((r.kind === 'boat' ? '⛴ 已上「' : (r.kind === 'vac' ? '🚄 已上「' : '🚡 已上「')) + r.name + '」· 用 WASD 在' + (r.kind === 'boat' ? '甲板' : '车厢') + '里走动，靠近座位按 E 坐');
+    toast((r.kind === 'boat' ? '⛴ 已上「' : (r.kind === 'vac' ? '🚄 已上「' : (r.kind === 'plane' ? '✈ 已登机「' : '🚡 已上「'))) + r.name + '」· 用 WASD 在' + (r.kind === 'boat' ? '甲板' : (r.kind === 'plane' ? '客舱' : '车厢')) + '里走动，靠近座位按 E 坐');
     if (XF.game && XF.game.rideNotify) XF.game.rideNotify('已上车 · ' + r.name, '开往 ' + (r.at === 0 ? r.nameB : r.nameA) + '，到站停稳后走到车门按 E 下车', { app: 'taxi', icon: '🚝' });
     return true;
   };
@@ -235,7 +263,7 @@
     if (stop === 1) {
       if (r.onEnd) { try { r.onEnd(); } catch (e) { console.error('[transport] onEnd', e); } }
       else { P.teleport(r.B.x, (XF.world.terrain && XF.world.terrain.heightAt ? XF.world.terrain.heightAt(r.B.x, r.B.z) : 0) + 0.1, r.B.z, r.yaw, true); }
-      if (r.flag) { try { if (XF.game && XF.game.state && XF.game.state.setFlag) XF.game.state.setFlag(r.flag, true); } catch (e2) { } }
+      if (r.flag) { try { if (XF.game && XF.game.setFlag) XF.game.setFlag(r.flag, true); } catch (e2) { } }
       if (r.msg) toast(r.msg);
     } else {
       var o = r.outA; P.teleport(o.x, o.y, o.z, o.ry, true);
@@ -291,8 +319,10 @@
         r.dwellT -= dt;
         if (waitHere) {
           r.waitT += dt;
-          if (r.dwellT < 1.2) r.dwellT = 1.2;
-          if (r.waitT > 16) r.dwellT -= dt; // 等太久就发车
+          // R76：原来把 dwellT 钉在 1.2（<2.2 关门阈值）→ 玩家在站台等车时门是关的，永远上不了车（列车也就"不会到站"）
+          // 现在等车时 dwellT 下限 6.0，门保持开启；等超过 14s 才开始关门发车（留足上车时间）
+          if (r.dwellT < 6.0) r.dwellT = 6.0;
+          if (r.waitT > 14) r.dwellT -= dt;
         } else { r.waitT = 0; }
         if (r.dwellT <= 0) { r.state = 'move'; r.dir = r.at === 0 ? 1 : -1; r.moveT = 0; r.waitT = 0; sfx('chime'); }
       } else {
@@ -305,7 +335,7 @@
       placeCabin(r, dt);
 
       // —— 提示 + E 交互 ——
-      if (!prompt) {
+      if (!prompt && !(prologueActive() && r.kind === 'vac')) {
         if (P.riding && P.riding.route === r) {
           if (r.state === 'dwell') {
             if (nearDoor(P.riding) || P.riding.seated) {
@@ -322,15 +352,15 @@
           if (si >= 0) {
             if (r.state === 'dwell' && r.at === si) {
               if (r.kind === 'vac' && !P.vacTicket) prompt = '🚄 <b>' + r.name + '</b> 已进站 · 需先在站台「自助售票机」购票（20 方币）再上车';
-              else prompt = (r.kind === 'boat' ? '⛴ ' : (r.kind === 'vac' ? '🚄 ' : '🚡 ')) + '<b>' + r.name + '</b> 已进站 · ' + key('E') + '上车（开往 ' + (si === 0 ? r.nameB : r.nameA) + (r.kind === 'vac' ? ' · 已持票' : '') + '）';
+              else prompt = (r.kind === 'boat' ? '⛴ ' : (r.kind === 'vac' ? '🚄 ' : (r.kind === 'plane' ? '✈ ' : '🚡 '))) + '<b>' + r.name + '</b> 已进站 · ' + key('E') + '上车（开往 ' + (si === 0 ? r.nameB : r.nameA) + (r.kind === 'vac' ? ' · 已持票' : '') + '）';
             } else {
-              prompt = (r.kind === 'boat' ? '⛴ ' : (r.kind === 'vac' ? '🚄 ' : '🚡 ')) + '<b>' + r.name + '</b> 运行中 · 约 ' + Math.max(1, Math.ceil(etaTo(r, si))) + ' 秒后进站';
+              prompt = (r.kind === 'boat' ? '⛴ ' : (r.kind === 'vac' ? '🚄 ' : (r.kind === 'plane' ? '✈ ' : '🚡 '))) + '<b>' + r.name + '</b> 运行中 · 约 ' + Math.max(1, Math.ceil(etaTo(r, si))) + ' 秒后进站';
             }
           }
         }
       }
-      // E 键
-      if (pressE) {
+      // E 键（教程期间真实信风号不可上下车）
+      if (pressE && !(prologueActive() && r.kind === 'vac')) {
         if (P.riding && P.riding.route === r) {
           var rd = P.riding;
           if (r.state === 'dwell' && (nearDoor(rd) || rd.seated)) {
@@ -341,12 +371,17 @@
           }
           pressE = false;
         } else if (!P.riding && r.state === 'dwell' && atStop(r, r.at, P)) {
-          if (r.kind === 'vac' && !P.vacTicket) { toast('还没有车票：请先在站台「自助售票机 · 信风号」买票（20 方币）'); pressE = false; }
-          else if (T.board(r)) { pressE = false; prompt = ''; }
+          if (r.kind !== 'vac' || P.vacTicket) { if (T.board(r)) { pressE = false; prompt = ''; } }
         }
       }
     }
     showPrompt(prompt);
+
+    // R85：信风号车票“出站作废”——离开两端的付费站台/廊桥区域即失效（原来只在 alight 时清，买票不出站会一直留着）
+    if (P.vacTicket && !P.riding && T.routes && T.routes.vac) {
+      var vr = T.routes.vac;
+      if (!atStop(vr, 0, P) && !atStop(vr, 1, P)) P.vacTicket = false;
+    }
 
     // 玩家在车厢内：走动 / 贴到吊厢
     if (P.riding && P.riding.route) rideUpdate(dt);
@@ -357,6 +392,10 @@
     var I = XF.input, yaw = cab.rotation.y;
     var cy = Math.cos(yaw), sy = Math.sin(yaw);
     var moving = false;
+    // R101：用户「按下手机之后还是会切换到第一人称，我说的是切换到第一人称，并且还能自由移动」——
+    // 第一人称（V 键切换）时如果还坐在座位上，就先把坐姿放开：第一人称必须能自由走动。
+    // （旧版：按 V 后 firstPerson=true 但 rd.seated 仍占着座椅 → 人物钉死在座位上，只能转头）
+    if (P.firstPerson && rd.seated) { rd.seated = null; rd.ly = (r.floorY !== undefined ? r.floorY : 0.02); }
     if (!rd.seated && I && !P.inputLocked) {
       var ix = 0, iz = 0;
       if (I.isDown('forward')) iz -= 1;
@@ -377,6 +416,17 @@
         var bwid = r.bw || WALK_HW, blen = r.bl || WALK_HL;
         rd.lx = clamp(rd.lx + vlx * dt, -bwid, bwid);
         rd.lz = clamp(rd.lz + vlz * dt, -blen, blen);
+        // R98：车厢里走动穿模——座椅实心，玩家不该穿过座椅。座椅在 x=±1.02 各 4 排（z -2.5/-1.1/0.3/1.7）。
+        // 若玩家踩进某排座椅的方形区（|lx|>0.62 且 |lz - 座位z|<0.42），把 lz 推回排与排之间的空隙。
+        if (r.seats && r.seats.length) {
+          for (var si2 = 0; si2 < r.seats.length; si2++) {
+            var st2 = r.seats[si2];
+            if (Math.abs(rd.lx - st2.x) < 0.62 && Math.abs(rd.lz - st2.z) < 0.46) {
+              var push = (rd.lz >= st2.z ? 1 : -1) * 0.46;
+              rd.lz = st2.z + push;
+            }
+          }
+        }
       }
     }
     // 局部 → 世界
@@ -405,6 +455,22 @@
     r.cabin.rotation.order = 'YXZ';
     r.cabin.rotation.set(-Math.asin(Math.max(-0.85, Math.min(0.85, tan.y))), ang, 0);
     r.cabin.position.set(p.x, p.y - (T.VAC ? T.VAC.FLOOR : 2.25), p.z);
+  }
+
+  // R107：客机——沿真实航线（滑行/起飞/爬升/巡航/下降/靠桥）运行，客舱可走动挑座
+  function placePlane(r) {
+    var cv = r.curve; if (!cv || !r.cabin) return;
+    var back = r.at === 1, moving = r.state === 'move', q;
+    if (moving) { var e = ease(r.moveT / r.dur); q = back ? 1 - e : e; }
+    else q = back ? 1 : 0;
+    var p = cv.getPointAt(q), tan = cv.getTangentAt(q);
+    if (back && moving) { tan.x = -tan.x; tan.y = -tan.y; tan.z = -tan.z; }
+    var ang = Math.atan2(tan.x, tan.z);
+    r.yaw = ang;
+    r.cabin.rotation.order = 'YXZ';
+    var bank = r.state === 'move' ? Math.sin(r.moveT * 0.7) * 0.035 : 0;
+    r.cabin.rotation.set(-Math.asin(Math.max(-0.7, Math.min(0.7, tan.y))), ang, bank);
+    r.cabin.position.set(p.x, p.y, p.z);
   }
 
   // ---------------- 康岛缆车：startRide({kind:'cable'}) 的真实化入口 ----------------
